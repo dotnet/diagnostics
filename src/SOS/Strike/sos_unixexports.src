@@ -15,7 +15,6 @@ EEStack
 enummem
 FindAppDomain
 FindRoots
-GCHandles
 GCInfo
 Help
 PrintException

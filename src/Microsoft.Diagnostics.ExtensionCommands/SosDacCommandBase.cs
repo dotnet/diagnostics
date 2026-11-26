@@ -29,13 +29,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         private protected bool WarnIfMinidumpSafeMode()
         {
             INativeDebuggerDumpService settings = Services.GetService<INativeDebuggerDumpService>();
-            INativeDebugControl2 control = Services.GetService<INativeDebugControl2>();
-            if (settings?.IsMinidumpSafeModeEnabled() != 0 ||
-                control is null ||
-                control.GetDebuggeeType(out _, out DEBUG_CLASS_QUALIFIER qualifier) < 0 ||
-                qualifier != DEBUG_CLASS_QUALIFIER.USER_WINDOWS_SMALL_DUMP ||
-                control.GetDumpFormatFlags(out DEBUG_FORMAT flags) < 0 ||
-                (flags & DEBUG_FORMAT.USER_SMALL_FULL_MEMORY) != 0)
+            if (settings?.IsMinidumpSafeModeEnabled() != 0 || !IsMinidumpWithoutFullMemory())
             {
                 return false;
             }
@@ -43,6 +37,16 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             Console.WriteLine("This command is not supported in a minidump without full memory");
             Console.WriteLine("To try the command anyway, run !MinidumpMode 0");
             return true;
+        }
+
+        private protected bool IsMinidumpWithoutFullMemory()
+        {
+            INativeDebugControl2 control = Services.GetService<INativeDebugControl2>();
+            return control is not null &&
+                control.GetDebuggeeType(out _, out DEBUG_CLASS_QUALIFIER qualifier) >= 0 &&
+                qualifier == DEBUG_CLASS_QUALIFIER.USER_WINDOWS_SMALL_DUMP &&
+                control.GetDumpFormatFlags(out DEBUG_FORMAT flags) >= 0 &&
+                (flags & DEBUG_FORMAT.USER_SMALL_FULL_MEMORY) == 0;
         }
 
         private protected bool UseDml(HostType hostType, bool requested) => hostType == HostType.DbgEng && (requested || Console.SupportsDml);

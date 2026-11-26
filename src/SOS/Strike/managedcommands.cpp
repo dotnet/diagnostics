@@ -243,6 +243,12 @@ DECLARE_API(EHInfo)
     return ExecuteManagedOnlyCommand("ehinfo", args);
 }
 
+DECLARE_API(GCHandles)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("gchandles", args);
+}
+
 DECLARE_API(DumpVC)
 {
     INIT_API_EXT();

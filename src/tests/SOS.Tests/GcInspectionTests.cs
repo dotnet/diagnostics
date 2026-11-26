@@ -155,6 +155,15 @@ public sealed class GcInspectionTests
         handles.AssertContains("Handles:");
         Match strong = Regex.Match(handles.Text, @"Strong Handles:\s+(\d+)");
         Assert.True(strong.Success && int.Parse(strong.Groups[1].Value) > 0, $"expected strong handles:\n{handles.Text}");
+
+        SosOutput filtered = target.Sos("gchandles -type sTrOnG");
+        Assert.Matches(@"(?im)^\s*[0-9a-f]+\s+Strong\s+[0-9a-f]+\s+\d+", filtered.Text);
+        Assert.DoesNotContain("Handles:", filtered.Text);
+        Assert.DoesNotContain("WeakShort", filtered.Text);
+
+        SosOutput domains = target.Sos("gchandles -stat -perdomain");
+        domains.AssertContains("GC Handle Statistics for AppDomain");
+        domains.AssertContains("Strong Handles:");
     }
 
     [SosTheory]
