@@ -598,36 +598,6 @@ DECLARE_API (EEStack)
 *    for a given address                                               *
 *                                                                      *
 \**********************************************************************/
-DECLARE_API(DumpMD)
-{
-    INIT_API_PROBE_MANAGED("dumpmd");
-    MINIDUMP_NOT_SUPPORTED();
-
-    DWORD_PTR dwStartAddr = (TADDR)0;
-    BOOL dml = FALSE;
-
-    CMDOption option[] =
-    {   // name, vptr, type, hasValue
-        {"/d", &dml, COBOOL, FALSE},
-    };
-    CMDValue arg[] =
-    {   // vptr, type
-        {&dwStartAddr, COHEX},
-    };
-    size_t nArg;
-
-    if (!GetCMDOption(args, option, ARRAY_SIZE(option), arg, ARRAY_SIZE(arg), &nArg))
-    {
-        return E_INVALIDARG;
-    }
-
-    EnableDMLHolder dmlHolder(dml);
-
-    DumpMDInfo(dwStartAddr);
-
-    return Status;
-}
-
 BOOL GatherDynamicInfo(TADDR DynamicMethodObj, DacpObjectData *codeArray,
                        DacpObjectData *tokenArray, TADDR *ptokenArrayAddr)
 {

@@ -178,7 +178,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("dumprequests", "Displays all currently active incoming HTTP requests.");
     g_services->AddCommand("dumpil", new sosCommand("DumpIL"), "Displays the Microsoft intermediate language (MSIL) that's associated with a managed method.");
     g_services->AddManagedCommand("dumplog", "Writes the contents of an in-memory stress log to the specified file.");
-    g_services->AddCommand("dumpmd", new sosCommand("DumpMD"), "Displays information about a MethodDesc structure at the specified address.");
+    g_services->AddManagedCommand("dumpmd", "Displays information about a MethodDesc structure at the specified address.");
     g_services->AddManagedCommand("dumpmodule", "Displays information about a managed module.");
     g_services->AddManagedCommand("dumpmt", "Displays information about a method table at the specified address.");
     PCSTR dumpObjAliases[] = { "do" };

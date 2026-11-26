@@ -102,6 +102,17 @@ public sealed class ObjectInspectionTests
     }
 
     [SosTheory]
+    [MemberData(nameof(Matrix))]
+    public async Task DumpMd_DistinguishesMalformedAndInvalidAddresses(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToStopPoint(TargetCatalog.StopHeap);
+
+        target.Sos("dumpmd 1").AssertContains("is not a MethodDesc");
+        target.Sos("dumpmd invalid-method-address").AssertContains("Invalid parameter invalid-method-address");
+    }
+
+    [SosTheory]
     [MemberData(nameof(DumpObjNoFieldsMatrix))]
     public async Task DumpObj_NoFields_OmitsFieldTable(TestConfig config)
     {

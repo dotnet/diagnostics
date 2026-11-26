@@ -7,7 +7,6 @@ clrma
 ClrStack
 dbgout
 DumpIL
-DumpMD
 DumpSig
 DumpSigElem
 DumpStack
