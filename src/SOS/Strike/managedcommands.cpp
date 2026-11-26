@@ -249,6 +249,12 @@ DECLARE_API(GCHandles)
     return ExecuteManagedOnlyCommand("gchandles", args);
 }
 
+DECLARE_API(FindAppDomain)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("findappdomain", args);
+}
+
 DECLARE_API(DumpVC)
 {
     INIT_API_EXT();

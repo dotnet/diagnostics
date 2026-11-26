@@ -13,7 +13,6 @@ DumpStack
 EEVersion
 EEStack
 enummem
-FindAppDomain
 FindRoots
 GCInfo
 Help

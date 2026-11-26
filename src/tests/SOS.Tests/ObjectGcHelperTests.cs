@@ -97,6 +97,8 @@ public sealed class ObjectGcHelperTests
         SosOutput domain = target.Sos($"findappdomain {target.FindUniqueObject("FieldMarker"):x}");
         domain.AssertContains("AppDomain:");
         domain.AssertContains("Name:");
+        domain.AssertContains("ID:");
+        target.Sos("findappdomain 1").AssertContains("is not a valid object");
     }
 
     [SosTheory]
