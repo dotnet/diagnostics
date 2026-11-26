@@ -237,6 +237,12 @@ DECLARE_API(IP2MD)
     return ExecuteManagedOnlyCommand("ip2md", args);
 }
 
+DECLARE_API(EHInfo)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("ehinfo", args);
+}
+
 DECLARE_API(DumpVC)
 {
     INIT_API_EXT();

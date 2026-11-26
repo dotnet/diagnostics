@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Reflection.Metadata;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
@@ -12,6 +13,21 @@ namespace Microsoft.Diagnostics.ExtensionCommands
     internal static class DacCommandHelpers
     {
         private const int NameCapacity = 2048;
+
+        internal static unsafe MetadataReaderProvider OpenMetadata(ISOSDacInterface dac, IMemoryService memory, ulong moduleAddress)
+        {
+            const int MaxMetadataSize = 64 * 1024 * 1024;
+            DacpModuleData module = default;
+            if (dac.GetModuleData(moduleAddress, &module) != 0 || module.metadataStart == 0 || module.metadataSize is 0 or > MaxMetadataSize)
+            {
+                return null;
+            }
+
+            byte[] metadata = new byte[(int)module.metadataSize];
+            return memory.ReadMemory(ToTargetAddress(module.metadataStart, memory.PointerSize), metadata, out int bytesRead) && bytesRead == metadata.Length
+                ? MetadataReaderProvider.FromMetadataImage(ImmutableCollectionsMarshal.AsImmutableArray(metadata))
+                : null;
+        }
 
         internal static string FormatDacAddress(ulong address, int pointerSize, bool upperCase = false) => ToTargetAddress(address, pointerSize).ToString(
             pointerSize == 4 ? (upperCase ? "X8" : "x8") : (upperCase ? "X16" : "x16"));

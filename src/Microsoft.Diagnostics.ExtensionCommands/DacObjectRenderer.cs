@@ -682,20 +682,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             return false;
         }
 
-        internal unsafe MetadataReaderProvider OpenMetadata(ulong moduleAddress)
-        {
-            const int MaxMetadataSize = 64 * 1024 * 1024;
-            DacpModuleData module = default;
-            if (dac.GetModuleData(moduleAddress, &module) != 0 || module.metadataStart == 0 || module.metadataSize is 0 or > MaxMetadataSize)
-            {
-                return null;
-            }
-
-            byte[] metadata = new byte[(int)module.metadataSize];
-            return memory.ReadMemory(ToTargetAddress(module.metadataStart, memory.PointerSize), metadata, out int bytesRead) && bytesRead == metadata.Length
-                ? MetadataReaderProvider.FromMetadataImage(ImmutableCollectionsMarshal.AsImmutableArray(metadata))
-                : null;
-        }
+        internal MetadataReaderProvider OpenMetadata(ulong moduleAddress) => DacCommandHelpers.OpenMetadata(dac, memory, moduleAddress);
 
         private unsafe void WriteFieldPrefix(DacpFieldDescData field, uint token, uint offset, string kind, MetadataReader reader)
         {
