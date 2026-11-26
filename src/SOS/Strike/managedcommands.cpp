@@ -231,6 +231,12 @@ DECLARE_API(DumpMD)
     return ExecuteManagedOnlyCommand("dumpmd", args);
 }
 
+DECLARE_API(IP2MD)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("ip2md", args);
+}
+
 DECLARE_API(DumpVC)
 {
     INIT_API_EXT();

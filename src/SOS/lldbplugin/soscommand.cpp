@@ -208,7 +208,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("histobjfind", "Displays all the log entries that reference an object at the specified address.");
     g_services->AddManagedCommand("histroot", "Displays information related to both promotions and relocations of the specified root.");
     g_services->AddManagedCommand("histstats", "Displays stress log stats.");
-    g_services->AddCommand("ip2md", new sosCommand("IP2MD"), "Displays the MethodDesc structure at the specified address in code that has been JIT-compiled.");
+    g_services->AddManagedCommand("ip2md", "Displays the MethodDesc structure at the specified address in code that has been JIT-compiled.");
     g_services->AddManagedCommand("listnearobj", "Displays the object preceding and succeeding the specified address.");
     g_services->AddManagedCommand("loadsymbols", "Loads the .NET Core native module symbols.");
     g_services->AddManagedCommand("logging", "Enables/disables internal SOS logging.");
