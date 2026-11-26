@@ -283,7 +283,7 @@ HRESULT SymbolReader::LoadSymbols(___in IMetaDataImport* pMD, ___in ICorDebugMod
 /**********************************************************************\
  * Load symbols for a module.
 \**********************************************************************/
-HRESULT SymbolReader::LoadSymbols(___in IMetaDataImport* pMD, ___in IXCLRDataModule* pModule)
+HRESULT SymbolReader::LoadSymbols(___in IMetaDataImport* pMD, ___in IXCLRDataModule* pModule, bool classicOnly)
 {
     ULONG32 flags;
     HRESULT hr = pModule->GetFlags(&flags);
@@ -365,6 +365,11 @@ HRESULT SymbolReader::LoadSymbols(___in IMetaDataImport* pMD, ___in IXCLRDataMod
     }
 #endif // FEATURE_PAL
 
+    if (classicOnly)
+    {
+        return E_FAIL;
+    }
+
     hr = LoadSymbolsForPortablePDB(
         pModuleName, 
         moduleData.IsInMemory,
@@ -383,6 +388,39 @@ HRESULT SymbolReader::LoadSymbols(___in IMetaDataImport* pMD, ___in IXCLRDataMod
 }
 
 #ifndef FEATURE_PAL
+
+static HRESULT GetClassicSourceLine(IXCLRDataModule* module, mdMethodDef token, ULONG32 ilOffset,
+    ULONG* lineNumber, WCHAR* fileName, ULONG fileNameLength)
+{
+    ToRelease<IMetaDataImport> metadata;
+    HRESULT hr = module->QueryInterface(IID_IMetaDataImport, (void**)&metadata);
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+    SymbolReader reader;
+    hr = reader.LoadSymbols(metadata, module, /* classicOnly */ true);
+    return SUCCEEDED(hr) ? reader.GetLineByILOffset(token, ilOffset, lineNumber, fileName, fileNameLength) : hr;
+}
+
+extern "C" HRESULT STDMETHODCALLTYPE SOSGetClassicSourceLine(PDEBUG_CLIENT client, IXCLRDataModule* module,
+    mdMethodDef token, ULONG32 ilOffset, ULONG* lineNumber, WCHAR* fileName, ULONG fileNameLength)
+{
+    // Managed commands dispatched from a native command already have debugger interfaces.
+    if (g_ExtClient != nullptr)
+    {
+        return GetClassicSourceLine(module, token, ilOffset, lineNumber, fileName, fileNameLength);
+    }
+    INIT_API_EXT();
+    return GetClassicSourceLine(module, token, ilOffset, lineNumber, fileName, fileNameLength);
+}
+
+extern "C" HRESULT STDMETHODCALLTYPE SOSGetSourceLineOptions(PDEBUG_CLIENT client, ULONG* options)
+{
+    ToRelease<IDebugSymbols> symbols;
+    HRESULT hr = client->QueryInterface(__uuidof(IDebugSymbols), (void**)&symbols);
+    return SUCCEEDED(hr) ? symbols->GetSymbolOptions(options) : hr;
+}
 
 static void CleanupSymBinder()
 {
