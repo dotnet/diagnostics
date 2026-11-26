@@ -63,7 +63,7 @@ namespace SOS.Extensions
             }
         }
 
-        private sealed class ModuleFromDebuggerServices : Module, IModuleSymbols
+        private sealed class ModuleFromDebuggerServices : Module, IModuleSymbols, IModuleVersionInfo
         {
             // This is what dbgeng/IDebuggerServices returns for non-PE modules that don't have a timestamp
             private const uint InvalidTimeStamp = 0xFFFFFFFE;
@@ -96,12 +96,14 @@ namespace SOS.Extensions
                 IndexTimeStamp = indexTimeStamp == InvalidTimeStamp ? null : indexTimeStamp;
 
                 _serviceContainer.AddService<IModuleSymbols>(this);
+                _serviceContainer.AddService<IModuleVersionInfo>(this);
             }
 
             public override void Dispose()
             {
                 _dbgEngSymbols = null;
                 _serviceContainer.RemoveService(typeof(IModuleSymbols));
+                _serviceContainer.RemoveService(typeof(IModuleVersionInfo));
                 base.Dispose();
             }
 
@@ -111,8 +113,7 @@ namespace SOS.Extensions
             {
                 if (InitializeValue(Module.Flags.InitializeVersion))
                 {
-                    HResult hr = _moduleService._debuggerServices.GetModuleVersionInformation(ModuleIndex, out VS_FIXEDFILEINFO fileInfo);
-                    if (hr.IsOK)
+                    if (TryGetFileVersion(out VS_FIXEDFILEINFO fileInfo))
                     {
                         int major = (int)(fileInfo.dwFileVersionMS >> 16);
                         int minor = (int)(fileInfo.dwFileVersionMS & 0xffff);
@@ -127,6 +128,9 @@ namespace SOS.Extensions
                 }
                 return _version;
             }
+
+            public bool TryGetFileVersion(out VS_FIXEDFILEINFO fileInfo) =>
+                _moduleService._debuggerServices.GetModuleVersionInformation(ModuleIndex, out fileInfo).IsOK;
 
             public override string GetVersionString()
             {

@@ -10,7 +10,7 @@ DumpIL
 DumpSig
 DumpSigElem
 DumpStack
-EEVersion
+SOSGetVersion
 EEStack
 enummem
 FindRoots

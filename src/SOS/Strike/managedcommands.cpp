@@ -255,6 +255,12 @@ DECLARE_API(FindAppDomain)
     return ExecuteManagedOnlyCommand("findappdomain", args);
 }
 
+DECLARE_API(EEVersion)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("eeversion", args);
+}
+
 DECLARE_API(DumpVC)
 {
     INIT_API_EXT();

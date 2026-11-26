@@ -352,39 +352,6 @@ BOOL FileExist (const WCHAR *filename)
         return FALSE;
 }
 
-/**********************************************************************\
-* Routine Description:                                                 *
-*                                                                      *
-*    This function is called to find out if a dll is bbt-ized          *
-*                                                                      *
-\**********************************************************************/
-BOOL IsRetailBuild (size_t base)
-{
-    IMAGE_DOS_HEADER DosHeader;
-    if (g_ExtData->ReadVirtual(TO_CDADDR(base), &DosHeader, sizeof(DosHeader), NULL) != S_OK)
-        return FALSE;
-    IMAGE_NT_HEADERS32 Header32;
-    if (g_ExtData->ReadVirtual(TO_CDADDR(base + DosHeader.e_lfanew), &Header32, sizeof(Header32), NULL) != S_OK)
-        return FALSE;
-    // If there is no COMHeader, this can not be managed code.
-    if (Header32.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG].VirtualAddress == 0)
-        return FALSE;
-
-    size_t debugDirAddr = base + Header32.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG].VirtualAddress;
-    size_t nSize = Header32.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG].Size;
-    IMAGE_DEBUG_DIRECTORY debugDir;
-    size_t nbytes = 0;
-    while (nbytes < nSize) {
-        if (g_ExtData->ReadVirtual(TO_CDADDR(debugDirAddr+nbytes), &debugDir, sizeof(debugDir), NULL) != S_OK)
-            return FALSE;
-        if (debugDir.Type == 0xA) {
-            return TRUE;
-        }
-        nbytes += sizeof(debugDir);
-    }
-    return FALSE;
-}
-
 #endif // !FEATURE_PAL
 
 /**********************************************************************\
@@ -2990,6 +2957,18 @@ BOOL GetSOSVersion(VS_FIXEDFILEINFO *pFileInfo)
 }
 
 #endif // !FEATURE_PAL
+
+extern "C" HRESULT STDMETHODCALLTYPE SOSGetVersion(VS_FIXEDFILEINFO* info, const char** text)
+{
+#ifdef FEATURE_PAL
+    extern char sccsid[];
+    *text = sccsid + sizeof("@(#)Version");
+    return S_OK;
+#else
+    *text = nullptr;
+    return GetSOSVersion(info) ? S_OK : S_FALSE;
+#endif
+}
 
 // This takes an array of values and sets every non-printable character
 // to be a period.
