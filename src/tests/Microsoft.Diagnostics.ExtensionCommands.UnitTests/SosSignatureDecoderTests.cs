@@ -10,9 +10,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands.UnitTests
     public sealed class SosSignatureDecoderTests
     {
         [Theory]
-        [InlineData(new byte[] { 0x15, 0x12, 0x05, 0x02, 0x1D, 0x08, 0x1E, 0x80, 0x80 }, "Class 0x02000001<SZArray I4,!!128>")]
+        [InlineData(new byte[] { 0x15, 0x12, 0x05, 0x02, 0x1D, 0x08, 0x1E, 0x80, 0x80 }, "Class 0x01000001<SZArray I4,!!128>")]
         [InlineData(new byte[] { 0x14, 0x08, 0x02, 0x00, 0x02, 0x7B, 0x06 }, "MDArray {I4, 2 0 2 -3 3 }")]
-        [InlineData(new byte[] { 0x1F, 0x05, 0x10, 0x08 }, "CMOD_REQD 0x02000001 ByRef I4")]
+        [InlineData(new byte[] { 0x1F, 0x04, 0x10, 0x08 }, "CMOD_REQD 0x02000001 ByRef I4")]
         [InlineData(new byte[] { 0x1B, 0x01, 0x01, 0x08, 0x09 }, "FnPtr [C]I4(U4)")]
         [InlineData(new byte[] { 0x12, 0x06 }, "Class 1b000001")]
         public void ReadsSignatureElements(byte[] bytes, string expected)

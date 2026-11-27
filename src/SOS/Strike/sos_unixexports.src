@@ -8,7 +8,6 @@ ClrStack
 dbgout
 DumpIL
 DumpSig
-DumpSigElem
 DumpStack
 SOSGetVersion
 EEStack

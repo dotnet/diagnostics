@@ -253,7 +253,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             {
                 return $"{0x1B000000 | rid:x}";
             }
-            uint token = ((tag + 1) << 24) | rid;
+            uint token = (tag == 0 ? 0x02000000u : 0x01000000u) | rid;
             if (rid == 0)
             {
                 return "";

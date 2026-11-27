@@ -872,56 +872,6 @@ DECLARE_API(DumpSig)
 /**********************************************************************\
 * Routine Description:                                                 *
 *                                                                      *
-*    This function is called to dump a portion of a signature object.  *
-*                                                                      *
-\**********************************************************************/
-DECLARE_API(DumpSigElem)
-{
-    INIT_API();
-
-    MINIDUMP_NOT_SUPPORTED();
-
-    //
-    // Fetch arguments
-    //
-
-    StringHolder sigExpr;
-    StringHolder moduleExpr;
-    CMDValue arg[] =
-    {
-        {&sigExpr.data, COSTRING},
-        {&moduleExpr.data, COSTRING}
-    };
-    size_t nArg;
-    if (!GetCMDOption(args, NULL, 0, arg, ARRAY_SIZE(arg), &nArg))
-    {
-        return E_INVALIDARG;
-    }
-
-    if (nArg < 1 || nArg > 2)
-    {
-        ExtOut("%sdumpsigelem <sigaddr> [<moduleaddr>]?\n", SOSPrefix);
-        return E_INVALIDARG;
-    }
-
-    DWORD_PTR dwSigAddr = GetExpression(sigExpr.data);
-    if (dwSigAddr == 0)
-    {
-        ExtOut("Invalid parameter %s\n", sigExpr.data);
-        return E_INVALIDARG;
-    }
-
-    DWORD_PTR dwModuleAddr = 0;
-    if (nArg == 2)
-        dwModuleAddr = GetExpression(moduleExpr.data);
-
-    DumpSigWorker(dwSigAddr, dwModuleAddr, FALSE);
-    return Status;
-}
-
-/**********************************************************************\
-* Routine Description:                                                 *
-*                                                                      *
 *    Helper function to display class details (attributes, vtable      *
 *    slots, and fields).                                               *
 *                                                                      *
