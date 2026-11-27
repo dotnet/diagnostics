@@ -71,6 +71,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<FindAppDomainCommand>();
             commandService.AddCommands<EeVersionCommand>();
             commandService.AddCommands<DumpSigElemCommand>();
+            commandService.AddCommands<DumpSigCommand>();
             commandService.AddCommands<DumpDelegateCommand>();
             commandService.AddCommands<DumpMtCommand>();
             commandService.AddCommands<DumpRequestsCommand>();

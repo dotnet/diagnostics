@@ -7,7 +7,6 @@ clrma
 ClrStack
 dbgout
 DumpIL
-DumpSig
 DumpStack
 SOSGetVersion
 EEStack

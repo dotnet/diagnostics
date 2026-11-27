@@ -31,8 +31,7 @@ public sealed class DumpSigTests
 
         // dumpsig decodes the whole method signature: [DEFAULT] Void ().
         SosOutput sig = target.Sos($"dumpsig {methodSig:x} 0");
-        Assert.DoesNotContain("Invalid signature", sig.Text);
-        sig.AssertContains("Void");
+        Assert.Equal("[DEFAULT] Void ()", sig.Text.Trim());
 
         // dumpsigelem decodes a single element using the SOS type spelling.
         SosOutput elem = target.Sos($"dumpsigelem {sigElement:x} 0");

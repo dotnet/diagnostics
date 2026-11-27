@@ -1843,15 +1843,6 @@ public:
 
 };
 
-enum GetSignatureStringResults
-{
-    GSS_SUCCESS,
-    GSS_ERROR,
-    GSS_INSUFFICIENT_DATA,
-};
-
-GetSignatureStringResults GetMethodSignatureString (PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, DWORD_PTR dwModuleAddr, CQuickBytes *sigString);
-GetSignatureStringResults GetSignatureString (PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, DWORD_PTR dwModuleAddr, CQuickBytes *sigString);
 void GetMethodName(mdMethodDef methodDef, IMetaDataImport * pImport, CQuickBytes *fullName);
 
 #ifndef _TARGET_WIN64_

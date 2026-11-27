@@ -241,21 +241,6 @@ void NameForToken_s(DacpModuleData *pModule, mdTypeDef mb, __out_ecount (capacit
 class MDInfo
 {
 public:
-    MDInfo (DWORD_PTR ModuleAddr)
-    {
-        if (ModuleAddr == 0)
-        {
-            m_pImport = NULL;
-        }
-        else
-        {
-            m_pImport = MDImportForModule(ModuleAddr);
-            if (!m_pImport)
-                ExtOut("Unable to get IMetaDataImport for module %p\n", ModuleAddr);
-        }
-        m_pSigBuf = NULL;
-    }
-
     MDInfo (IMetaDataImport * pImport)
     {
         m_pImport = pImport;
@@ -264,9 +249,6 @@ public:
     }
 
     void GetMethodName(mdMethodDef token, CQuickBytes *fullName);
-    GetSignatureStringResults GetMethodSignature(PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, CQuickBytes *fullName);
-    GetSignatureStringResults GetSignature(PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, CQuickBytes *fullName);
-
     LPCWSTR TypeDefName(mdTypeDef inTypeDef);
     LPCWSTR TypeRefName(mdTypeRef tr);
     LPCWSTR TypeDeforRefName(mdToken inToken);
@@ -295,21 +277,6 @@ private:
 
 WCHAR MDInfo::m_szTempBuf[MAX_CLASSNAME_LENGTH];
 WCHAR MDInfo::m_szName[MAX_CLASSNAME_LENGTH];
-
-GetSignatureStringResults GetMethodSignatureString (PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, DWORD_PTR dwModuleAddr, CQuickBytes *sigString)
-{
-    MDInfo mdInfo(dwModuleAddr);
-
-    return mdInfo.GetMethodSignature(pbSigBlob, ulSigBlob, sigString);
-}
-
-
-GetSignatureStringResults GetSignatureString (PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, DWORD_PTR dwModuleAddr, CQuickBytes *sigString)
-{
-    MDInfo mdInfo(dwModuleAddr);
-
-    return mdInfo.GetSignature(pbSigBlob, ulSigBlob, sigString);
-}
 
 void GetMethodName(mdMethodDef methodDef, IMetaDataImport * pImport, CQuickBytes *fullName)
 {
@@ -438,43 +405,6 @@ void MDInfo::GetMethodName(mdMethodDef token, CQuickBytes *fullName)
         ExtOut("ERROR!! Bad signature blob value!");
 }
 
-
-GetSignatureStringResults MDInfo::GetMethodSignature(PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, CQuickBytes *fullName)
-{
-    m_pSigBuf = fullName;
-    InitSigBuffer();
-
-    m_szName[0] = '\0';
-
-    LONG lSigBlobRemaining;
-    if (FAILED(GetFullNameForMD(pbSigBlob, ulSigBlob, &lSigBlobRemaining)))
-        return GSS_ERROR;
-
-    if (lSigBlobRemaining < 0)
-        return GSS_INSUFFICIENT_DATA;
-
-    return GSS_SUCCESS;
-}
-
-
-GetSignatureStringResults MDInfo::GetSignature(PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, CQuickBytes *fullName)
-{
-    m_pSigBuf = fullName;
-    InitSigBuffer();
-
-    m_szName[0] = '\0';
-
-    ULONG cb;
-    if (FAILED(GetOneElementType(pbSigBlob, ulSigBlob, &cb)))
-    {
-        if (cb > ulSigBlob)
-            return GSS_INSUFFICIENT_DATA;
-        else
-            return GSS_ERROR;
-    }
-
-    return GSS_SUCCESS;
-}
 
 inline bool isCallConv(unsigned sigByte, CorCallingConvention conv)
 {
