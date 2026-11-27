@@ -11,9 +11,10 @@ using Microsoft.Diagnostics.DebugServices;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
-    internal sealed class EhCatchTypeName : ISignatureTypeProvider<string, int>
+    internal sealed class SosMetadataTypeName(bool ilDasm) : ISignatureTypeProvider<string, int>
     {
-        private static readonly EhCatchTypeName s_provider = new();
+        private static readonly SosMetadataTypeName s_eh = new(ilDasm: false);
+        internal static readonly SosMetadataTypeName IlDasm = new(ilDasm: true);
         private const int MaxNesting = 64;
 
         internal static string Read(ISOSDacInterface dac, IMemoryService memory, ClrDataAddress module, uint token)
@@ -23,7 +24,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 using MetadataReaderProvider metadata = DacCommandHelpers.OpenMetadata(dac, memory, module);
                 if (metadata != null)
                 {
-                    return Read(metadata.GetMetadataReader(), MetadataTokens.EntityHandle(unchecked((int)token)), 0);
+                    return s_eh.Read(metadata.GetMetadataReader(), MetadataTokens.EntityHandle(unchecked((int)token)));
                 }
             }
             catch (Exception ex) when (ex is BadImageFormatException or ArgumentException)
@@ -34,11 +35,11 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             return $"token_0x{token:X8}";
         }
 
-        private static string Read(MetadataReader reader, EntityHandle handle, int depth)
+        internal string Read(MetadataReader reader, EntityHandle handle, int depth = 0)
         {
             if (depth >= MaxNesting)
             {
-                throw new BadImageFormatException("Exception handler type is nested too deeply.");
+                throw new BadImageFormatException("Metadata type is nested too deeply.");
             }
             if (handle.IsNil)
             {
@@ -49,30 +50,52 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 case HandleKind.TypeDefinition:
                     TypeDefinition definition = reader.GetTypeDefinition((TypeDefinitionHandle)handle);
                     TypeDefinitionHandle owner = definition.GetDeclaringType();
-                    return Qualify(reader, definition.Namespace, definition.Name, owner, depth);
+                    return (ilDasm && owner.IsNil ? "[*]" : "") + Qualify(reader, definition.Namespace, definition.Name, owner, depth);
                 case HandleKind.TypeReference:
                     TypeReference reference = reader.GetTypeReference((TypeReferenceHandle)handle);
                     EntityHandle scope = reference.ResolutionScope;
-                    return Qualify(reader, reference.Namespace, reference.Name, scope.Kind == HandleKind.TypeReference ? scope : default, depth);
+                    string prefix = ilDasm && scope.IsNil ? "[*]" : "";
+                    return prefix + Qualify(reader, reference.Namespace, reference.Name, ilDasm || scope.Kind == HandleKind.TypeReference ? scope : default, depth);
                 case HandleKind.TypeSpecification:
-                    return reader.GetTypeSpecification((TypeSpecificationHandle)handle).DecodeSignature(s_provider, depth + 1);
+                    return reader.GetTypeSpecification((TypeSpecificationHandle)handle).DecodeSignature(this, depth + 1);
                 default:
-                    throw new BadImageFormatException("Exception handler token does not describe a type.");
+                    throw new BadImageFormatException("Metadata token does not describe a type.");
             }
         }
 
-        private static string Qualify(MetadataReader reader, StringHandle ns, StringHandle name, EntityHandle owner, int depth)
+        private string Qualify(MetadataReader reader, StringHandle ns, StringHandle name, EntityHandle owner, int depth)
         {
             string typeName = reader.GetString(name);
             if (!ns.IsNil)
             {
                 typeName = $"{reader.GetString(ns)}.{typeName}";
             }
-            return owner.IsNil ? typeName : $"{Read(reader, owner, depth + 1)}+{typeName}";
+            if (owner.IsNil)
+            {
+                return typeName;
+            }
+            if (ilDasm && owner.Kind == HandleKind.AssemblyReference)
+            {
+                return $"[{reader.GetString(reader.GetAssemblyReference((AssemblyReferenceHandle)owner).Name)}]{typeName}";
+            }
+            if (ilDasm && owner.Kind == HandleKind.ModuleReference)
+            {
+                return $"[.module {reader.GetString(reader.GetModuleReference((ModuleReferenceHandle)owner).Name)}]{typeName}";
+            }
+            return owner.Kind is HandleKind.TypeReference or HandleKind.TypeDefinition
+                ? $"{Read(reader, owner, depth + 1)}{(ilDasm ? '/' : '+')}{typeName}"
+                : typeName;
         }
 
-        public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte rawTypeKind) => Read(reader, handle, 0);
-        public string GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte rawTypeKind) => Read(reader, handle, 0);
+        private string TypeKeyword(byte rawTypeKind) => ilDasm ? (SignatureTypeKind)rawTypeKind switch
+        {
+            SignatureTypeKind.Class => "class ",
+            SignatureTypeKind.ValueType => "valuetype ",
+            _ => "",
+        } : "";
+
+        public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte rawTypeKind) => TypeKeyword(rawTypeKind) + Read(reader, handle);
+        public string GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte rawTypeKind) => TypeKeyword(rawTypeKind) + Read(reader, handle);
         public string GetTypeFromSpecification(MetadataReader reader, int depth, TypeSpecificationHandle handle, byte rawTypeKind) => Read(reader, handle, depth);
         public string GetGenericInstantiation(string genericType, ImmutableArray<string> typeArguments) => $"{genericType}<{string.Join(",", typeArguments)}>";
         public string GetGenericMethodParameter(int depth, int index) => $"!!{index}";
@@ -88,7 +111,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         {
             if (shape.Rank is < 1 or > 32)
             {
-                throw new BadImageFormatException("Invalid array rank in exception handler type.");
+                throw new BadImageFormatException("Invalid array rank in metadata type.");
             }
             if (shape.Rank == 1 && shape.Sizes.IsEmpty && shape.LowerBounds.IsEmpty)
             {
@@ -132,7 +155,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             PrimitiveTypeCode.Object => "object",
             PrimitiveTypeCode.String => "string",
             PrimitiveTypeCode.TypedReference => "typedref",
-            _ => throw new BadImageFormatException("Invalid primitive in exception handler type."),
+            _ => throw new BadImageFormatException("Invalid primitive in metadata type."),
         };
     }
 }

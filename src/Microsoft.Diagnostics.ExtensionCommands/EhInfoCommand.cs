@@ -120,7 +120,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             {
                 string catchType = clause.isCatchAllHandler != 0 ? "..."
                     : clause.moduleAddr == 0 ? DacCommandHelpers.GetMethodTableName(Dac, clause.mtCatch)
-                    : EhCatchTypeName.Read(Dac, memory, clause.moduleAddr, clause.tokCatch);
+                    : SosMetadataTypeName.Read(Dac, memory, clause.moduleAddr, clause.tokCatch);
                 Console.Write($"catch({catchType}) ");
             }
             if (clause.isDuplicateClause != 0)

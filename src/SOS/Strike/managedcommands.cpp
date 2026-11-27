@@ -273,6 +273,12 @@ DECLARE_API(DumpSig)
     return ExecuteManagedOnlyCommand("dumpsig", args);
 }
 
+DECLARE_API(DumpIL)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpil", args);
+}
+
 DECLARE_API(DumpVC)
 {
     INIT_API_EXT();

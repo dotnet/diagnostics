@@ -72,6 +72,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<EeVersionCommand>();
             commandService.AddCommands<DumpSigElemCommand>();
             commandService.AddCommands<DumpSigCommand>();
+            commandService.AddCommands<DumpIlCommand>();
             commandService.AddCommands<DumpDelegateCommand>();
             commandService.AddCommands<DumpMtCommand>();
             commandService.AddCommands<DumpRequestsCommand>();

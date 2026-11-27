@@ -6,7 +6,6 @@ bpmd
 clrma
 ClrStack
 dbgout
-DumpIL
 DumpStack
 SOSGetVersion
 EEStack
