@@ -6,7 +6,6 @@ using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -40,7 +39,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             }
 
             DacpObjectData obj = default;
-            if (address == 0 || Dac.GetObjectData(ToClrDataAddress(address, memory.PointerSize), &obj) < 0)
+            if (address == 0 || Dac.GetObjectData(AsDacAddress(address), &obj) < 0)
             {
                 WriteLine($"{FormatPointer(address)} is not a valid object");
                 return;

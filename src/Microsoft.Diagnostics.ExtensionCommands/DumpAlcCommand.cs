@@ -5,7 +5,6 @@ using System;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -50,7 +49,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 return;
             }
 
-            renderer.WriteObject(ToTargetAddress(context, memory.PointerSize), printFields: true, hostType);
+            renderer.WriteObject(AsTargetAddress(context), printFields: true, hostType);
         }
     }
 }

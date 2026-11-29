@@ -10,7 +10,6 @@ using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -304,8 +303,6 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         private static ulong AddOffset(ulong address, long offset) =>
             (ulong)offset <= ulong.MaxValue - address ? address + (ulong)offset : throw new DiagnosticsException("IL address overflow.");
 
-        private ulong AsDacAddress(ulong address) => ToClrDataAddress(address, memory.PointerSize);
-        private ulong AsTargetAddress(ulong address) => ToTargetAddress(address, memory.PointerSize);
         private string FormatAddress(ulong address) => FormatDacAddress(address, memory.PointerSize, upperCase: target.OperatingSystem == OSPlatform.Windows);
     }
 }

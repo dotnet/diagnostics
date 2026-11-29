@@ -5,7 +5,6 @@ using System;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -32,7 +31,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
             int pointerSize = memory.PointerSize;
             DacMethodDescRenderer renderer = new(Dac, Console, pointerSize, target.OperatingSystem == OSPlatform.Windows, runtimeInfo.RuntimeVersion, UseDml(target.Host.HostType, DmlEnabled));
-            renderer.Write(ToClrDataAddress(address, pointerSize));
+            renderer.Write(AsDacAddress(address));
         }
     }
 }

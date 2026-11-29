@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -32,7 +31,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 return;
             }
             DacpObjectData data = default;
-            if (!TryParseAddressOrExpression(Address, out ulong address) || Dac.GetObjectData(ToClrDataAddress(address, memory.PointerSize), &data) < 0)
+            if (!TryParseAddressOrExpression(Address, out ulong address) || Dac.GetObjectData(AsDacAddress(address), &data) < 0)
             {
                 Console.WriteLine("Invalid object.");
                 return;
@@ -50,7 +49,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             // The native command prints multicast entries in reverse order.
             Stack<(ulong Address, bool Exit)> pending = new();
             HashSet<ulong> expanded = new();
-            pending.Push((ToTargetAddress(address, memory.PointerSize), false));
+            pending.Push((AsTargetAddress(address), false));
             Span<char> name = stackalloc char[2048];
             while (pending.TryPop(out (ulong Address, bool Exit) entry))
             {
@@ -60,7 +59,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                     expanded.Remove(entry.Address);
                     continue;
                 }
-                if (Dac.GetObjectData(ToClrDataAddress(entry.Address, memory.PointerSize), &data) != 0)
+                if (Dac.GetObjectData(AsDacAddress(entry.Address), &data) != 0)
                 {
                     continue;
                 }
@@ -82,7 +81,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 }
 
                 DacpObjectData array = default;
-                if (list != 0 && count > 0 && Dac.GetObjectData(ToClrDataAddress(list, memory.PointerSize), &array) == 0 &&
+                if (list != 0 && count > 0 && Dac.GetObjectData(AsDacAddress(list), &array) == 0 &&
                     array.ObjectType == DacpObjectType.OBJ_ARRAY && (ulong)count <= array.dwNumComponents && array.dwComponentSize == (uint)memory.PointerSize)
                 {
                     if (!expanded.Add(entry.Address))
@@ -90,7 +89,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                         throw new DiagnosticsException("Cycle in delegate invocation lists");
                     }
                     pending.Push((entry.Address, true));
-                    ulong items = ToTargetAddress(array.ArrayDataPtr, memory.PointerSize);
+                    ulong items = AsTargetAddress(array.ArrayDataPtr);
                     for (int i = 0; i < count; i++)
                     {
                         Console.CancellationToken.ThrowIfCancellationRequested();
@@ -130,7 +129,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             {
                 return false;
             }
-            ip = ToClrDataAddress(ip, memory.PointerSize);
+            ip = AsDacAddress(ip);
             if (Dac.GetMethodDescPtrFromIP(ip, method) == 0)
             {
                 return true;

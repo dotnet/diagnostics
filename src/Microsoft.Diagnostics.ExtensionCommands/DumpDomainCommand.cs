@@ -6,7 +6,6 @@ using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -29,7 +28,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             {
                 throw new DiagnosticsException($"Invalid AppDomain address or expression: {Address}");
             }
-            address = ToClrDataAddress(address, PointerSize);
+            address = AsDacAddress(address);
 
             ISOSDacInterface dac = Dac;
             DacpAppDomainStoreData store = default;

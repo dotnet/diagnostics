@@ -4,7 +4,6 @@
 using System;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -36,7 +35,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             }
 
             DacObjectRenderer renderer = new(Dac, Console, memory, modules, target.OperatingSystem, UseDml(hostType, DmlEnabled));
-            renderer.WriteValueClass(ToClrDataAddress(methodTable, memory.PointerSize), ToTargetAddress(address, memory.PointerSize), printFields: true);
+            renderer.WriteValueClass(AsDacAddress(methodTable), AsTargetAddress(address), printFields: true);
         }
     }
 }

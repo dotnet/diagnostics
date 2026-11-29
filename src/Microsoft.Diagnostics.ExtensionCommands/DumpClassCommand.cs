@@ -6,7 +6,6 @@ using System.Reflection;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -30,12 +29,12 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 throw new DiagnosticsException("Missing EEClass address");
             }
             ClrDataAddress methodTable = 0;
-            if (!TryParseAddressOrExpression(Address, out ulong address) || Dac.GetMethodTableForEEClass(ToClrDataAddress(address, memory.PointerSize), &methodTable) < 0)
+            if (!TryParseAddressOrExpression(Address, out ulong address) || Dac.GetMethodTableForEEClass(AsDacAddress(address), &methodTable) < 0)
             {
                 throw new DiagnosticsException("Invalid EEClass address");
             }
 
-            bool canonical = ToClrDataAddress(address, memory.PointerSize) == methodTable;
+            bool canonical = AsDacAddress(address) == methodTable;
             DacpMethodTableData type = default;
             if (Dac.GetMethodTableData(methodTable, &type) != 0)
             {

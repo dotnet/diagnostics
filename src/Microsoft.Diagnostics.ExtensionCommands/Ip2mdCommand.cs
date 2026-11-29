@@ -6,7 +6,6 @@ using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -31,7 +30,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             }
 
             int pointerSize = memory.PointerSize;
-            ClrDataAddress ip = ToClrDataAddress(address, pointerSize);
+            ClrDataAddress ip = AsDacAddress(address);
             ClrDataAddress methodDesc = default;
             if (Dac.GetMethodDescPtrFromIP(ip, &methodDesc) != 0)
             {

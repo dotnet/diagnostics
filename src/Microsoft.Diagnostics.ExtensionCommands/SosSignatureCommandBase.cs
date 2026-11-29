@@ -5,7 +5,6 @@ using System;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -53,7 +52,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 if (module != 0)
                 {
                     DacComNullableByRef<IXCLRDataModule> output = new(isNullRef: false);
-                    if (Dac.GetModule(ToClrDataAddress(module, _memory.PointerSize), output) >= 0)
+                    if (Dac.GetModule(AsDacAddress(module), output) >= 0)
                     {
                         metadata = output.Interface as IMetaDataImport;
                     }
@@ -66,7 +65,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             }
 
             SosSignatureDecoder decoder = new(_memory, address, metadata is null ? null : token => ResolveTypeToken(metadata, token),
-                methodTable => DacCommandHelpers.GetMethodTableName(Dac, ToClrDataAddress(methodTable, _memory.PointerSize)), Console.CancellationToken);
+                methodTable => DacCommandHelpers.GetMethodTableName(Dac, AsDacAddress(methodTable)), Console.CancellationToken);
             WriteLine(singleElement ? decoder.ReadElement() : decoder.ReadSignature());
         }
 

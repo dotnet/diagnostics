@@ -6,7 +6,6 @@ using System.Globalization;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -83,7 +82,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             Span<uint> bounds = stackalloc uint[rank];
             for (int i = 0; i < rank; i++)
             {
-                if (!memory.ReadDword(ToTargetAddress(data.ArrayLowerBoundsPtr, memory.PointerSize) + (uint)i * sizeof(uint), out uint lower))
+                if (!memory.ReadDword(AsTargetAddress(data.ArrayLowerBoundsPtr) + (uint)i * sizeof(uint), out uint lower))
                 {
                     Console.WriteLine("Failed to read lower bounds info from the array");
                     return;
@@ -92,7 +91,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             }
             for (int i = 0; i < rank; i++)
             {
-                if (!memory.ReadDword(ToTargetAddress(data.ArrayBoundsPtr, memory.PointerSize) + (uint)i * sizeof(uint), out bounds[i]))
+                if (!memory.ReadDword(AsTargetAddress(data.ArrayBoundsPtr) + (uint)i * sizeof(uint), out bounds[i]))
                 {
                     Console.WriteLine("Failed to read bounds info from the array");
                     return;
@@ -130,7 +129,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             bool valueType = DacObjectRenderer.IsElementValueType(data.ElementType);
             IndentedConsole detailConsole = new(Console);
             DacObjectRenderer details = new(Dac, detailConsole, memory, modules, target.OperatingSystem, dml, nested: true);
-            ulong baseAddress = ToTargetAddress(data.ArrayDataPtr, memory.PointerSize);
+            ulong baseAddress = AsTargetAddress(data.ArrayDataPtr);
             for (ulong i = 0; i < count; i++, offset++)
             {
                 Console.CancellationToken.ThrowIfCancellationRequested();

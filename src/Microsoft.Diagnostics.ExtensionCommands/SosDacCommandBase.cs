@@ -14,6 +14,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
     {
         private readonly RuntimeWrapper _runtime;
         private ISOSDacInterface _dac;
+        private int? _pointerSize;
 
         private protected SosDacCommandBase(IServiceProvider services, RuntimeWrapper runtime)
             : base(services)
@@ -25,6 +26,12 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         public static bool FilterInvoke(IServiceProvider services) => services.GetService<RuntimeWrapper>() != null;
 
         private protected ISOSDacInterface Dac => _dac ??= GetDac();
+
+        private int TargetPointerSize => _pointerSize ??= Services.GetRequiredService<IMemoryService>().PointerSize;
+
+        private protected ulong AsDacAddress(ulong address) => ClrDataAddressHelpers.ToClrDataAddress(address, TargetPointerSize);
+
+        private protected ulong AsTargetAddress(ulong address) => ClrDataAddressHelpers.ToTargetAddress(address, TargetPointerSize);
 
         private protected bool WarnIfMinidumpSafeMode()
         {

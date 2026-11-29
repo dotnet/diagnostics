@@ -8,7 +8,6 @@ using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -41,7 +40,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             {
                 throw new DiagnosticsException("Invalid MethodTable address");
             }
-            ulong methodTable = ToClrDataAddress(address & ~3UL, memory.PointerSize);
+            ulong methodTable = AsDacAddress(address & ~3UL);
             DacpMethodTableData type = default;
             if (Dac.GetMethodTableData(methodTable, &type) != 0)
             {
@@ -76,7 +75,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             DacpMethodTableCollectibleData collectible = default;
             if (Dac is ISOSDacInterface6 dac6 && dac6.GetMethodTableCollectibleData(methodTable, &collectible) >= 0 &&
                 collectible.LoaderAllocatorObjectHandle != 0 &&
-                memory.ReadPointer(ToTargetAddress(collectible.LoaderAllocatorObjectHandle, memory.PointerSize), out ulong allocator))
+                memory.ReadPointer(AsTargetAddress(collectible.LoaderAllocatorObjectHandle), out ulong allocator))
             {
                 WritePointerRow("LoaderAllocator:", allocator, "DumpObj", dml, upperCase);
             }

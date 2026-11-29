@@ -8,7 +8,6 @@ using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -181,7 +180,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             int type = handle.Type < s_types.Length - 1 ? (int)handle.Type : s_types.Length - 1;
             ulong size = 0;
             string name = "<error>";
-            if (memory.ReadPointer(ToTargetAddress(handle.Handle, memory.PointerSize), out ulong address))
+            if (memory.ReadPointer(AsTargetAddress(handle.Handle), out ulong address))
             {
                 if (!memory.ReadPointer(address, out ulong methodTable))
                 {
@@ -193,7 +192,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                     throw new DiagnosticsException($"Object {FormatDacAddress(address, memory.PointerSize)} has a corrupt method table.");
                 }
 
-                methodTable = ToClrDataAddress(methodTable & ~(ulong)(memory.PointerSize - 1), memory.PointerSize);
+                methodTable = AsDacAddress(methodTable & ~(ulong)(memory.PointerSize - 1));
                 DacpMethodTableData data = default;
                 if (methodTable == globals.FreeMethodTable && methodTable != 0)
                 {

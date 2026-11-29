@@ -11,7 +11,6 @@ using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -46,7 +45,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 throw new DiagnosticsException($"Invalid Module {Address}");
             }
 
-            address = ToClrDataAddress(address, memory.PointerSize);
+            address = AsDacAddress(address);
             DacpModuleData module = default;
             if (Dac.GetModuleData(address, &module) != 0)
             {

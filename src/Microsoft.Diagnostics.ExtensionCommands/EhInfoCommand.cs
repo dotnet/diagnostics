@@ -11,7 +11,6 @@ using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using static Microsoft.Diagnostics.DataContractReader.Legacy.DACEHInfo.EHClauseType;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -43,7 +42,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
             int pointerSize = memory.PointerSize;
             bool windows = target.OperatingSystem == OSPlatform.Windows;
-            ClrDataAddress methodDesc = ToClrDataAddress(address, pointerSize);
+            ClrDataAddress methodDesc = AsDacAddress(address);
             DacpMethodDescData method = default;
             DacpCodeHeaderData header = default;
             if (methodDesc == 0 || Dac.GetMethodDescData(methodDesc, 0, &method, 0, null, null) != 0)
@@ -93,7 +92,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             }
             foreach ((uint index, DACEHInfo clause) in clauses.Entries)
             {
-                WriteClause(index, clause, ToTargetAddress(method.NativeCodeAddr, pointerSize), windows && pointerSize == 8);
+                WriteClause(index, clause, AsTargetAddress(method.NativeCodeAddr), windows && pointerSize == 8);
             }
             if (hr == Abort || clauses.Cancellation.IsCancellationRequested)
             {
