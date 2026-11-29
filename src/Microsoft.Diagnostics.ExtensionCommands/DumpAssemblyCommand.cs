@@ -29,9 +29,8 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             int pointerSize = memory.PointerSize;
             address = ToClrDataAddress(address, pointerSize);
 
-            ISOSDacInterface dac = Dac;
             DacpAssemblyData assembly = default;
-            if (dac.GetAssemblyData(0, address, &assembly) != 0)
+            if (Dac.GetAssemblyData(0, address, &assembly) != 0)
             {
                 throw new DiagnosticsException("Fail to fill Assembly");
             }
@@ -40,9 +39,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             WriteDacAddressLink(Console, assembly.ParentDomain, pointerSize, "DumpDomain", DmlEnabled);
             WriteLine();
 
-            WriteLine("Name:               {0}", GetAssemblyName(dac, address) ?? "Unknown");
+            WriteLine("Name:               {0}", GetAssemblyName(Dac, address) ?? "Unknown");
 
-            WriteAssemblyModules(Console, dac, assembly, modules, target.OperatingSystem, pointerSize, DmlEnabled, forDumpDomain: false);
+            WriteAssemblyModules(Console, Dac, assembly, modules, target.OperatingSystem, pointerSize, DmlEnabled, forDumpDomain: false);
         }
     }
 }
