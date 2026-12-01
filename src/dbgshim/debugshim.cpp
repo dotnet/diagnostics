@@ -67,7 +67,8 @@ static VOID RetargetDacIfNeeded(DWORD* pdwTimeStamp, DWORD* pdwSizeOfImage);
 static HRESULT TryGetContractDescriptorAddress(
     ULONG64 moduleBaseAddress,
     IUnknown* pDataTarget,
-    ULONG64* pContractDescriptor);
+    ULONG64* pContractDescriptor,
+    CDacLoadPolicy policy);
 static HRESULT CDacCreateInstanceFromContractDescriptor(
     const WCHAR* cdacModulePath,
     IUnknown* pDataTarget,
@@ -1267,11 +1268,13 @@ static HRESULT DacCreateInstance(
 
 // Resolves the address of the runtime module's exported DotNetRuntimeContractDescriptor symbol.
 // Returns S_OK with *pContractDescriptor set to the non-zero address on success, or
-// CDAC_E_DESCRIPTOR_NOT_FOUND (with *pContractDescriptor == 0) if the module does not export it.
+// CDAC_E_DESCRIPTOR_NOT_FOUND in cDAC-only mode (otherwise E_FAIL) with *pContractDescriptor == 0
+// if the module does not export it.
 static HRESULT TryGetContractDescriptorAddress(
     ULONG64 moduleBaseAddress,
     IUnknown* pDataTarget,
-    ULONG64* pContractDescriptor)
+    ULONG64* pContractDescriptor,
+    CDacLoadPolicy policy)
 {
     *pContractDescriptor = 0;
 
@@ -1303,7 +1306,7 @@ static HRESULT TryGetContractDescriptorAddress(
             *pContractDescriptor = symbolAddress;
             return S_OK;
         }
-        return CDAC_E_DESCRIPTOR_NOT_FOUND;
+        return policy == CDacLoadPolicy_CDacOnly ? CDAC_E_DESCRIPTOR_NOT_FOUND : E_FAIL;
     }
 #endif // HOST_WINDOWS
     if (TryGetSymbol(pCorDbgDataTarget, moduleBaseAddress, symbolName, &symbolAddress))
@@ -1311,7 +1314,7 @@ static HRESULT TryGetContractDescriptorAddress(
         *pContractDescriptor = symbolAddress;
         return S_OK;
     }
-    return CDAC_E_DESCRIPTOR_NOT_FOUND;
+    return policy == CDacLoadPolicy_CDacOnly ? CDAC_E_DESCRIPTOR_NOT_FOUND : E_FAIL;
 }
 
 // Loads the cDAC universal binary and activates the requested data-access interface. Prefers the
@@ -1387,7 +1390,7 @@ HRESULT CLRDebuggingImpl::OpenDataAccessProcess(
         }
         else
         {
-            cdacHr = TryGetContractDescriptorAddress(moduleBaseAddress, pDataTarget, &contractDescriptor);
+            cdacHr = TryGetContractDescriptorAddress(moduleBaseAddress, pDataTarget, &contractDescriptor, policy);
             if (SUCCEEDED(cdacHr))
             {
                 cdacHr = CDacCreateInstanceFromContractDescriptor(
