@@ -180,10 +180,6 @@ extern const char* g_sosPrefix;
 #pragma warning(default:4189)
 #endif
 
-#ifndef FEATURE_PAL
-#include "ntinfo.h"
-#endif // FEATURE_PAL
-
 #undef IfFailRet
 #define IfFailRet(EXPR) do { Status = (EXPR); if(FAILED(Status)) { return (Status); } } while (0)
 
@@ -3511,114 +3507,6 @@ DECLARE_API(bpmd)
 
     return Status;
 }
-
-#ifndef FEATURE_PAL
-
-/**********************************************************************\
-* Routine Description:                                                 *
-*                                                                      *
-*    This function is called to get the COM state (e.g. APT,contexe    *
-*    activity.                                                         *
-*                                                                      *
-\**********************************************************************/
-#ifdef FEATURE_COMINTEROP
-DECLARE_API(COMState)
-{
-    INIT_API();
-    MINIDUMP_NOT_SUPPORTED();
-    ONLY_SUPPORTED_ON_WINDOWS_TARGET();
-
-    ULONG numThread;
-    ULONG maxId;
-    g_ExtSystem->GetTotalNumberThreads(&numThread,&maxId);
-
-    ULONG curId;
-    g_ExtSystem->GetCurrentThreadId(&curId);
-
-    SIZE_T AllocSize;
-    if (!ClrSafeInt<SIZE_T>::multiply(sizeof(ULONG), numThread, AllocSize))
-    {
-        ExtOut("  Error!  integer overflow on numThread 0x%08x\n", numThread);
-        return Status;
-    }
-    ULONG *ids = (ULONG*)alloca(AllocSize);
-    ULONG *sysIds = (ULONG*)alloca(AllocSize);
-    g_ExtSystem->GetThreadIdsByIndex(0,numThread,ids,sysIds);
-#if defined(_TARGET_WIN64_)
-    ExtOut("      ID             TEB  APT    APTId CallerTID          Context\n");
-#else
-    ExtOut("     ID     TEB   APT    APTId CallerTID Context\n");
-#endif
-    for (ULONG i = 0; i < numThread; i ++) {
-        g_ExtSystem->SetCurrentThreadId(ids[i]);
-        CLRDATA_ADDRESS cdaTeb;
-        g_ExtSystem->GetCurrentThreadTeb(&cdaTeb);
-        ExtOut("%3d %4x %p", ids[i], sysIds[i], SOS_PTR(CDA_TO_UL64(cdaTeb)));
-        // Apartment state
-        TADDR OleTlsDataAddr;
-        if (SafeReadMemory(TO_TADDR(cdaTeb) + offsetof(TEB,ReservedForOle),
-                            &OleTlsDataAddr,
-                            sizeof(OleTlsDataAddr), NULL) && OleTlsDataAddr != 0) {
-            DWORD AptState;
-            if (SafeReadMemory(OleTlsDataAddr+offsetof(SOleTlsData,dwFlags),
-                               &AptState,
-                               sizeof(AptState), NULL)) {
-                if (AptState & OLETLS_APARTMENTTHREADED) {
-                    ExtOut(" STA");
-                }
-                else if (AptState & OLETLS_MULTITHREADED) {
-                    ExtOut(" MTA");
-                }
-                else if (AptState & OLETLS_INNEUTRALAPT) {
-                    ExtOut(" NTA");
-                }
-                else {
-                    ExtOut(" Ukn");
-                }
-
-                // Read these fields only if we were able to read anything of the SOleTlsData structure
-                DWORD dwApartmentID;
-                if (SafeReadMemory(OleTlsDataAddr+offsetof(SOleTlsData,dwApartmentID),
-                                   &dwApartmentID,
-                                   sizeof(dwApartmentID), NULL)) {
-                    ExtOut(" %8x", dwApartmentID);
-                }
-                else
-                    ExtOut(" %8x", 0);
-
-                DWORD dwTIDCaller;
-                if (SafeReadMemory(OleTlsDataAddr+offsetof(SOleTlsData,dwTIDCaller),
-                                   &dwTIDCaller,
-                                   sizeof(dwTIDCaller), NULL)) {
-                    ExtOut("  %8x", dwTIDCaller);
-                }
-                else
-                    ExtOut("  %8x", 0);
-
-                size_t Context;
-                if (SafeReadMemory(OleTlsDataAddr+offsetof(SOleTlsData,pCurrentCtx),
-                                   &Context,
-                                   sizeof(Context), NULL)) {
-                    ExtOut(" %p", SOS_PTR(Context));
-                }
-                else
-                    ExtOut(" %p", SOS_PTR(0));
-
-            }
-            else
-                ExtOut(" Ukn");
-        }
-        else
-            ExtOut(" Ukn");
-        ExtOut("\n");
-    }
-
-    g_ExtSystem->SetCurrentThreadId(curId);
-    return Status;
-}
-#endif // FEATURE_COMINTEROP
-
-#endif // FEATURE_PAL
 
 /**********************************************************************\
 * Routine Description:                                                 *

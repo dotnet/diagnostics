@@ -30,6 +30,14 @@ DECLARE_API(Threads)
     return ExecuteManagedOnlyCommand("clrthreads", args);
 }
 
+#ifdef FEATURE_COMINTEROP
+DECLARE_API(COMState)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("comstate", args);
+}
+#endif // FEATURE_COMINTEROP
+
 DECLARE_API(PrintException)
 {
     INIT_API_EXT();
