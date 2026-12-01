@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -78,9 +77,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             int hr;
             try
             {
-                // DUMPEHINFO is cdecl on x86; the projection only passes the callback pointer through.
-                delegate* unmanaged[Cdecl]<uint, uint, DACEHInfo*, void*, int> callback = &CollectClause;
-                hr = Dac.TraverseEHInfo(method.NativeCodeAddr, (delegate* unmanaged<uint, uint, DACEHInfo*, void*, int>)callback, (void*)GCHandle.ToIntPtr(handle));
+                hr = Dac.TraverseEHInfo(method.NativeCodeAddr, &CollectClause, (void*)GCHandle.ToIntPtr(handle));
             }
             finally
             {
@@ -149,7 +146,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             public Exception Error;
         }
 
-        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        [UnmanagedCallersOnly]
         private static unsafe int CollectClause(uint index, uint count, DACEHInfo* clause, void* context)
         {
             ClauseList list = (ClauseList)GCHandle.FromIntPtr((nint)context).Target;

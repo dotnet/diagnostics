@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -49,12 +48,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             int hr;
             try
             {
-                // TODO: Fix cDAC's Windows x86 callback invocation in dotnet/runtime.
-                // The native DAC uses cdecl for VISITRCWFORCLEANUP, but cDAC's plain unmanaged
-                // function pointer defaults to stdcall on Windows x86. This cast does not adapt the ABI.
-                delegate* unmanaged[Cdecl]<ulong, ulong, ulong, BOOL, void*, BOOL> callback = &CollectEntry;
+                // Match the native callback default: /Gz selects stdcall on Windows x86.
                 hr = Dac.TraverseRCWCleanupList(AsDacAddress(address),
-                    (delegate* unmanaged<ulong, ulong, ulong, BOOL, void*, BOOL>)callback, (void*)GCHandle.ToIntPtr(handle));
+                    &CollectEntry, (void*)GCHandle.ToIntPtr(handle));
             }
             finally
             {
@@ -121,7 +117,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             public Exception Error;
         }
 
-        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        [UnmanagedCallersOnly]
         private static unsafe BOOL CollectEntry(ulong rcw, ulong context, ulong thread, BOOL isFreeThreaded, void* token)
         {
             CleanupList list = (CleanupList)GCHandle.FromIntPtr((nint)token).Target;
