@@ -21,7 +21,6 @@ SOSStatus
 SOSFlush
 runtimes
 SuppressJitOptimization
-Threads
 u
 
 SOSInitializeByHost

@@ -45,6 +45,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
             commandService.AddCommands<AnalyzeOOMCommand>();
             commandService.AddCommands<AssembliesCommand>();
+            commandService.AddCommands<ClrThreadsCommand>();
             commandService.AddCommands<CrashInfoCommand>();
             commandService.AddCommands<DumpAssemblyCommand>();
             commandService.AddCommands<DumpAsyncCommand>();

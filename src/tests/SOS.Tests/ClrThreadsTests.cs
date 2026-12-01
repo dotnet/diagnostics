@@ -18,6 +18,69 @@ public sealed class ClrThreadsTests
     public static TheoryData<TestConfig> ApartmentMatrix { get; } =
         TestConfig.BuildMatrix([TargetCatalog.ThreadApartment]);
 
+    public static TheoryData<TestConfig> WindowsExportMatrix { get; } =
+        TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.Core, Host.Cdb);
+
+    [WindowsTheory]
+    [MemberData(nameof(WindowsExportMatrix))]
+    public async Task ClrThreads_WindowsExports(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+        using IDisposable session = target.AcquireDebuggerSession();
+
+        string[] expected = target.Sos("clrthreads -live").AsThreadsTable().Select(row => row["ThreadOBJ"].Value).ToArray();
+        Assert.NotEmpty(expected);
+        foreach (string name in new[] { "Threads", "t", "threads", "clrthreads" })
+        {
+            SosTable actual = target.Execute($"!sos.{name} -live").AsThreadsTable();
+            Assert.Equal(expected, actual.Select(row => row["ThreadOBJ"].Value));
+        }
+    }
+
+    public static TheoryData<TestConfig> SpecialThreadsMatrix { get; } =
+        OperatingSystem.IsWindows()
+            ? TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.Core | Flavor.Framework, Host.Cdb,
+                dumpKind: DumpKind.Heap | DumpKind.Mini)
+            : TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.Core, Host.Lldb);
+
+    [SosTheory]
+    [MemberData(nameof(SpecialThreadsMatrix))]
+    public async Task ClrThreads_ReportsSpecialThreads(TestConfig config)
+    {
+        SOSTestSkips.SkipClrThreadsSpecialTls(config);
+
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+        using IDisposable session = target.AcquireDebuggerSession();
+
+        if (!OperatingSystem.IsWindows())
+        {
+            SosOutput unsupported = target.Sos("clrthreads -special")
+                .AssertContains("ThreadCount:")
+                .AssertContains("-special not supported.");
+            Assert.DoesNotContain("Special thread type", unsupported.Text);
+            return;
+        }
+
+        if (config.DumpKind == DumpKind.Mini)
+        {
+            target.Sos("minidumpmode 1");
+            SosOutput mini = target.Sos("clrthreads -special")
+                .AssertContains("ThreadCount:")
+                .AssertContains("Special thread information is not available in mini dumps.");
+            Assert.DoesNotContain("Special thread type", mini.Text);
+            return;
+        }
+
+        SosTable threads = target.Sos("clrthreads").AsThreadsTable();
+        SosOutput special = target.Sos("clrthreads -special");
+        special.AssertContains("ThreadCount:").AssertContains("OSID Special thread type");
+        string helper = Assert.Single(special.Lines, line => line.TrimEnd().EndsWith(" DbgHelper", StringComparison.Ordinal));
+        uint helperId = Convert.ToUInt32(helper.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1], 16);
+        Assert.DoesNotContain(threads, row => row["OSID"].AsUInt32(Sos.Hex) == helperId);
+    }
+
     [WindowsTheory]
     [MemberData(nameof(ApartmentMatrix))]
     public async Task ClrThreads_ReportsApartmentStates(TestConfig config)
@@ -90,5 +153,9 @@ public sealed class ClrThreadsTests
         // The trailing free-form Exception column parses: every managed process has a finalizer thread,
         // tagged "(Finalizer)" there.
         table.AssertContainsRow(row => row["Exception"].Contains("Finalizer"), "the (Finalizer) thread is tagged in the Exception column");
+
+        SosTable live = target.Sos("clrthreads -live").AsThreadsTable();
+        Assert.Equal(table.Where(row => row["DBG"].Value != "XXXX").Select(row => row["ThreadOBJ"].Value),
+            live.Select(row => row["ThreadOBJ"].Value));
     }
 }

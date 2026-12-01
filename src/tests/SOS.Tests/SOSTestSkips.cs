@@ -31,6 +31,13 @@ internal static class SOSTestSkips
             "https://github.com/dotnet/runtime/pull/119393: the dumpgcdata per-heap statistics regression was fixed in .NET 10.");
     }
 
+    internal static void SkipClrThreadsSpecialTls(TestConfig config)
+    {
+        Assert.SkipWhen(
+            config.Flavor == Flavor.Framework && config.DumpKind == DumpKind.Heap,
+            "clrthreads -special cannot read the CLR thread-local storage needed to identify special threads in .NET Framework 4.8 heap dumps.");
+    }
+
     internal static void SkipDumpLog(TestConfig config)
     {
         Assert.SkipWhen(
