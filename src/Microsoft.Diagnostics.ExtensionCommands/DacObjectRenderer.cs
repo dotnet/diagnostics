@@ -624,63 +624,8 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             return TryGetInstanceFieldAddress(address, methodTable, name, out ulong field, searchParents) && memory.ReadPointer(field, out value);
         }
 
-        internal bool TryGetInstanceFieldAddress(ulong address, ulong methodTable, string name, out ulong field, bool searchParents)
-        {
-            HashSet<ulong> visited = searchParents ? new() : null;
-            while (methodTable != 0 && (visited is null || visited.Add(methodTable)))
-            {
-                if (TryGetDeclaredInstanceFieldAddress(address, methodTable, name, out field, out ulong parent))
-                {
-                    return true;
-                }
-                methodTable = searchParents ? parent : 0;
-            }
-            field = 0;
-            return false;
-        }
-
-        private unsafe bool TryGetDeclaredInstanceFieldAddress(ulong address, ulong methodTable, string name, out ulong value, out ulong parentMethodTable)
-        {
-            value = 0;
-            parentMethodTable = 0;
-            DacpMethodTableData type = default;
-            DacpMethodTableFieldData fields = default;
-            if (dac.GetMethodTableData(methodTable, &type) != 0 || dac.GetMethodTableFieldData(methodTable, &fields) != 0)
-            {
-                return false;
-            }
-            parentMethodTable = type.parentMethodTable;
-            DacpMethodTableFieldData parent = default;
-            if (type.parentMethodTable != 0 && dac.GetMethodTableFieldData(type.parentMethodTable, &parent) != 0)
-            {
-                return false;
-            }
-            using MetadataReaderProvider metadata = OpenMetadata(type.module);
-            MetadataReader reader = metadata?.GetMetadataReader();
-            if (reader == null)
-            {
-                return false;
-            }
-            ulong fieldAddress = fields.FirstField;
-            int count = fields.wNumInstanceFields - parent.wNumInstanceFields + fields.wNumStaticFields;
-            for (int i = 0; i < count && fieldAddress != 0; i++)
-            {
-                DacpFieldDescData field = default;
-                if (dac.GetFieldDescData(fieldAddress, &field) != 0)
-                {
-                    break;
-                }
-                int row = (int)(field.mb & 0x00ffffff);
-                if (field.bIsStatic == 0 && row > 0 && row <= reader.FieldDefinitions.Count &&
-                    reader.StringComparer.Equals(reader.GetFieldDefinition(MetadataTokens.FieldDefinitionHandle(row)).Name, name))
-                {
-                    value = address + (uint)memory.PointerSize + field.dwOffset;
-                    return true;
-                }
-                fieldAddress = field.NextField;
-            }
-            return false;
-        }
+        internal bool TryGetInstanceFieldAddress(ulong address, ulong methodTable, string name, out ulong field, bool searchParents) =>
+            DacCommandHelpers.TryGetInstanceFieldAddress(dac, memory, address, methodTable, name, out field, searchParents);
 
         internal MetadataReaderProvider OpenMetadata(ulong moduleAddress) => DacCommandHelpers.OpenMetadata(dac, memory, moduleAddress);
 

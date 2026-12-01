@@ -13,7 +13,6 @@ enummem
 FindRoots
 GCInfo
 Help
-PrintException
 runtimes
 StopOnCatch
 SetClrPath

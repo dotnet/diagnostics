@@ -2,7 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Collections.Generic;
 using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
@@ -27,6 +29,64 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             return memory.ReadMemory(ToTargetAddress(module.metadataStart, memory.PointerSize), metadata, out int bytesRead) && bytesRead == metadata.Length
                 ? MetadataReaderProvider.FromMetadataImage(ImmutableCollectionsMarshal.AsImmutableArray(metadata))
                 : null;
+        }
+
+        internal static bool TryGetInstanceFieldAddress(ISOSDacInterface dac, IMemoryService memory, ulong address, ulong methodTable, string name, out ulong field, bool searchParents)
+        {
+            HashSet<ulong> visited = searchParents ? new() : null;
+            while (methodTable != 0 && (visited is null || visited.Add(methodTable)))
+            {
+                if (TryGetDeclaredInstanceFieldAddress(dac, memory, address, methodTable, name, out field, out ulong parent))
+                {
+                    return true;
+                }
+                methodTable = searchParents ? parent : 0;
+            }
+            field = 0;
+            return false;
+        }
+
+        private static unsafe bool TryGetDeclaredInstanceFieldAddress(ISOSDacInterface dac, IMemoryService memory, ulong address, ulong methodTable, string name, out ulong value, out ulong parentMethodTable)
+        {
+            value = 0;
+            parentMethodTable = 0;
+            DacpMethodTableData type = default;
+            DacpMethodTableFieldData fields = default;
+            if (dac.GetMethodTableData(methodTable, &type) != 0 || dac.GetMethodTableFieldData(methodTable, &fields) != 0)
+            {
+                return false;
+            }
+            parentMethodTable = type.parentMethodTable;
+            DacpMethodTableFieldData parent = default;
+            if (type.parentMethodTable != 0 && dac.GetMethodTableFieldData(type.parentMethodTable, &parent) != 0)
+            {
+                return false;
+            }
+            using MetadataReaderProvider metadata = OpenMetadata(dac, memory, type.module);
+            MetadataReader reader = metadata?.GetMetadataReader();
+            if (reader == null)
+            {
+                return false;
+            }
+            ulong fieldAddress = fields.FirstField;
+            int count = fields.wNumInstanceFields - parent.wNumInstanceFields + fields.wNumStaticFields;
+            for (int i = 0; i < count && fieldAddress != 0; i++)
+            {
+                DacpFieldDescData field = default;
+                if (dac.GetFieldDescData(fieldAddress, &field) != 0)
+                {
+                    break;
+                }
+                int row = (int)(field.mb & 0x00ffffff);
+                if (field.bIsStatic == 0 && row > 0 && row <= reader.FieldDefinitions.Count &&
+                    reader.StringComparer.Equals(reader.GetFieldDefinition(MetadataTokens.FieldDefinitionHandle(row)).Name, name))
+                {
+                    value = address + (uint)memory.PointerSize + field.dwOffset;
+                    return true;
+                }
+                fieldAddress = field.NextField;
+            }
+            return false;
         }
 
         internal static string FormatDacAddress(ulong address, int pointerSize, bool upperCase = false) => ToTargetAddress(address, pointerSize).ToString(

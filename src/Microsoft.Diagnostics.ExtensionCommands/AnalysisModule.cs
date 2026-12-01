@@ -113,6 +113,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<ObjSizeCommand>();
             commandService.AddCommands<ParallelStacksCommand>();
             commandService.AddCommands<PathToCommand>();
+            commandService.AddCommands<PrintExceptionCommand>();
 #if DEBUG
             commandService.AddCommands<SimulateGCHeapCorruption>();
 #endif
