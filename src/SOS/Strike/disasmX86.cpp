@@ -811,61 +811,6 @@ BOOL GetCalleeSite (DWORD_PTR IP, DWORD_PTR &IPCallee)
     }
 }
 
-// GetFinalTarget is based on HandleCall, but avoids printing anything to the output.
-// This is currently only called on x64
-eTargetType GetFinalTarget(DWORD_PTR callee, DWORD_PTR* finalMDorIP)
-{
-    // call managed code?
-    TADDR methodDesc = MDForCall (callee);
-    if (methodDesc)
-    {  
-        DacpMethodDescData MethodDescData;
-        if (MethodDescData.Request(g_sos, TO_CDADDR(methodDesc)) == S_OK)
-        {
-            *finalMDorIP = methodDesc;
-            return ettMD;
-        }
-    }
-    
-#ifdef _TARGET_AMD64_
-    // A jump thunk?
-
-    CONTEXT ctx;
-    ctx.ContextFlags = (DT_CONTEXT_AMD64 | DT_CONTEXT_CONTROL | DT_CONTEXT_INTEGER);
-    ctx.Rip = callee;
-
-    CLRDATA_ADDRESS ip = 0, md = 0;
-    if (S_OK == g_sos->GetJumpThunkTarget((T_CONTEXT*)&ctx, &ip, &md))
-    {
-        if (md)
-        {
-            DacpMethodDescData MethodDescData;
-            if (MethodDescData.Request(g_sos, md) == S_OK)
-            {
-                *finalMDorIP = md;
-                return ettStub;
-            }
-        }
-        
-        if (ip != callee)
-        {
-            return GetFinalTarget(ip, finalMDorIP);
-        }
-    }
-#endif // _TARGET_AMD64_
-    
-    // A JitHelper?
-    const char* name = HelperFuncName(callee);
-    if (name) {
-        *finalMDorIP = callee;
-        return ettJitHelp;
-    }
-
-    // call unmanaged code?
-    *finalMDorIP = callee;
-    return ettNative;
-}
-
 #ifndef FEATURE_PAL
 
 void ExpFuncStateInit (TADDR *IPRetAddr)

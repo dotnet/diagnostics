@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
@@ -34,7 +35,7 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] int Reserved23();
         [PreserveSig] int Reserved24();
         [PreserveSig] int Reserved25();
-        [PreserveSig] int Reserved26();
+        [PreserveSig] int Disassemble(ulong offset, DEBUG_DISASM flags, IntPtr buffer, uint bufferSize, out uint size, out ulong endOffset);
         [PreserveSig] int Reserved27();
         [PreserveSig] int Reserved28();
         [PreserveSig] int Reserved29();
@@ -49,7 +50,7 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] int Reserved38();
         [PreserveSig] int Reserved39();
         [PreserveSig] int Reserved40();
-        [PreserveSig] int Reserved41();
+        [PreserveSig] int GetPageSize(out uint size);
         [PreserveSig] int Reserved42();
         [PreserveSig] int Reserved43();
         [PreserveSig] int Reserved44();

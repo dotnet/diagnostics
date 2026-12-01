@@ -85,8 +85,6 @@ struct SOSEHInfo
 
 BOOL IsClonedFinally(DACEHInfo *pEHInfo);
 
-void DumpStackWorker (DumpStackFlag &DSFlag);
-
 void UnassemblyUnmanaged (DWORD_PTR IP, BOOL bSuppressLines);
 
 BOOL GetCalleeSite (DWORD_PTR IP, DWORD_PTR &IPCallee);
@@ -102,12 +100,6 @@ BOOL IsByRef (__deref_inout_z char *& ptr);
 BOOL IsTermSep (char ch);
 
 const char * HelperFuncName (size_t IP);
-
-enum eTargetType { ettUnk = 0, ettNative = 1, ettJitHelp = 2, ettStub = 3, ettMD = 4 };
-
-// GetFinalTarget is based on HandleCall, but avoids printing anything to the output.
-// This is currently only called on x64
-eTargetType GetFinalTarget(DWORD_PTR callee, DWORD_PTR* finalMDorIP);
 
 #ifdef _MSC_VER
 // SOS is essentially single-threaded. ignore "construction of local static object is not thread-safe"

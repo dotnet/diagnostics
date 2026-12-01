@@ -257,31 +257,6 @@ public:
     INIT_API_NODAC()                                            \
     INIT_API_DAC()
 
-// Attempt to initialize DAC and SOS globals, but do not "return" on failure.
-// Instead, mark the failure to initialize the DAC by setting g_bDacBroken to TRUE.
-// This should be used from extension commands that should work OK even when no
-// runtime is loaded in the debuggee, e.g. DumpLog, DumpStack. These extensions
-// and functions they call should test g_bDacBroken before calling any DAC enabled
-// feature.
-#define INIT_API_NO_RET_ON_FAILURE(name)                        \
-    INIT_API_NODAC_PROBE_MANAGED(name)                          \
-    if ((Status = LoadClrDebugDll()) != S_OK)                   \
-    {                                                           \
-        ExtOut("Failed to load data access module (%s), 0x%08x\n", GetDacDllName(), Status); \
-        ExtOut("Some functionality may be impaired\n");         \
-    }                                                           \
-    else                                                        \
-    {                                                           \
-        g_bDacBroken = FALSE;                                   \
-        ResetGlobals();                                         \
-    }                                                           \
-    /* If LoadClrDebugDll() succeeded make sure we release g_clrData. */  \
-    /* We may reconsider caching g_clrData in the future */     \
-    ToRelease<IXCLRDataProcess> spIDP(g_clrData);               \
-    ToRelease<ISOSDacInterface> spISD(g_sos);                   \
-    ToRelease<ISOSDacInterface15> spISD15(g_sos15);             \
-    ToRelease<ISOSDacInterface16> spISD16(g_sos16);
-    
 #ifdef FEATURE_PAL
 
 #define MINIDUMP_NOT_SUPPORTED()

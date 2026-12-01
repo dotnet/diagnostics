@@ -263,6 +263,8 @@ namespace SOS.Extensions
                 DebuggerComService<INativeDebuggerExpressionService>.Register(serviceContainer, iunk);
                 DebuggerComService<INativeDebuggerDumpService>.Register(serviceContainer, iunk);
                 DebuggerComService<INativeDebugControl2>.Register(serviceContainer, iunk);
+                DebuggerComService<INativeDebugSymbols>.Register(serviceContainer, iunk);
+                DebuggerComService<INativeLldbServices>.Register(serviceContainer, iunk);
                 serviceContainer.AddService<ICommandService>(_commandService);
                 serviceContainer.AddService<ISymbolService>(_symbolService);
                 serviceContainer.AddService<IConsoleService>(fileLoggingConsoleService);
