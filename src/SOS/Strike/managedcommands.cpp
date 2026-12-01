@@ -48,6 +48,12 @@ DECLARE_API(DumpCCW)
     INIT_API_EXT();
     return ExecuteManagedOnlyCommand("dumpccw", args);
 }
+
+DECLARE_API(RCWCleanupList)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("rcwcleanuplist", args);
+}
 #endif // FEATURE_COMINTEROP
 
 DECLARE_API(PrintException)

@@ -96,6 +96,27 @@ public sealed class ComWrapperTests
         }
     }
 
+    [WindowsTheory]
+    [MemberData(nameof(BuiltInComMatrix))]
+    public async Task RcwCleanupList_UsesDefaultListOnlyWhenAddressIsOmitted(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+        using IDisposable session = target.AcquireDebuggerSession();
+
+        SosOutput output = target.Sos("rcwcleanuplist");
+        output.AssertContains("Free-Threaded Interfaces to be released: 0")
+            .AssertContains("MTA Interfaces to be released: 0")
+            .AssertContains("STA Interfaces to be released: 0");
+        Assert.DoesNotContain("RCW) to be cleaned:", output.Text);
+
+        target.Sos("rcwcleanuplist 0").AssertContains("Invalid parameter 0");
+        target.Sos("rcwcleanuplist 1").AssertContains("An error occurred while traversing the cleanup list.");
+        target.Execute("r @$t0 = 0");
+        target.Sos("rcwcleanuplist @$t0").AssertContains("Invalid parameter @$t0");
+        target.Sos("rcwcleanuplist @$t0 + 1").AssertContains("An error occurred while traversing the cleanup list.");
+    }
+
     private static (ulong ManagedObject, ulong Wrapper) GetBuiltInRcw(Target target)
     {
         ulong fixture = target.FindUniqueObject("ComWrapperTest");

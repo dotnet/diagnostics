@@ -117,6 +117,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<ParallelStacksCommand>();
             commandService.AddCommands<PathToCommand>();
             commandService.AddCommands<PrintExceptionCommand>();
+            commandService.AddCommands<RcwCleanupListCommand>();
 #if DEBUG
             commandService.AddCommands<SimulateGCHeapCorruption>();
 #endif
