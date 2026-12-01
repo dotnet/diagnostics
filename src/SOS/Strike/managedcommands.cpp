@@ -36,6 +36,18 @@ DECLARE_API(COMState)
     INIT_API_EXT();
     return ExecuteManagedOnlyCommand("comstate", args);
 }
+
+DECLARE_API(DumpRCW)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumprcw", args);
+}
+
+DECLARE_API(DumpCCW)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpccw", args);
+}
 #endif // FEATURE_COMINTEROP
 
 DECLARE_API(PrintException)

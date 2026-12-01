@@ -169,6 +169,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("dumparray", "Displays details about a managed array.");
     g_services->AddManagedCommand("dumpasync", "Displays information about async \"stacks\" on the garbage-collected heap.");
     g_services->AddManagedCommand("dumpassembly", "Displays details about an assembly.");
+    g_services->AddManagedCommand("dumpccw", "Displays information about a COM Callable Wrapper.");
     g_services->AddManagedCommand("dumpclass", "Displays information about a EE class structure at the specified address.");
     g_services->AddManagedCommand("dumpdelegate", "Displays information about a delegate.");
     g_services->AddManagedCommand("dumpdomain", "Displays assemblies in all AppDomains or in the specified AppDomain.");
@@ -183,6 +184,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("dumpmt", "Displays information about a method table at the specified address.");
     PCSTR dumpObjAliases[] = { "do" };
     g_services->AddCommand("dumpobj", "Displays info about an object at the specified address.", dumpObjAliases, ARRAY_SIZE(dumpObjAliases));
+    g_services->AddManagedCommand("dumprcw", "Displays information about a Runtime Callable Wrapper.");
     g_services->AddManagedCommand("dumpruntimetypes", "Finds all System.RuntimeType objects in the GC heap and prints the type name and MethodTable they refer too.");
     g_services->AddManagedCommand("dumpsig", "Dumps the signature of a method or field.");
     g_services->AddManagedCommand("dumpsigelem", "Dumps a single element of a signature object.");
