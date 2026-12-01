@@ -118,6 +118,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<PathToCommand>();
             commandService.AddCommands<PrintExceptionCommand>();
             commandService.AddCommands<RcwCleanupListCommand>();
+            commandService.AddCommands<SaveModuleCommand>();
 #if DEBUG
             commandService.AddCommands<SimulateGCHeapCorruption>();
 #endif

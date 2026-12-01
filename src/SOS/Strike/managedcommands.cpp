@@ -227,6 +227,18 @@ DECLARE_API(DumpModule)
     return ExecuteManagedOnlyCommand("dumpmodule", args);
 }
 
+DECLARE_API(SaveModule)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("savemodule", args);
+}
+
+DECLARE_API(SaveAllModules)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("saveallmodules", args);
+}
+
 DECLARE_API(DumpObj)
 {
     INIT_API_EXT();
