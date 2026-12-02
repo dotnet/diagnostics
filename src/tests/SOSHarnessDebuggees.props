@@ -2,73 +2,73 @@
 <Project>
 
   <!-- TODO: Move this metadata into the debuggee projects and discover the catalog by globbing
-       SOS.UnitTests/Debuggees once the additional MSBuild project evaluation is justified. -->
+       SOS.Tests/Debuggees once the additional MSBuild project evaluation is justified. -->
   <ItemGroup>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/AsyncMain/AsyncMain.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/AsyncMain/AsyncMain.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/DivZero/DivZero.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/DivZero/DivZero.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/DotnetDumpCommands/DotnetDumpCommands.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/DotnetDumpCommands/DotnetDumpCommands.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/DumpGCData/DumpGCData.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/DumpGCData/DumpGCData.csproj">
       <SupportsSingleFile>false</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/DualRuntimes/DualRuntimes.csproj" Condition="'$(OS)' == 'Windows_NT'">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/DualRuntimes/DualRuntimes.csproj" Condition="'$(OS)' == 'Windows_NT'">
       <SupportsSingleFile>false</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/DynamicMethod/DynamicMethod.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/DynamicMethod/DynamicMethod.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/FindRootsOlderGeneration/FindRootsOlderGeneration.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/FindRootsOlderGeneration/FindRootsOlderGeneration.csproj">
       <SupportsSingleFile>false</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/LineNums/LineNums.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/LineNums/LineNums.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/NestedExceptionTest/NestedExceptionTest.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/NestedExceptionTest/NestedExceptionTest.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/Overflow/Overflow.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/Overflow/Overflow.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/ReflectionTest/ReflectionTest.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/ReflectionTest/ReflectionTest.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/SimpleThrow/SimpleThrow.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/SimpleThrow/SimpleThrow.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/SosHarnessScenarios/SosHarnessScenarios.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/SosHarnessScenarios/SosHarnessScenarios.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/TaskNestedException/TaskNestedException.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/TaskNestedException/TaskNestedException.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/ThreadApartment/ThreadApartment.csproj" Condition="'$(OS)' == 'Windows_NT'">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/ThreadApartment/ThreadApartment.csproj" Condition="'$(OS)' == 'Windows_NT'">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/VarargPInvokeInteropMD/VarargPInvokeInteropMD.csproj" Condition="'$(OS)' == 'Windows_NT'">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/VarargPInvokeInteropMD/VarargPInvokeInteropMD.csproj" Condition="'$(OS)' == 'Windows_NT'">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
     </SOSHarnessDebuggee>
-    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/AspWebApp/AspWebApp.csproj">
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/AspWebApp/AspWebApp.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
     </SOSHarnessDebuggee>
