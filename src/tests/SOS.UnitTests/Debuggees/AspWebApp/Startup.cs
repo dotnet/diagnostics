@@ -6,10 +6,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using System;
-using System.IO.Pipes;
+using System.Runtime.CompilerServices;
 
-namespace WebApp3
+namespace AspWebApp
 {
     public class Startup
     {
@@ -34,19 +33,13 @@ namespace WebApp3
                 endpoints.MapGet("/", async context =>
                 {
                     await context.Response.WriteAsync("Hello World!");
-
-                    if (Program.PipeServerName != null)
-                    {
-                        var pipeStream = new NamedPipeClientStream(Program.PipeServerName);
-                        Console.WriteLine("Connecting to pipe {0}", Program.PipeServerName);
-                        pipeStream.Connect();
-
-                        // Wait for server to send something
-                        int input = pipeStream.ReadByte();
-                    }
+                    AtReady();
                 });
             });
 
         }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void AtReady() => TestHarness.Stop("ready");
     }
 }
