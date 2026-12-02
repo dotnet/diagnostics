@@ -19,6 +19,7 @@ public sealed class DiagnosticCommandTests
     public static TheoryData<TestConfig> Matrix => TestConfig.BuildMatrix([TargetCatalog.Scenarios]);
     public static TheoryData<TestConfig> DotnetDumpMatrix => TestConfig.BuildMatrix([TargetCatalog.Scenarios], Flavor.AllValid, Host.DotnetDump);
     public static TheoryData<TestConfig> DumpLogMatrix => TestConfig.BuildMatrix([TargetCatalog.StressLog], liveness: Liveness.AllValid);
+    public static TheoryData<TestConfig> StressHistoryMatrix => TestConfig.BuildMatrix([TargetCatalog.StressLog]);
     public static TheoryData<TestConfig> GcCollectionMatrix => TestConfig.BuildMatrix(
         [TargetCatalog.DumpGcData],
         Flavor.Core,
@@ -133,6 +134,32 @@ public sealed class DiagnosticCommandTests
         finally
         {
             File.Delete(logFile);
+        }
+    }
+
+    [SosTheory]
+    [MemberData(nameof(StressHistoryMatrix))]
+    public async Task HistCommands_InspectStressLog(TestConfig config)
+    {
+        SOSTestSkips.SkipDumpLog(config);
+
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+        using IDisposable session = target.AcquireDebuggerSession();
+
+        SosOutput init = target.Sos("histinit");
+        init.AssertContains("SUCCESS: GCHist structures initialized");
+        try
+        {
+            ulong sample = target.FirstObjectOfExactType("DotnetDumpCommands.Program+DumpSampleClass");
+
+            target.Sos($"histobj {sample:x}").AssertContains("GCCount");
+            target.Sos($"histobjfind {sample:x}").AssertContains("GCCount");
+            target.Sos($"histroot {sample:x}").AssertContains("GCCount");
+        }
+        finally
+        {
+            target.Sos("histclear").AssertContains("Completed successfully.");
         }
     }
 
