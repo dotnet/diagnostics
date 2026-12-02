@@ -80,10 +80,12 @@ public static class TargetCatalog
     public const string TaskNestedException = "tasknestedexception";
     public const string ThreadApartment = "threadapartment";
     public const string DumpGcData = "dumpgcdata";
+    public const string DualRuntimes = "dualruntimes";
     public const string DumpGen = "dumpgen";
     public const string FindRootsOlderGeneration = "findrootsoldergeneration";
     public const string StressLog = "stresslog";
     public const string VarargPInvoke = "varargpinvoke";
+    public const string AspWebApp = "aspwebapp";
 
     // --- The one consolidated marker debuggee the harness adds (Phase 4). Every snapshot/oracle/live
     //     scenario is a named stop point on this single program (see SosHarnessScenarios). ---
@@ -183,6 +185,12 @@ public static class TargetCatalog
             Flavors: Flavor.Core),
 
         new TargetDefinition(
+            DualRuntimes,
+            Project: "DualRuntimes",
+            StopPoints: new[] { new StopPoint("ready", StopKind.Snapshot, "DualRuntimes.Program.AtReady") },
+            Flavors: Flavor.Core),
+
+        new TargetDefinition(
             DumpGen,
             Project: "DotnetDumpCommands",
             StopPoints: new[] { new StopPoint("ready", StopKind.Snapshot, "DotnetDumpCommands.Program.AtReady") },
@@ -212,6 +220,14 @@ public static class TargetCatalog
             Project: "VarargPInvokeInteropMD",
             StopPoints: [],
             Flavors: Flavor.Core | Flavor.SingleFile),
+
+        new TargetDefinition(
+            AspWebApp,
+            Project: "AspWebApp",
+            StopPoints: new[] { new StopPoint("ready", StopKind.Snapshot, "AspWebApp.Startup.AtReady") },
+            // Keep this target self-contained so the SOS Helix payload carries the matching ASP.NET
+            // runtime without separately provisioning or versioning Microsoft.AspNetCore.App.
+            Flavors: Flavor.SingleFile),
 
         // The consolidated marker debuggee: each scenario is a NoInlining marker method that calls
         // TestHarness.Stop(name). Ordered so the heap scenario (live/dead objects) is captured before

@@ -20,6 +20,10 @@
       <SupportsSingleFile>false</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
     </SOSHarnessDebuggee>
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/DualRuntimes/DualRuntimes.csproj" Condition="'$(OS)' == 'Windows_NT'">
+      <SupportsSingleFile>false</SupportsSingleFile>
+      <SupportsFramework>false</SupportsFramework>
+    </SOSHarnessDebuggee>
     <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/DynamicMethod/DynamicMethod.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
@@ -61,6 +65,10 @@
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
     <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/VarargPInvokeInteropMD/VarargPInvokeInteropMD.csproj" Condition="'$(OS)' == 'Windows_NT'">
+      <SupportsSingleFile>true</SupportsSingleFile>
+      <SupportsFramework>false</SupportsFramework>
+    </SOSHarnessDebuggee>
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.UnitTests/Debuggees/AspWebApp/AspWebApp.csproj">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
     </SOSHarnessDebuggee>

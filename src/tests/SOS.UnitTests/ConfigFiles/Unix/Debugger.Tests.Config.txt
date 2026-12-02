@@ -21,9 +21,6 @@
   <SetHostExe>true</SetHostExe>
   <SetFxVersion>true</SetFxVersion>
 
-  <TestWebApp3>true</TestWebApp3>
-  <TestWebApp3 Condition="'$(InternalReleaseTesting)' == 'true'">false</TestWebApp3>
-
   <TestSingleFile>true</TestSingleFile>
   <TestSingleFile Condition="'$(PrivateBuildTesting)' == 'true'">false</TestSingleFile>
 
@@ -92,35 +89,6 @@
     <Option Condition="'$(RuntimeVersionServicing3)' != ''">
       <RuntimeFrameworkVersion>$(RuntimeVersionServicing3)</RuntimeFrameworkVersion>
       <BuildProjectFramework>$(TargetFrameworkServicing3)</BuildProjectFramework>
-    </Option>
-    <!--
-        SOS.WebApp3 (runs on 3.1 and latest aspnetcore)
-      -->
-    <Option Condition="'$(TestWebApp3)' == 'true'">
-      <TestName>SOS.WebApp3</TestName>
-      <Options>
-        <Option Condition="'$(AspNetCoreVersionLatest)' != ''">
-          <RuntimeFrameworkVersion>$(RuntimeVersionLatest)</RuntimeFrameworkVersion>
-          <BuildProjectFramework>$(TargetFrameworkLatest)</BuildProjectFramework>
-          <!-- This turns off the -fx-version to the dotnet host allowing it use the correct runtime version -->
-          <SetFxVersion>false</SetFxVersion>
-        </Option>
-        <Option Condition="'$(AspNetCoreVersionServicing1)' != ''">
-          <RuntimeFrameworkVersion>$(RuntimeVersionServicing1)</RuntimeFrameworkVersion>
-          <BuildProjectFramework>$(TargetFrameworkServicing1)</BuildProjectFramework>
-          <FrameworkVersion>$(AspNetCoreVersionServicing1)</FrameworkVersion>
-        </Option>
-        <Option Condition="'$(AspNetCoreVersionServicing2)' != ''">
-          <RuntimeFrameworkVersion>$(RuntimeVersionServicing2)</RuntimeFrameworkVersion>
-          <FrameworkVersion>$(AspNetCoreVersionServicing2)</FrameworkVersion>
-          <BuildProjectFramework>$(TargetFrameworkServicing2)</BuildProjectFramework>
-        </Option>
-        <Option Condition="'$(AspNetCoreVersionServicing3)' != ''">
-          <RuntimeFrameworkVersion>$(RuntimeVersionServicing3)</RuntimeFrameworkVersion>
-          <FrameworkVersion>$(AspNetCoreVersionServicing3)</FrameworkVersion>
-          <BuildProjectFramework>$(TargetFrameworkServicing3)</BuildProjectFramework>
-        </Option>
-      </Options>
     </Option>
   </Options>
 

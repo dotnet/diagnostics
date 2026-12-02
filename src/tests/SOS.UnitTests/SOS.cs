@@ -302,65 +302,6 @@ public class SOSInterpreterTests
     }
 }
 
-public class SOSScenarioTests
-{
-    public SOSScenarioTests(ITestOutputHelper output)
-    {
-        Output = output;
-    }
-
-    private ITestOutputHelper Output { get; set; }
-
-    [Theory, MemberData(nameof(SOSTestHelpers.GetConfigurations), "TestName", "SOS.WebApp3", MemberType = typeof(SOSTestHelpers))]
-    public async Task WebApp3(TestConfiguration config)
-    {
-        await SOSTestHelpers.RunTest("WebApp.script", new SOSRunner.TestInformation
-        {
-            TestConfiguration = config,
-            TestLive = false,
-            DebuggeeName = "WebApp3",
-            UsePipeSync = true,
-            DumpGenerator = SOSRunner.DumpGenerator.DotNetDump
-        },
-        Output);
-    }
-
-    [Theory, MemberData(nameof(SOSTestHelpers.GetConfigurations), "TestName", "SOS.DualRuntimes", MemberType = typeof(SOSTestHelpers))]
-    public async Task DualRuntimes(TestConfiguration config)
-    {
-        // This test on linux/macOS can be called with an empty config because vstest and dotnet test fail/complain about no test parameters. The
-        // linux/macOS config file doesn't contain a SOS.DualRuntimes TestName because this is Windows only.
-        if (config.IsEmpty)
-        {
-            Assert.Skip("Skipping DualRuntimes test");
-        }
-        if (config.PublishSingleFile)
-        {
-            Assert.Skip("Single file not supported");
-        }
-        // The assembly path, class and function name of the desktop test code to load/run
-        string desktopTestParameters = TestConfiguration.MakeCanonicalPath(config.GetValue("DesktopTestParameters"));
-        if (string.IsNullOrEmpty(desktopTestParameters))
-        {
-            Assert.Skip("DesktopTestParameters config value does not exists");
-        }
-        await SOSTestHelpers.RunTest(
-            scriptName: "DualRuntimes.script",
-            new SOSRunner.TestInformation
-            {
-                TestConfiguration = config,
-                TestLive = false,
-                TestName = "SOS.DualRuntimes",
-                DebuggeeName = "WebApp3",
-                DebuggeeArguments = desktopTestParameters,
-                UsePipeSync = true,
-                DisableDacSignatureVerification = true,
-                DumpGenerator = SOSRunner.DumpGenerator.DotNetDump
-            },
-            Output);
-    }
-}
-
 public class SOSPluginTests
 {
     public SOSPluginTests(ITestOutputHelper output)
