@@ -110,10 +110,7 @@ public sealed class GcInspectionTests
         // Server GC can report the notification on a GC worker; inspect the main thread's local objects.
         TargetExtensions.ThreadStack mainThread = Assert.Single(target.ClrstackAllThreads(),
             thread => thread.Frames.Any(frame => frame.Function.Contains("FindRootsOlderGeneration.Program.Main", StringComparison.Ordinal)));
-        ulong osThreadId = Convert.ToUInt64(mainThread.OsThreadId, 16);
-        string debuggerThreadId = target.Sos("clrthreads").AsThreadsTable()
-            .SingleRow(row => row["OSID"].AsUInt64(Sos.Addr) == osThreadId, "the main managed thread")["DBG"].Value;
-        target.Execute(config.Host == Host.Cdb ? $"~{debuggerThreadId}s" : $"thread select {debuggerThreadId}");
+        target.SelectThread(Convert.ToUInt32(mainThread.OsThreadId, 16));
 
         SosRow thing = target.DumpStackObjects()
             .First(row => row["Name"].Value == "FindRootsOlderGeneration.Thing");
