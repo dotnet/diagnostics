@@ -82,9 +82,9 @@ public static class RepoLayout
     /// (Linux/macOS apphosts have no extension).</summary>
     public static string ExeSuffix => OperatingSystem.IsWindows() ? ".exe" : string.Empty;
 
-    /// <summary>Path to a debuggee project under the SOS.UnitTests Debuggees tree.</summary>
+    /// <summary>Path to a debuggee project under the SOS.Tests Debuggees tree.</summary>
     public static string DebuggeeProject(string name) =>
-        Path.Combine(Root, "src", "tests", "SOS.UnitTests", "Debuggees", name, name + ".csproj");
+        Path.Combine(Root, "src", "tests", "SOS.Tests", "Debuggees", name, name + ".csproj");
 
     /// <summary>The pre-built Core output directory for a debuggee and target framework (e.g.
     /// <c>net8.0</c>/<c>net11.0</c>), as produced by Debuggees.proj.</summary>

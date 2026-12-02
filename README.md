@@ -86,7 +86,7 @@ payload-relative paths and its provisioned runtime through `DOTNET_ROOT`.
 DebugServices stages its Windows debugger dependencies alongside its dump fixtures.
 Existing symbol-server lookups remain unchanged.
 
-`SOS.UnitTests` remains on the legacy CI test jobs. `DotnetStack.UnitTests` remains
+All active test suites now run on Helix. `DotnetStack.UnitTests` remains
 disabled in the project catalog; the Helix migration does not re-enable it.
 
 `src/tests/Directory.Build.targets` applies the legacy-CI skip flag.

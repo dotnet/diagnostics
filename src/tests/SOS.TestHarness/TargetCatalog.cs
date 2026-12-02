@@ -25,7 +25,7 @@ public sealed record StopPoint(string Name, StopKind Kind, string? Method);
 /// <summary>A standalone test target (its own program) and its stop points.</summary>
 /// <param name="Name">Target name used by tests, e.g. "divzero".</param>
 /// <param name="Project">
-/// The target's project/assembly name under the repo's <c>SOS.UnitTests/Debuggees</c> tree, e.g.
+/// The target's project/assembly name under the repo's <c>SOS.Tests/Debuggees</c> tree, e.g.
 /// "DivZero". This is the folder, the csproj, and the produced <c>&lt;Project&gt;.exe</c> /
 /// <c>&lt;Project&gt;.dll</c>.
 /// </param>
@@ -60,7 +60,7 @@ public sealed record TargetDefinition(
 
 /// <summary>
 /// The debuggee targets the SOS test harness knows about, mapped to the diagnostics repo's existing
-/// <c>SOS.UnitTests/Debuggees</c> projects, including the consolidated marker debuggee
+/// <c>SOS.Tests/Debuggees</c> projects, including the consolidated marker debuggee
 /// (<see cref="Scenarios"/>). Crash targets reproduce an unhandled exception / fault that the runtime
 /// turns into a crash dump; marker debuggees self-snapshot at named <c>TestHarness.Stop</c> points
 /// (live tests set a <c>bpmd</c> breakpoint on the same marker method).

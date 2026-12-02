@@ -18,9 +18,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="Debuggees\**" />
+    <EmbeddedResource Remove="Debuggees\**" />
+    <None Remove="Debuggees\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Debuggee sources whose public const / static-readonly fields are mirrored into the test project
          (TestTargets.<Type>.<Field>) by the source generator, for value-oracle assertions. -->
-    <AdditionalFiles Include="..\SOS.UnitTests\Debuggees\SosHarnessScenarios\SosHarnessScenarios.cs" />
+    <AdditionalFiles Include="Debuggees\SosHarnessScenarios\SosHarnessScenarios.cs" />
   </ItemGroup>
 
   <Import Project="HelixPayload.targets" />
