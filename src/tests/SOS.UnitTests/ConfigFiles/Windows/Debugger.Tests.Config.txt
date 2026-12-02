@@ -22,9 +22,6 @@
   <SetHostExe>true</SetHostExe>
   <SetFxVersion>true</SetFxVersion>
 
-  <TestWebApp3>true</TestWebApp3>
-  <TestWebApp3 Condition="'$(InternalReleaseTesting)' == 'true'">false</TestWebApp3>
-
   <TestDesktop>true</TestDesktop>
   <TestDesktop Condition="'$(PrivateBuildTesting)' == 'true'">false</TestDesktop>
   <TestDesktop Condition="'$(InternalReleaseTesting)' == 'true'">false</TestDesktop>
@@ -107,58 +104,6 @@
         <Option Condition="'$(RuntimeVersionServicing3)' != ''">
           <RuntimeFrameworkVersion>$(RuntimeVersionServicing3)</RuntimeFrameworkVersion>
           <BuildProjectFramework>$(TargetFrameworkServicing3)</BuildProjectFramework>
-        </Option>
-        <!--
-            SOS.WebApp3 and SOS.DualRuntimes (runs on 3.1 and latest aspnetcore)
-          -->
-        <Option Condition="'$(TestWebApp3)' == 'true'">
-          <Options>
-            <Option>
-              <TestName>SOS.WebApp3</TestName>
-            </Option>
-            <Option>
-              <TestName>SOS.DualRuntimes</TestName>
-              <SetSymbolServer>-ms -timeout 10</SetSymbolServer>
-              <!-- The assembly path, class and function name of the desktop test code to load/run -->
-              <DesktopTestParameters>$(ArtifactsDir)\bin\SymbolTestDll\$(TargetConfiguration)\$(DesktopFramework)\SymbolTestDll.dll SymbolTestDll.TestClass ThrowException</DesktopTestParameters>
-            </Option>
-          </Options>
-          <Options>
-            <TestWebApp3_SingleFile>true</TestWebApp3_SingleFile>
-            <TestWebApp3_SingleFile Condition="'$(TestSingleFile)' == 'true'">false</TestWebApp3_SingleFile>
-            <TestWebApp3_SingleFile Condition="'$(RuntimeVersionLatest)' == ''">false</TestWebApp3_SingleFile>
-            <Option Condition="'$(TestWebApp3_SingleFile)' == 'true'">
-              <DebuggeeBuildProcess>cli</DebuggeeBuildProcess>
-              <DebuggeeBuildRoot>$(ArtifactsDir)\Debuggees\SingleFile</DebuggeeBuildRoot>
-              <RuntimeFrameworkVersion>$(RuntimeVersionLatest)</RuntimeFrameworkVersion>
-              <BuildProjectFramework>$(TargetFrameworkLatest)</BuildProjectFramework>
-              <PublishSingleFile>true</PublishSingleFile>
-              <BuildProjectRuntime>$(TargetRid)</BuildProjectRuntime>
-              <BuildType>Nightly</BuildType>
-            </Option>
-            <Option Condition="'$(AspNetCoreVersionLatest)' != ''">
-              <RuntimeFrameworkVersion>$(RuntimeVersionLatest)</RuntimeFrameworkVersion>
-              <BuildProjectFramework>$(TargetFrameworkLatest)</BuildProjectFramework>
-              <!-- This turns off the -fx-version to the dotnet host allowing it use the correct runtime version -->
-              <SetFxVersion>false</SetFxVersion>
-              <BuildType>Nightly</BuildType>
-            </Option>
-            <Option Condition="'$(AspNetCoreVersionServicing1)' != ''">
-              <RuntimeFrameworkVersion>$(RuntimeVersionServicing1)</RuntimeFrameworkVersion>
-              <BuildProjectFramework>$(TargetFrameworkServicing1)</BuildProjectFramework>
-              <FrameworkVersion>$(AspNetCoreVersionServicing1)</FrameworkVersion>
-            </Option>
-            <Option Condition="'$(AspNetCoreVersionServicing2)' != ''">
-              <RuntimeFrameworkVersion>$(RuntimeVersionServicing2)</RuntimeFrameworkVersion>
-              <BuildProjectFramework>$(TargetFrameworkServicing2)</BuildProjectFramework>
-              <FrameworkVersion>$(AspNetCoreVersionServicing2)</FrameworkVersion>
-            </Option>
-            <Option Condition="'$(AspNetCoreVersionServicing3)' != ''">
-              <RuntimeFrameworkVersion>$(RuntimeVersionServicing3)</RuntimeFrameworkVersion>
-              <BuildProjectFramework>$(TargetFrameworkServicing3)</BuildProjectFramework>
-              <FrameworkVersion>$(AspNetCoreVersionServicing3)</FrameworkVersion>
-            </Option>
-          </Options>
         </Option>
       </Options>
 
