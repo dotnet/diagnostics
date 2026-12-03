@@ -82,6 +82,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<DumpRcwCommand>();
             commandService.AddCommands<DumpRuntimeTypeCommand>();
             commandService.AddCommands<DumpStackCommand>();
+            commandService.AddCommands<ClrStackCommand>();
             commandService.AddCommands<DumpStackObjectsCommand>();
             commandService.AddCommands<EEHeapCommand>();
             commandService.AddCommands<FinalizeQueueCommand>();

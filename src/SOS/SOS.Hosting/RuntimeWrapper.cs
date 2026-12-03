@@ -308,7 +308,7 @@ namespace SOS.Hosting
         /// <summary>
         /// Gets the selected DAC process. The wrapper owns the proxy and can release it on a DAC switch or disposal.
         /// </summary>
-        public int GetClrDataProcess(out IXCLRDataProcess dataProcess)
+        internal int GetClrDataProcess(out IXCLRDataProcess dataProcess)
         {
             dataProcess = null;
             IntPtr process;

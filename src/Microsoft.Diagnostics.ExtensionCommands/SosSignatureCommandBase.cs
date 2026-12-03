@@ -5,6 +5,7 @@ using System;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
+using SOS.Hosting.Interop;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -64,22 +65,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 }
             }
 
-            SosSignatureDecoder decoder = new(_memory, address, metadata is null ? null : token => ResolveTypeToken(metadata, token),
+            SosSignatureDecoder decoder = SosSignatureDecoder.FromMemory(_memory, address, metadata is null ? null : metadata.ResolveTypeToken,
                 methodTable => DacCommandHelpers.GetMethodTableName(Dac, AsDacAddress(methodTable)), Console.CancellationToken);
             WriteLine(singleElement ? decoder.ReadElement() : decoder.ReadSignature());
-        }
-
-        private static unsafe string ResolveTypeToken(IMetaDataImport metadata, uint token)
-        {
-            Span<char> name = stackalloc char[1024];
-            name.Clear();
-            fixed (char* buffer = name)
-            {
-                int hr = (token >> 24) == 2
-                    ? metadata.GetTypeDefProps(token, buffer, (uint)name.Length, null, null, null)
-                    : metadata.GetTypeRefProps(token, null, buffer, (uint)name.Length, null);
-                return hr >= 0 ? DacCommandHelpers.ReadNullTerminatedString(name) : null;
-            }
         }
     }
 }

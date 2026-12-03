@@ -157,6 +157,17 @@ namespace SOS.Hosting.Interop.CorDebug
     }
 
     [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
+    [Guid("C0815BDC-CFAB-447e-A779-C116B454EB5B")]
+    public partial interface ICorDebugInternalFrame2
+    {
+        [PreserveSig]
+        int GetAddress(out ulong pAddress);
+
+        [PreserveSig]
+        int IsCloserToLeaf(ICorDebugFrame pFrameToCompare, out int pIsCloser);
+    }
+
+    [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
     [Guid("879CAC0A-4A53-4668-B8E3-CB8473CB187F")]
     public partial interface ICorDebugRuntimeUnwindableFrame : ICorDebugFrame
     {

@@ -123,7 +123,7 @@ internal static partial class TargetExtensions
         ParseFrameTable(self.Sos($"clrstack -c {count}"));
 
     /// <summary>Parse the Child SP / IP / Call Site frame table and split each Call Site.</summary>
-    private static SosTable ParseFrameTable(SosOutput output)
+    internal static SosTable ParseFrameTable(SosOutput output)
     {
         Assert.True(output.Contains("OS Thread Id:"), "clrstack output had no 'OS Thread Id:' banner.");
 
@@ -198,9 +198,11 @@ internal static partial class TargetExtensions
     /// <see cref="ClrstackFull"/>. A thread with no managed user frames still appears (with only an
     /// internal frame).
     /// </summary>
-    public static IReadOnlyList<ThreadStack> ClrstackAllThreads(this Target self)
+    public static IReadOnlyList<ThreadStack> ClrstackAllThreads(this Target self) =>
+        ParseThreadStacks(self.Sos("clrstack -all"));
+
+    internal static IReadOnlyList<ThreadStack> ParseThreadStacks(SosOutput output)
     {
-        SosOutput output = self.Sos("clrstack -all");
         string[] lines = output.Text.Replace("\r", string.Empty).Split('\n');
 
         // The line index of each "OS Thread Id:" banner, which delimits the per-thread sections.

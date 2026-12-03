@@ -217,6 +217,14 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             return null;
         }
 
+        internal static unsafe string GetMethodName(ISOSDacInterface dac, ClrDataAddress method, Span<char> name)
+        {
+            fixed (char* buffer = name)
+            {
+                return dac.GetMethodDescName(method, (uint)name.Length, buffer, null) >= 0 ? ReadNullTerminatedString(name) : null;
+            }
+        }
+
         internal static unsafe string GetMethodTableName(ISOSDacInterface dac, ulong methodTable)
         {
             Span<char> name = stackalloc char[512];

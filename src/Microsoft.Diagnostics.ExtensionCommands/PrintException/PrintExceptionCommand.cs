@@ -256,8 +256,10 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 {
                     continue;
                 }
-                ulong lineIp = ip != 0 && (!hardware || i != 0) ? ip - 1 : ip;
-                string source = _showLines && sourceLines.TryGetSourceLine(lineIp, out string file, out int line) ? $" [{file} @ {line}]" : "";
+                string source = _showLines && (hardware && i == 0
+                    ? sourceLines.TryGetSourceLine(ip, out string file, out int line)
+                    : sourceLines.TryGetSourceLineForReturnAddress(ip, out file, out line))
+                    ? $" [{file} @ {line}]" : "";
                 WriteLine($"    {Pointer(frame.StackPointer)} {Pointer(ip)} {function}{source}");
             }
             WriteLine();

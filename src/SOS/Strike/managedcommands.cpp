@@ -24,6 +24,12 @@ DECLARE_API(DumpStackObjects)
     return ExecuteManagedOnlyCommand("dumpstackobjects", args);
 }
 
+DECLARE_API(ClrStack)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("clrstack", args);
+}
+
 DECLARE_API(DumpStack)
 {
     INIT_API_EXT();
