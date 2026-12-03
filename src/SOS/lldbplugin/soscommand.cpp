@@ -168,10 +168,10 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddCommand("dumpalc", new sosCommand("DumpALC"), "Displays details about a collectible AssemblyLoadContext to which the specified object is loaded.");
     g_services->AddCommand("dumparray", new sosCommand("DumpArray"), "Displays details about a managed array.");
     g_services->AddManagedCommand("dumpasync", "Displays information about async \"stacks\" on the garbage-collected heap.");
-    g_services->AddCommand("dumpassembly", new sosCommand("DumpAssembly"), "Displays details about an assembly.");
+    g_services->AddManagedCommand("dumpassembly", "Displays details about an assembly.");
     g_services->AddCommand("dumpclass", new sosCommand("DumpClass"), "Displays information about a EE class structure at the specified address.");
     g_services->AddCommand("dumpdelegate", new sosCommand("DumpDelegate"), "Displays information about a delegate.");
-    g_services->AddCommand("dumpdomain", new sosCommand("DumpDomain"), "Displays information about the all assemblies within all the AppDomains or the specified one.");
+    g_services->AddManagedCommand("dumpdomain", "Displays assemblies in all AppDomains or in the specified AppDomain.");
     g_services->AddCommand("dumpgcdata", new sosCommand("DumpGCData"), "Displays information about the GC data.");
     g_services->AddManagedCommand("dumpheap", "Displays info about the garbage-collected heap and collection statistics about objects.");
     g_services->AddManagedCommand("dumphttp", "Displays information about HTTP requests.");
@@ -225,7 +225,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddCommand("sosflush", new sosCommand("SOSFlush"), "Resets the internal cached state.");
     g_services->AddCommand("syncblk", new sosCommand("SyncBlk"), "Displays the SyncBlock holder info.");
     g_services->AddManagedCommand("threadpool", "Displays info about the runtime thread pool.");
-    g_services->AddCommand("threadstate", new sosCommand("ThreadState"), "Pretty prints the meaning of a threads state.");
+    g_services->AddManagedCommand("threadstate", "Decodes a thread state bitmask.");
     g_services->AddManagedCommand("token2ee", "Displays the MethodTable structure and MethodDesc structure for the specified token and module.");
     g_services->AddManagedCommand("verifyheap", "Checks the GC heap for signs of corruption.");
     g_services->AddManagedCommand("verifyobj", "Checks the object that is passed as an argument for signs of corruption.");
