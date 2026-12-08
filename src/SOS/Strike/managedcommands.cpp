@@ -189,6 +189,48 @@ DECLARE_API(DumpModule)
     return ExecuteManagedOnlyCommand("dumpmodule", args);
 }
 
+DECLARE_API(DumpObj)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpobj", args);
+}
+
+DECLARE_API(DumpALC)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpalc", args);
+}
+
+DECLARE_API(DumpArray)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumparray", args);
+}
+
+DECLARE_API(DumpClass)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpclass", args);
+}
+
+DECLARE_API(DumpDelegate)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpdelegate", args);
+}
+
+DECLARE_API(DumpMT)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpmt", args);
+}
+
+DECLARE_API(DumpVC)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpvc", args);
+}
+
 DECLARE_API(ThreadState)
 {
     INIT_API_NODAC();

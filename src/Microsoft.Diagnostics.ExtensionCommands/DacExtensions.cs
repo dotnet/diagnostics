@@ -3,10 +3,13 @@
 
 #nullable enable
 
+using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
+using SOS.Hosting.Interop;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
 using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
@@ -14,6 +17,33 @@ namespace Microsoft.Diagnostics.ExtensionCommands;
 
 internal static class DacExtensions
 {
+    public static bool TryGetMetaDataImport(this ISOSDacInterface dac, ClrDataAddress moduleAddress, [NotNullWhen(true)] out IMetaDataImport? metadata)
+    {
+        if (dac.TryGetClrModule(moduleAddress, out IXCLRDataModule? module) && module is IMetaDataImport import)
+        {
+            metadata = import;
+            return true;
+        }
+
+        metadata = null;
+        return false;
+    }
+
+    public static bool TryGetInstanceFieldAddress(this ISOSDacInterface dac, IMemoryService memory, ulong address, ulong methodTable, string name, out ulong field, bool searchParents)
+    {
+        HashSet<ulong>? visited = searchParents ? new() : null;
+        while (methodTable != 0 && (visited is null || visited.Add(methodTable)))
+        {
+            if (TryGetDeclaredInstanceFieldAddress(dac, memory, address, methodTable, name, out field, out ulong parent))
+            {
+                return true;
+            }
+            methodTable = searchParents ? parent : 0;
+        }
+        field = 0;
+        return false;
+    }
+
     public static unsafe string? GetAssemblyName(this ISOSDacInterface dac, ulong address) =>
         ReadDacString((count, buffer, needed) => dac.GetAssemblyName(address, count, buffer, needed));
 
@@ -44,8 +74,16 @@ internal static class DacExtensions
             methodTable = data.ElementTypeHandle;
         }
 
-        string? name = dac.GetMethodTableName(methodTable);
+        string name = dac.GetMethodTableName(methodTable);
         return name is not null ? (array ? name + "[]" : name) : "<error>";
+    }
+
+    public static unsafe string? GetModuleName(this ISOSDacInterface dac, ClrDataAddress moduleAddress, IModuleService modules, OSPlatform targetOS, int pointerSize)
+    {
+        DacpModuleData module = default;
+        return dac.GetModuleData(moduleAddress, &module) == 0
+            ? dac.GetModuleName(module, modules, targetOS, pointerSize)
+            : null;
     }
 
     public static unsafe string? GetModuleName(this ISOSDacInterface dac, DacpModuleData module, IModuleService modules, OSPlatform targetOS, int pointerSize)
@@ -103,6 +141,45 @@ internal static class DacExtensions
         }
 
         module = null;
+        return false;
+    }
+
+    private static unsafe bool TryGetDeclaredInstanceFieldAddress(ISOSDacInterface dac, IMemoryService memory, ulong address, ulong methodTable, string name, out ulong value, out ulong parentMethodTable)
+    {
+        value = 0;
+        parentMethodTable = 0;
+        DacpMethodTableData type = default;
+        DacpMethodTableFieldData fields = default;
+        if (dac.GetMethodTableData(methodTable, &type) != 0 || dac.GetMethodTableFieldData(methodTable, &fields) != 0)
+        {
+            return false;
+        }
+        parentMethodTable = type.parentMethodTable;
+        DacpMethodTableFieldData parent = default;
+        if (type.parentMethodTable != 0 && dac.GetMethodTableFieldData(type.parentMethodTable, &parent) != 0)
+        {
+            return false;
+        }
+        if (!dac.TryGetMetaDataImport(type.module, out IMetaDataImport metadata))
+        {
+            return false;
+        }
+        ulong fieldAddress = fields.FirstField;
+        int count = fields.wNumInstanceFields - parent.wNumInstanceFields + fields.wNumStaticFields;
+        for (int i = 0; i < count && fieldAddress != 0; i++)
+        {
+            DacpFieldDescData field = default;
+            if (dac.GetFieldDescData(fieldAddress, &field) != 0)
+            {
+                break;
+            }
+            if (field.bIsStatic == 0 && metadata.TryGetFieldProps(field.mb | 0x04000000, out string fieldName, out _) && fieldName == name)
+            {
+                value = address + (uint)memory.PointerSize + field.dwOffset;
+                return true;
+            }
+            fieldAddress = field.NextField;
+        }
         return false;
     }
 }
