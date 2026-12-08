@@ -137,19 +137,8 @@ namespace SOS.Hosting
         {
             try
             {
-                ISymbolFile symbolFile = null;
-                if (loadedPeAddress != 0)
-                {
-                    loadedPeAddress &= _ignoreAddressBitsMask;
-                    Stream peStream = _memoryService.CreateMemoryStream(loadedPeAddress, loadedPeSize);
-                    symbolFile = _symbolService.OpenSymbolFile(assemblyPath, isFileLayout, peStream);
-                }
-                if (inMemoryPdbAddress != 0)
-                {
-                    inMemoryPdbAddress &= _ignoreAddressBitsMask;
-                    Stream pdbStream = _memoryService.CreateMemoryStream(inMemoryPdbAddress, inMemoryPdbSize);
-                    symbolFile = _symbolService.OpenSymbolFile(pdbStream);
-                }
+                ISymbolFile symbolFile = OpenModuleSymbols(_symbolService, _memoryService, assemblyPath, isFileLayout,
+                    loadedPeAddress & _ignoreAddressBitsMask, loadedPeSize, inMemoryPdbAddress & _ignoreAddressBitsMask, inMemoryPdbSize);
                 if (symbolFile != null)
                 {
                     GCHandle gch = GCHandle.Alloc(symbolFile);
@@ -161,6 +150,27 @@ namespace SOS.Hosting
                 Trace.TraceError($"LoadSymbolsForModule: {ex.Message}");
             }
             return IntPtr.Zero;
+        }
+
+        internal static ISymbolFile OpenModuleSymbols(ISymbolService symbols, IMemoryService memory, string assemblyPath, bool isFileLayout,
+            ulong peAddress, uint peSize, ulong pdbAddress, uint pdbSize)
+        {
+            if (pdbAddress != 0)
+            {
+                Stream pdbStream = memory.CreateMemoryStream(pdbAddress, pdbSize);
+                ISymbolFile file = symbols.OpenSymbolFile(pdbStream);
+                if (file is null)
+                {
+                    pdbStream.Dispose();
+                }
+                return file;
+            }
+            if (peAddress != 0)
+            {
+                using Stream peStream = memory.CreateMemoryStream(peAddress, peSize);
+                return symbols.OpenSymbolFile(assemblyPath, isFileLayout, peStream);
+            }
+            return null;
         }
 
         /// <summary>

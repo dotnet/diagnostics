@@ -51,6 +51,8 @@ public sealed class CodeInfoTests
         // ehinfo accepts an IP and resolves to the same MethodDesc.
         EhInfoResult byIp = target.EhInfo(lockHolder.JittedCodeAddress!.Value);
         Assert.Equal(lockHolder.MethodDesc.Value, byIp.MethodDesc);
+
+        target.Sos("ehinfo 1").AssertContains("is not a MethodDesc");
     }
 
     [SosTheory]

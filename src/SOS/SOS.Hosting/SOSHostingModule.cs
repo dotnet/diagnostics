@@ -27,6 +27,7 @@ namespace SOS.Hosting
             registry.AddService<SOSHost>(ServiceScope.Target);
             registry.AddService<TargetWrapper>(ServiceScope.Target);
             registry.AddService<RuntimeWrapper>(ServiceScope.Runtime);
+            registry.AddService<ManagedSourceLineService>(ServiceScope.Runtime);
         }
 
         public void RegisterCommands(ICommandService commandService)

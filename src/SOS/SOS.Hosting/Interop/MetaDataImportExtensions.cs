@@ -42,6 +42,31 @@ public static unsafe class MetaDataImportExtensions
         return true;
     }
 
+    public static bool TryGetTypeRefProps(this IMetaDataImport metadata, uint typeRef, [NotNullWhen(true)] out string? name, out uint resolutionScope)
+    {
+        char* buffer = stackalloc char[StackNameCapacity];
+        uint nameLen = 0;
+        uint scope = 0;
+        if (metadata.GetTypeRefProps(typeRef, &scope, buffer, StackNameCapacity, &nameLen) < 0)
+        {
+            name = null;
+            resolutionScope = 0;
+            return false;
+        }
+
+        name = nameLen <= StackNameCapacity
+            ? ReadNullTerminatedString(new ReadOnlySpan<char>(buffer, (int)nameLen))
+            : ReadMetaDataStringRented(nameLen, (buf, count, needed) => metadata.GetTypeRefProps(typeRef, null, buf, count, needed));
+        if (name is null)
+        {
+            resolutionScope = 0;
+            return false;
+        }
+
+        resolutionScope = scope;
+        return true;
+    }
+
     public static bool TryGetNestedClassProps(this IMetaDataImport metadata, uint typeDef, out uint enclosingType)
     {
         uint enclosing = 0;

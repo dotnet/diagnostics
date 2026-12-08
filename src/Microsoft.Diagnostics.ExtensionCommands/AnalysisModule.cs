@@ -64,6 +64,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<DumpVcCommand>();
             commandService.AddCommands<DumpArrayCommand>();
             commandService.AddCommands<DumpClassCommand>();
+            commandService.AddCommands<DumpMdCommand>();
+            commandService.AddCommands<Ip2mdCommand>();
+            commandService.AddCommands<EhInfoCommand>();
             commandService.AddCommands<DumpDelegateCommand>();
             commandService.AddCommands<DumpMtCommand>();
             commandService.AddCommands<DumpRequestsCommand>();

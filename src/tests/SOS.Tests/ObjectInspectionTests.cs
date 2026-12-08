@@ -106,6 +106,17 @@ public sealed class ObjectInspectionTests
     }
 
     [SosTheory]
+    [MemberData(nameof(Matrix))]
+    public async Task DumpMd_DistinguishesMalformedAndInvalidAddresses(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToStopPoint(TargetCatalog.StopHeap);
+
+        target.Sos("dumpmd 1").AssertContains("is not a MethodDesc");
+        target.Sos("dumpmd invalid-method-address").AssertContains("Invalid parameter invalid-method-address");
+    }
+
+    [SosTheory]
     [MemberData(nameof(DumpObjNoFieldsMatrix))]
     public async Task DumpObj_NoFields_OmitsFieldTable(TestConfig config)
     {
@@ -237,5 +248,22 @@ public sealed class ObjectInspectionTests
         Assert.Equal(atHeap.MethodDesc, ip2md.MethodDesc); // ip2md's MethodDesc == name2ee's
         Assert.Equal("SosHarnessScenarios.cs", Path.GetFileName(ip2md.SourceFile));
         Assert.True(ip2md.SourceLine is > 0, $"expected a positive source line, got {ip2md.SourceLine?.ToString() ?? "<none>"}");
+
+        if (config.Host == Host.Cdb)
+        {
+            using IDisposable session = target.AcquireDebuggerSession();
+            target.Execute(".lines -d");
+            try
+            {
+                MethodDumpResult withoutLines = target.Ip2md(atHeap.JittedCodeAddress.Value);
+                Assert.Equal(ip2md.MethodDesc, withoutLines.MethodDesc);
+                Assert.Null(withoutLines.SourceFile);
+            }
+            finally
+            {
+                target.Execute(".lines -e");
+            }
+            Assert.Equal(ip2md.SourceLine, target.Ip2md(atHeap.JittedCodeAddress.Value).SourceLine);
+        }
     }
 }
