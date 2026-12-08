@@ -43,6 +43,8 @@ public sealed class DumpModuleTests
         Assert.NotEqual(0ul, dump.TypeDefToMethodTableMap);
         Assert.NotEqual(0ul, dump.MetaData.Start);
         Assert.True(dump.MetaData.Size > 0, $"metadata size should be positive (was {dump.MetaData.Size})");
+
+        target.Sos($"dumpmodule /d {module.Address:x}").AssertContains("Assembly:");
     }
 
     [SosTheory]

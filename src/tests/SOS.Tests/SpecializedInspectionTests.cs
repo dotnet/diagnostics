@@ -78,6 +78,7 @@ public sealed class SpecializedInspectionTests
         Assert.True(held.Success, $"expected a held sync block:\n{sync.Text}");
         target.Sos($"syncblk {held.Groups["index"].Value}").AssertContains(held.Value);
         target.Sos("syncblk -all").AssertContains(held.Value);
+        target.Sos("syncblk /d").AssertContains("MonitorHeld");
     }
 
     [SosTheory]
