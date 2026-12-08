@@ -115,7 +115,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 WriteLine("SecurityDescriptor: {0}", FormatDacAddress(domain.AppSecDesc, PointerSize, upperCase: true));
             }
 
-            string friendlyName = GetAppDomainName(dac, domain.AppDomainPtr);
+            string friendlyName = dac.GetAppDomainName(domain.AppDomainPtr);
             WriteLine("Name:               {0}", friendlyName == "" ? "None" : friendlyName ?? "Error getting AppDomain friendly name");
 
             if (domain.AssemblyCount == 0)
@@ -148,8 +148,31 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 {
                     Write(" (Dynamic)");
                 }
-                WriteLine(" [{0}]", GetAssemblyName(dac, address) ?? "");
-                WriteAssemblyModules(Console, dac, assembly, modules, target.OperatingSystem, PointerSize, DmlEnabled, forDumpDomain: true);
+                WriteLine(" [{0}]", dac.GetAssemblyName(address) ?? "");
+                if (assembly.AssemblySecDesc != 0)
+                {
+                    WriteLine("SecurityDescriptor: {0}", FormatDacAddress(assembly.AssemblySecDesc, PointerSize, upperCase: true));
+                }
+                WriteLine("  Module");
+
+                ClrDataAddress[] moduleAddresses = new ClrDataAddress[assembly.ModuleCount];
+                if (dac.GetAssemblyModuleList(assembly.AssemblyPtr, assembly.ModuleCount, moduleAddresses, null) != 0)
+                {
+                    WriteLine("SOS Error: Out of memory");
+                    continue;
+                }
+
+                foreach (ulong module in moduleAddresses)
+                {
+                    Console.CancellationToken.ThrowIfCancellationRequested();
+                    Write("  ");
+                    WriteDacAddressLink(Console, module, PointerSize, "DumpModule", DmlEnabled);
+                    DacpModuleData data = default;
+                    string path = dac.GetModuleData(module, &data) == 0
+                        ? dac.GetModuleName(data, modules, target.OperatingSystem, PointerSize) ?? (data.isReflection != 0 ? "Dynamic Module" : "Unknown Module")
+                        : "Request module data FAILED";
+                    WriteLine(PointerSize == 4 ? $"            {path}" : $"    {path}");
+                }
             }
             WriteLine();
         }
