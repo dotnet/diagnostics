@@ -30,7 +30,7 @@ enum CDacLoadPolicy
 // cDAC-specific failure HRESULTs. Values mirror CdacHResults in the cDAC
 // (Microsoft.Diagnostics.DataContractReader.Abstractions/CdacHResults.cs).
 
-// No usable cDAC contract descriptor could be located for the target runtime module.
+// No usable cDAC contract descriptor could be located for the target runtime module. fdk
 #define CDAC_E_DESCRIPTOR_NOT_FOUND ((HRESULT)0xA0DAC011L)
 
 EXTERN_C HRESULT
