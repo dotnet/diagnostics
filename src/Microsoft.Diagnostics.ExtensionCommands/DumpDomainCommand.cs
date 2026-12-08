@@ -16,6 +16,7 @@ public sealed class DumpDomainCommand(IServiceProvider services, RuntimeWrapper 
 {
     private const string Separator = "--------------------------------------";
     private int PointerSize => memory.PointerSize;
+    private bool ForceDml => DmlEnabled && target.Host.HostType == HostType.DbgEng;
 
     [Argument<string>(Name = "address", Help = "Optional AppDomain address in hexadecimal or a debugger expression.")]
     public string? Address { get; set; }
@@ -100,7 +101,7 @@ public sealed class DumpDomainCommand(IServiceProvider services, RuntimeWrapper 
     private void WriteDomainHeader(ulong address, string label)
     {
         Write(label);
-        WriteDacAddressLink(Console, address, PointerSize, "DumpDomain", DmlEnabled);
+        WriteDacAddressLink(Console, address, PointerSize, "DumpDomain", ForceDml);
         WriteLine();
     }
 
@@ -140,7 +141,7 @@ public sealed class DumpDomainCommand(IServiceProvider services, RuntimeWrapper 
             }
             ulong address = addresses[i];
             Write("Assembly:           ");
-            WriteDacAddressLink(Console, address, PointerSize, "DumpAssembly", DmlEnabled);
+            WriteDacAddressLink(Console, address, PointerSize, "DumpAssembly", ForceDml);
             DacpAssemblyData assembly = default;
             if (dac.GetAssemblyData(domain.AppDomainPtr, address, &assembly) != 0)
             {
@@ -168,7 +169,7 @@ public sealed class DumpDomainCommand(IServiceProvider services, RuntimeWrapper 
             {
                 Console.CancellationToken.ThrowIfCancellationRequested();
                 Write("  ");
-                WriteDacAddressLink(Console, module, PointerSize, "DumpModule", DmlEnabled);
+                WriteDacAddressLink(Console, module, PointerSize, "DumpModule", ForceDml);
                 DacpModuleData data = default;
                 string path = dac.GetModuleData(module, &data) == 0
                     ? dac.GetModuleName(data, modules, target.OperatingSystem, PointerSize) ?? (data.isReflection != 0 ? "Dynamic Module" : "Unknown Module")

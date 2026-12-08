@@ -14,6 +14,8 @@ namespace Microsoft.Diagnostics.ExtensionCommands;
 [Command(Name = "dumpassembly", Aliases = new[] { "DumpAssembly" }, Help = "Displays details about an assembly.")]
 public sealed class DumpAssemblyCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
+    private bool ForceDml => DmlEnabled && target.Host.HostType == HostType.DbgEng;
+
     [Argument<string>(Name = "address", Help = "Assembly address in hexadecimal or a debugger expression.")]
     public string? Address { get; set; }
 
@@ -37,7 +39,7 @@ public sealed class DumpAssemblyCommand(IServiceProvider services, RuntimeWrappe
         }
 
         Write("Parent Domain:      ");
-        WriteDacAddressLink(Console, assembly.ParentDomain, pointerSize, "DumpDomain", DmlEnabled);
+        WriteDacAddressLink(Console, assembly.ParentDomain, pointerSize, "DumpDomain", ForceDml);
         WriteLine();
 
         WriteLine("Name:               {0}", Dac.GetAssemblyName(address) ?? "Unknown");
@@ -62,7 +64,7 @@ public sealed class DumpAssemblyCommand(IServiceProvider services, RuntimeWrappe
         {
             Console.CancellationToken.ThrowIfCancellationRequested();
             Write("  ");
-            WriteDacAddressLink(Console, module, pointerSize, "DumpModule", DmlEnabled);
+            WriteDacAddressLink(Console, module, pointerSize, "DumpModule", ForceDml);
             DacpModuleData data = default;
             string path = Dac.GetModuleData(module, &data) == 0
                 ? Dac.GetModuleName(data, modules, target.OperatingSystem, pointerSize) ?? (data.isReflection != 0 ? "Dynamic Module" : "Unknown Module")

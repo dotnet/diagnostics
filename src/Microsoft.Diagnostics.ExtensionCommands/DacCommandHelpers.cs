@@ -18,10 +18,10 @@ internal static class DacCommandHelpers
     public static string FormatDacAddress(ClrDataAddress address, int pointerSize, bool upperCase = false) => ToTargetAddress(address, pointerSize).ToString(
         pointerSize == 4 ? (upperCase ? "X8" : "x8") : (upperCase ? "X16" : "x16"));
 
-    public static void WriteDacAddressLink(IConsoleService console, ClrDataAddress address, int pointerSize, string command, bool dml, bool forceDml = false)
+    public static void WriteDacAddressLink(IConsoleService console, ClrDataAddress address, int pointerSize, string command, bool forceDml)
     {
         string value = FormatDacAddress(address, pointerSize);
-        console.WriteDmlExec(value, dml && address != 0 ? $"!{command} /d {value}" : null, forceDml);
+        console.WriteDmlExec(value, address != 0 ? $"!{command} /d {value}" : null, forceDml);
     }
 
     public static string ReadNullTerminatedString(ReadOnlySpan<char> buffer)

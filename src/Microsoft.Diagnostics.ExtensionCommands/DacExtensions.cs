@@ -20,55 +20,45 @@ internal static class DacExtensions
     public static unsafe string? GetAppDomainName(this ISOSDacInterface dac, ulong address) =>
         ReadDacString((count, buffer, needed) => dac.GetAppDomainName(address, count, buffer, needed));
 
-    public static unsafe string? GetModuleName(this ISOSDacInterface dac, DacpModuleData module, IModuleService modules, OSPlatform targetOS, int pointerSize, bool fallbackToSimpleName = false)
+    public static unsafe string? GetModuleName(this ISOSDacInterface dac, DacpModuleData module, IModuleService modules, OSPlatform targetOS, int pointerSize)
     {
-        if (module.PEAssembly != 0)
-        {
-            ClrDataAddress imageBase = 0;
-            if (dac.GetPEFileBase(module.PEAssembly, &imageBase) >= 0)
-            {
-                string peFileName = ReadDacString((count, buffer, needed) => dac.GetPEFileName(module.PEAssembly, count, buffer, needed));
-                if (!string.IsNullOrEmpty(peFileName))
-                {
-                    return peFileName;
-                }
-
-                if (imageBase != 0 && targetOS == OSPlatform.Windows)
-                {
-                    try
-                    {
-                        string path = modules.GetModuleFromBaseAddress(ToTargetAddress(imageBase, pointerSize)).FileName;
-                        if (!string.IsNullOrEmpty(path))
-                        {
-                            return path;
-                        }
-                    }
-                    catch (DiagnosticsException)
-                    {
-                        // The managed module need not appear in the debugger's native module list.
-                    }
-                }
-            }
-        }
-        else if (!fallbackToSimpleName)
+        if (module.PEAssembly == 0)
         {
             return null;
         }
 
-        if (dac.TryGetClrModule(module.Address, out IXCLRDataModule dataModule))
+        ClrDataAddress imageBase = 0;
+        if (dac.GetPEFileBase(module.PEAssembly, &imageBase) >= 0)
         {
-            if (module.PEAssembly != 0)
+            string? peFileName = ReadDacString((count, buffer, needed) => dac.GetPEFileName(module.PEAssembly, count, buffer, needed));
+            if (!string.IsNullOrEmpty(peFileName))
             {
-                string fileName = ReadDacString((count, buffer, needed) => dataModule.GetFileName(count, needed, buffer));
-                if (!string.IsNullOrEmpty(fileName))
-                {
-                    return fileName;
-                }
+                return peFileName;
             }
 
-            if (fallbackToSimpleName)
+            if (imageBase != 0 && targetOS == OSPlatform.Windows)
             {
-                return ReadDacString((count, buffer, needed) => dataModule.GetName(count, needed, buffer));
+                try
+                {
+                    string path = modules.GetModuleFromBaseAddress(ToTargetAddress(imageBase, pointerSize)).FileName;
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        return path;
+                    }
+                }
+                catch (DiagnosticsException)
+                {
+                    // The managed module need not appear in the debugger's native module list.
+                }
+            }
+        }
+
+        if (dac.TryGetClrModule(module.Address, out IXCLRDataModule? dataModule))
+        {
+            string? fileName = ReadDacString((count, buffer, needed) => dataModule.GetFileName(count, needed, buffer));
+            if (!string.IsNullOrEmpty(fileName))
+            {
+                return fileName;
             }
         }
 

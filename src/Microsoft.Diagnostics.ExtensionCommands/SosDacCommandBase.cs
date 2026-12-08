@@ -32,8 +32,6 @@ public abstract class SosDacCommandBase : CommandBase
 
     private protected ulong AsDacAddress(ulong address) => ClrDataAddressHelpers.ToClrDataAddress(address, TargetPointerSize);
 
-    private protected ulong AsTargetAddress(ulong address) => ClrDataAddressHelpers.ToTargetAddress(address, TargetPointerSize);
-
     private protected bool TryParseAddressOrExpression(string? text, out ulong address)
     {
         return TryParseAddress(text, out address) ||
