@@ -248,6 +248,8 @@ public sealed class ObjectInspectionTests
         Assert.Equal(atHeap.MethodDesc, ip2md.MethodDesc); // ip2md's MethodDesc == name2ee's
         Assert.Equal("SosHarnessScenarios.cs", Path.GetFileName(ip2md.SourceFile));
         Assert.True(ip2md.SourceLine is > 0, $"expected a positive source line, got {ip2md.SourceLine?.ToString() ?? "<none>"}");
+        target.Sos($"ip2md /d {atHeap.JittedCodeAddress.Value:x}").AssertContains("SosHarnessScenarios.AtHeap()");
+        target.Sos($"dumpmd /d {atHeap.MethodDesc:x}").AssertContains("SosHarnessScenarios.AtHeap()");
 
         if (config.Host == Host.Cdb)
         {

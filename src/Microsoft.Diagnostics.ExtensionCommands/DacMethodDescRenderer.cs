@@ -133,7 +133,7 @@ internal sealed class DacMethodDescRenderer(ISOSDacInterface dac, IConsoleServic
     {
         string value = FormatDacAddress(address, pointerSize);
         console.Write(label);
-        console.WriteDmlExec(value, dml ? $"{command} {value}" : null, forceDml: dml);
+        console.WriteDmlExec(value, dml && address != 0 ? $"{command} {value}" : null, forceDml: dml);
         console.WriteLine(suffix);
     }
 }

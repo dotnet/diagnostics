@@ -43,15 +43,16 @@ public sealed class EhInfoCommand(IServiceProvider services, RuntimeWrapper runt
 
         int pointerSize = memory.PointerSize;
         bool windows = target.OperatingSystem == OSPlatform.Windows;
-        ClrDataAddress methodDesc = AsDacAddress(address);
+        ClrDataAddress requested = AsDacAddress(address);
+        ClrDataAddress methodDesc = requested;
         DacpMethodDescData method = default;
         DacpCodeHeaderData header = default;
         if (methodDesc == 0 || Dac.GetMethodDescData(methodDesc, 0, &method, 0, null, null) != 0)
         {
-            methodDesc = Dac.GetCodeHeaderData(methodDesc, &header) == 0 ? header.MethodDescPtr : default;
+            methodDesc = Dac.GetCodeHeaderData(requested, &header) == 0 ? header.MethodDescPtr : default;
             if (methodDesc == 0 || Dac.GetMethodDescData(methodDesc, 0, &method, 0, null, null) != 0)
             {
-                Console.WriteLine($"{DacCommandHelpers.FormatDacAddress(methodDesc, pointerSize, upperCase: windows)} is not a MethodDesc");
+                Console.WriteLine($"{DacCommandHelpers.FormatDacAddress(requested, pointerSize, upperCase: windows)} is not a MethodDesc");
                 return;
             }
         }
