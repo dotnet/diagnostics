@@ -94,6 +94,7 @@ public sealed class DumpArrayTests
         SosOutput details = target.Sos($"dumparray -details {nested:x}");
         Assert.Contains("    String:          field-marker-text    ", details.Lines);
         Assert.Contains("    Content:         ABC    ", details.Lines);
+        target.Sos($"dumparray /d {zeroBased:x}").AssertContains("Name:");
     }
 
     private static ulong ArrayAddress(Target target)

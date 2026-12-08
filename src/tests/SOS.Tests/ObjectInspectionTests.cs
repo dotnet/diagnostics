@@ -85,6 +85,10 @@ public sealed class ObjectInspectionTests
         Assert.Equal(mt, dumpClass.MethodTable);
         Assert.Equal(dumpMt.MdToken, dumpClass.MdToken);
 
+        target.Sos($"dumpobj /d {marker:x}").AssertContains("ThinLockMarker");
+        target.Sos($"dumpmt /d {mt:x}").AssertContains("ThinLockMarker");
+        target.Sos($"dumpclass /d {(dumpMt.EEClass ?? mt):x}").AssertContains("ThinLockMarker");
+
         // dumpmd <MethodDesc>: the ctor resolves back to this same method table.
         MethodDumpResult dumpMd = target.DumpMd(ctor.MethodDesc);
         Assert.Contains("ThinLockMarker..ctor", dumpMd.MethodName, StringComparison.Ordinal);

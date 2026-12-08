@@ -231,7 +231,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
             _ = tracking.GetTaggedMemory(address, &taggedMemory, &size);
             string pointer = FormatDacAddress(taggedMemory, memory.PointerSize);
             console.Write("Tagged Memory: ");
-            console.WriteDmlExec(pointer, dml ? $"dps {pointer} L{size / (uint)memory.PointerSize}" : null, forceDml: dml);
+            console.WriteDmlExec(pointer, dml && taggedMemory != 0 ? $"dps {pointer} L{size / (uint)memory.PointerSize}" : null, forceDml: dml);
             console.WriteLine($" ({size}(0x{size:x}) bytes)");
         }
     }
@@ -809,7 +809,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
         int count = (int)Math.Min(data.dwNumComponents, 128);
         int unitSize = wide ? sizeof(char) : sizeof(byte);
         ulong contentAddress = ToTargetAddress(data.ArrayDataPtr, memory.PointerSize);
-        console.WriteDmlExec("Content", dml ? $"{(wide ? "dw" : "db")} {contentAddress:x} L{data.dwNumComponents:x}" : null, forceDml: dml);
+        console.WriteDmlExec("Content", dml && contentAddress != 0 ? $"{(wide ? "dw" : "db")} {contentAddress:x} L{data.dwNumComponents:x}" : null, forceDml: dml);
         console.Write(":     ");
         Span<byte> bytes = stackalloc byte[count * unitSize];
         if (!bytes.IsEmpty && contentAddress != 0 && memory.ReadMemory(contentAddress, bytes, out int bytesRead))
