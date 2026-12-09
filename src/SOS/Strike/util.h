@@ -1344,9 +1344,6 @@ BOOL GetGcStructuresValid();
 
 void DisassembleToken(IMetaDataImport* i, DWORD token);
 ULONG GetILSize(DWORD_PTR ilAddr); // REturns 0 if error occurs
-HRESULT DecodeILFromAddress(IMetaDataImport *pImport, TADDR ilAddr);
-void DecodeIL(IMetaDataImport *pImport, BYTE *buffer, ULONG bufSize);
-void DecodeDynamicIL(BYTE *data, ULONG Size, DacpObjectData& tokenArray);
 ULONG DisplayILOperation(const UINT indentCount, BYTE* pBuffer, ULONG position, std::function<void(DWORD)>& func);
 
 bool IsRuntimeVersionAtLeast(DWORD major);
@@ -1813,15 +1810,6 @@ public:
 
 };
 
-enum GetSignatureStringResults
-{
-    GSS_SUCCESS,
-    GSS_ERROR,
-    GSS_INSUFFICIENT_DATA,
-};
-
-GetSignatureStringResults GetMethodSignatureString (PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, DWORD_PTR dwModuleAddr, CQuickBytes *sigString);
-GetSignatureStringResults GetSignatureString (PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, DWORD_PTR dwModuleAddr, CQuickBytes *sigString);
 void GetMethodName(mdMethodDef methodDef, IMetaDataImport * pImport, CQuickBytes *fullName);
 
 #ifndef _TARGET_WIN64_

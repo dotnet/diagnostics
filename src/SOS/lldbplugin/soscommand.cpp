@@ -176,7 +176,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("dumpheap", "Displays info about the garbage-collected heap and collection statistics about objects.");
     g_services->AddManagedCommand("dumphttp", "Displays information about HTTP requests.");
     g_services->AddManagedCommand("dumprequests", "Displays all currently active incoming HTTP requests.");
-    g_services->AddCommand("dumpil", new sosCommand("DumpIL"), "Displays the Microsoft intermediate language (MSIL) that's associated with a managed method.");
+    g_services->AddManagedCommand("dumpil", "Displays the Microsoft intermediate language (MSIL) that's associated with a managed method.");
     g_services->AddManagedCommand("dumplog", "Writes the contents of an in-memory stress log to the specified file.");
     g_services->AddManagedCommand("dumpmd", "Displays information about a MethodDesc structure at the specified address.");
     g_services->AddManagedCommand("dumpmodule", "Displays information about a managed module.");
@@ -184,8 +184,8 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     PCSTR dumpObjAliases[] = { "do" };
     g_services->AddCommand("dumpobj", "Displays info about an object at the specified address.", dumpObjAliases, ARRAY_SIZE(dumpObjAliases));
     g_services->AddManagedCommand("dumpruntimetypes", "Finds all System.RuntimeType objects in the GC heap and prints the type name and MethodTable they refer too.");
-    g_services->AddCommand("dumpsig", new sosCommand("DumpSig"), "Dumps the signature of a method or field specified by '<sigaddr> <moduleaddr>'.");
-    g_services->AddCommand("dumpsigelem", new sosCommand("DumpSigElem"), "Dumps a single element of a signature object.");
+    g_services->AddManagedCommand("dumpsig", "Dumps the signature of a method or field.");
+    g_services->AddManagedCommand("dumpsigelem", "Dumps a single element of a signature object.");
     g_services->AddCommand("dumpstack", new sosCommand("DumpStack"), "Displays a native and managed stack trace.");
     g_services->AddManagedCommand("dumpstackobjects", "Displays all managed objects found within the bounds of the current stack.");
     g_services->AddManagedCommand("dso", "Displays all managed objects found within the bounds of the current stack.");

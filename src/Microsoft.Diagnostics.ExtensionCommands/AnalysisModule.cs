@@ -70,6 +70,8 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<GcHandlesCommand>();
             commandService.AddCommands<FindAppDomainCommand>();
             commandService.AddCommands<EeVersionCommand>();
+            commandService.AddCommands<DumpSigCommand>();
+            commandService.AddCommands<DumpIlCommand>();
             commandService.AddCommands<DumpDelegateCommand>();
             commandService.AddCommands<DumpMtCommand>();
             commandService.AddCommands<DumpRequestsCommand>();
