@@ -44,6 +44,7 @@ public sealed class ComWrapperTests
 
         target.Execute($"r @$t0 = 0x{rcw:x}");
         Assert.Equal(rcwOutput.Text, target.Sos("dumprcw /d @$t0").Text);
+        Assert.Equal(ccwOutput.Text, target.Sos($"dumpccw /d {ccw:x}").Text);
         target.Sos("dumpccw").AssertContains("Missing CCW address");
         target.Sos("dumprcw").AssertContains("Missing RCW address");
         target.Sos("dumpccw 0").AssertContains("Invalid CCW 0");

@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.Runtime.ExceptionServices;
@@ -18,7 +20,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         : SosDacCommandBase(services, runtime)
     {
         [Argument<string[]>(Name = "address", Help = "Cleanup list address in hexadecimal or as a debugger expression. Defaults to the runtime's cleanup list.")]
-        public string[] Address { get; set; }
+        public string[]? Address { get; set; }
 
         public override unsafe void Invoke()
         {
@@ -114,13 +116,13 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         {
             public readonly CancellationToken Cancellation = cancellation;
             public readonly List<CleanupEntry> Entries = new();
-            public Exception Error;
+            public Exception? Error;
         }
 
         [UnmanagedCallersOnly]
         private static unsafe BOOL CollectEntry(ulong rcw, ulong context, ulong thread, BOOL isFreeThreaded, void* token)
         {
-            CleanupList list = (CleanupList)GCHandle.FromIntPtr((nint)token).Target;
+            CleanupList list = (CleanupList)GCHandle.FromIntPtr((nint)token).Target!;
             if (list.Error is not null || list.Cancellation.IsCancellationRequested)
             {
                 return BOOL.FALSE;

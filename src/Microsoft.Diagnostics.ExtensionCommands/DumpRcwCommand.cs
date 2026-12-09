@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+#nullable enable
+
 using System;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
@@ -15,7 +17,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         : SosDacCommandBase(services, runtime)
     {
         [Argument<string>(Name = "address", Help = "RCW address in hexadecimal or as a debugger expression.")]
-        public string Address { get; set; }
+        public string? Address { get; set; }
 
         [Option<bool>(Name = "--dml", Aliases = new[] { "/d" }, Help = "Enable debugger markup links.")]
         public bool DmlEnabled { get; set; }
