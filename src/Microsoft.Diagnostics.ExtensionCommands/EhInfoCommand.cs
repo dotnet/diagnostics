@@ -15,7 +15,7 @@ using static Microsoft.Diagnostics.DataContractReader.Legacy.DACEHInfo.EHClauseT
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "ehinfo", Help = "Displays the exception handling blocks in a JIT-ed method.")]
+[Command(Name = "ehinfo", Aliases = new[] { "EHInfo" }, Help = "Displays the exception handling blocks in a JIT-ed method.")]
 public sealed class EhInfoCommand(IServiceProvider services, RuntimeWrapper runtime, IRuntime runtimeInfo, IMemoryService memory, ITarget target) : SosDacCommandBase(services, runtime)
 {
     private const int Abort = unchecked((int)0x80004004);
@@ -92,7 +92,7 @@ public sealed class EhInfoCommand(IServiceProvider services, RuntimeWrapper runt
         }
         foreach ((uint index, DACEHInfo clause) in clauses.Entries)
         {
-            WriteClause(index, clause, AsTargetAddress(method.NativeCodeAddr), windows && pointerSize == 8);
+            WriteClause(index, clause, AsTargetAddress(method.NativeCodeAddr), pointerSize == 8);
         }
         if (hr == Abort || clauses.Cancellation.IsCancellationRequested)
         {

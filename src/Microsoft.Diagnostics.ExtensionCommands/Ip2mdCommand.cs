@@ -10,7 +10,7 @@ using SOS.Hosting;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "ip2md", Help = "Displays the MethodDesc structure at the specified address in code that has been JIT-compiled.")]
+[Command(Name = "ip2md", Aliases = new[] { "IP2MD" }, Help = "Displays the MethodDesc structure at the specified address in code that has been JIT-compiled.")]
 public sealed class Ip2mdCommand(IServiceProvider services, RuntimeWrapper runtime, IRuntime runtimeInfo, IMemoryService memory, ITarget target, ManagedSourceLineService sourceLines) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "Instruction pointer in hexadecimal or a debugger expression.")]

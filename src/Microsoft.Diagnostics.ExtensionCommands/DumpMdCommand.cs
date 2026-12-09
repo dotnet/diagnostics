@@ -9,7 +9,7 @@ using SOS.Hosting;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "dumpmd", Help = "Displays information about a MethodDesc structure at the specified address.")]
+[Command(Name = "dumpmd", Aliases = new[] { "DumpMD" }, Help = "Displays information about a MethodDesc structure at the specified address.")]
 public sealed class DumpMdCommand(IServiceProvider services, RuntimeWrapper runtime, IRuntime runtimeInfo, IMemoryService memory, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "MethodDesc address in hexadecimal or a debugger expression.")]
