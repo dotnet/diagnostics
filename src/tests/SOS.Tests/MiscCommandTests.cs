@@ -51,8 +51,13 @@ public sealed class MiscCommandTests
                 return;
             }
 
-            // enummem produces no output but must be a recognised command that runs cleanly.
+            // enummem produces no output by default, and --summary reports enumerated region counts.
             AssertRuns(target.Sos("enummem"));
+            if (config.Dac != Dac.CDac)
+            {
+                target.Sos("enummem -s").AssertContains("Enumerated ").AssertContains(" regions (");
+            }
+            target.Sos("enummem -m invalid").AssertContains("Unknown mode");
         }
         finally
         {

@@ -1557,18 +1557,6 @@ BOOL IsSameModuleName (const char *str1, const char *str2)
 /**********************************************************************\
 * Routine Description:                                                 *
 *                                                                      *
-*    Return TRUE if moduleAddr is the address of a module.             *
-*                                                                      *
-\**********************************************************************/
-BOOL IsModule (DWORD_PTR moduleAddr)
-{
-    DacpModuleData module;
-    return (module.Request(g_sos, TO_CDADDR(moduleAddr))==S_OK);
-}
-
-/**********************************************************************\
-* Routine Description:                                                 *
-*                                                                      *
 *    Return TRUE if value is the address of a MethodTable.             *
 *    We verify that MethodTable and EEClass are right.
 *                                                                      *

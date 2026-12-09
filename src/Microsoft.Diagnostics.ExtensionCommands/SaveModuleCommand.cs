@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+#nullable enable
+
 using System;
 using System.IO;
 using System.Linq;
@@ -18,13 +20,13 @@ namespace Microsoft.Diagnostics.ExtensionCommands
     public sealed class SaveModuleCommand(IServiceProvider services, RuntimeWrapper runtime, ITarget target, IMemoryService memory, IModuleService modules)
         : SosDacCommandBase(services, runtime)
     {
-        private IMemoryRegion[] _regions;
+        private IMemoryRegion[]? _regions;
 
         [Option<bool>(Name = "--all", Aliases = new[] { "-all" }, Help = "Save all managed modules to the destination directory.")]
         public bool All { get; set; }
 
         [Argument<string[]>(Name = "arguments", Help = "Module address and destination file, or a destination directory with -all.")]
-        public string[] Arguments { get; set; }
+        public string[]? Arguments { get; set; }
 
         public override void Invoke()
         {
@@ -146,7 +148,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 WriteLine("Unable to read module");
                 return;
             }
-            string name = Dac.GetModuleName(module, modules, target.OperatingSystem, memory.PointerSize);
+            string? name = Dac.GetModuleName(module, modules, target.OperatingSystem, memory.PointerSize);
             if (string.IsNullOrEmpty(name))
             {
                 WriteLine(module.isReflection != 0 ? "Skipping module (Dynamic Module)" : "Skipping module (Unknown Module)");
@@ -172,7 +174,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
         private unsafe void SaveImage(ulong address, string path)
         {
-            IModule image = modules.GetModuleFromAddress(address);
+            IModule? image = modules.GetModuleFromAddress(address);
             ulong imageBase;
             if (image is not null)
             {
@@ -204,7 +206,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                     throw new BadImageFormatException("Missing PE image headers.");
                 }
                 string destination = Path.GetFullPath(path);
-                string temporary = Path.Combine(Path.GetDirectoryName(destination), Path.GetRandomFileName());
+                string destinationDirectory = Path.GetDirectoryName(destination)
+                    ?? throw new DiagnosticsException($"Invalid destination path: {path}");
+                string temporary = Path.Combine(destinationDirectory, Path.GetRandomFileName());
                 bool created = false;
                 try
                 {
@@ -266,7 +270,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         private bool GetFileLayout(ulong address)
         {
             _regions ??= Services.GetService<IMemoryRegionService>()?.EnumerateRegions().ToArray() ?? [];
-            IMemoryRegion region = Array.Find(_regions, region => address >= region.Start && address < region.End);
+            IMemoryRegion? region = Array.Find(_regions, region => address >= region.Start && address < region.End);
             return region?.Type switch
             {
                 MemoryRegionType.MEM_IMAGE => false,
