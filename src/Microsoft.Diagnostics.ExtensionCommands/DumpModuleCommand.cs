@@ -21,8 +21,8 @@ public sealed class DumpModuleCommand(IServiceProvider services, RuntimeWrapper 
 {
     private const int NameCapacity = 2048;
     private const int MaxProfilerMethods = 100;
-    // Native SOS uses mdTypeDefNil as the token prefix for both tables.
-    private const uint TypeTableTokenPrefix = 0x02000000;
+    private const uint TypeDefTokenPrefix = 0x02000000;
+    private const uint TypeRefTokenPrefix = 0x01000000;
 
     [Argument<string>(Name = "address", Help = "Module address in hexadecimal or a debugger expression.")]
     public string? Address { get; set; }
@@ -145,6 +145,7 @@ public sealed class DumpModuleCommand(IServiceProvider services, RuntimeWrapper 
         }
 
         Console.CancellationToken.ThrowIfCancellationRequested();
+        uint tokenPrefix = isReference ? TypeRefTokenPrefix : TypeDefTokenPrefix;
         Span<char> name = stackalloc char[NameCapacity];
         fixed (char* buffer = name)
         {
@@ -154,7 +155,7 @@ public sealed class DumpModuleCommand(IServiceProvider services, RuntimeWrapper 
                 name[0] = '\0';
                 Dac.GetMethodTableName(methodTable, NameCapacity, buffer, null);
                 WriteDacAddressLink(Console, methodTable, memory.PointerSize, "DumpMT", ForceDml);
-                WriteLine($" 0x{(index | TypeTableTokenPrefix):x8} {ReadNullTerminatedString(name)}");
+                WriteLine($" 0x{(index | tokenPrefix):x8} {ReadNullTerminatedString(name)}");
             }
         }
     }

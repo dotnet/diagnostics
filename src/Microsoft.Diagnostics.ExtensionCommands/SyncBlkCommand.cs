@@ -5,6 +5,7 @@
 
 using System;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
@@ -100,7 +101,7 @@ public sealed class SyncBlkCommand(IServiceProvider services, RuntimeWrapper run
 
         WriteLine("-----------------------------");
         WriteLine($"Total           {(int)count}");
-        if (OperatingSystem.IsWindows())
+        if (target.OperatingSystem == OSPlatform.Windows)
         {
             WriteLine($"CCW             {(int)ccw}");
             WriteLine($"RCW             {(int)rcw}");
@@ -113,7 +114,7 @@ public sealed class SyncBlkCommand(IServiceProvider services, RuntimeWrapper run
 
     private unsafe void WriteOwningThread(ISOSDacInterface dac, ulong address)
     {
-        if (address == (OperatingSystem.IsWindows() || memory.PointerSize == 4 ? uint.MaxValue : ulong.MaxValue))
+        if (address == (target.OperatingSystem == OSPlatform.Windows || memory.PointerSize == 4 ? uint.MaxValue : ulong.MaxValue))
         {
             Write(" orphaned ");
         }
