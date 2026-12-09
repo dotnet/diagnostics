@@ -3,21 +3,26 @@
 
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
+using SOS.Hosting.Interop;
 using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace SOS.Hosting;
 
 /// <summary>
-/// Resolves an exact managed instruction address to a source line through the selected DAC.
+/// Resolves managed instruction addresses to source lines through the selected DAC.
 /// </summary>
-public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime runtimeInfo, ITarget target, IMemoryService memory, ISymbolService symbols, IServiceProvider services)
+public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime runtimeInfo, ITarget target, IMemoryService memory, ISymbolService symbols, IServiceProvider services) : IDisposable
 {
     private const uint DynamicModuleFlag = 1;
     private const uint GetModuleDataRequest = 0xf0000001;
     private const uint PeFileExtent = 0;
+
+    private readonly Dictionary<ulong, ISymbolFile?> _symbolCache = [];
 
     private struct ModuleExtent
     {
@@ -28,54 +33,132 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
 
     public bool SourceLinesEnabled => target.Host.HostType != HostType.DbgEng || services.GetRequiredService<SOSHost>().SourceLinesEnabled;
 
-    public unsafe bool TryGetSourceLine(ulong instructionPointer, [NotNullWhen(true)] out string? fileName, out int line)
+    public void Dispose()
+    {
+        foreach (ISymbolFile? pdb in _symbolCache.Values)
+        {
+            (pdb as IDisposable)?.Dispose();
+        }
+        _symbolCache.Clear();
+    }
+
+    public bool TryGetSourceLine(ulong instructionPointer, [NotNullWhen(true)] out string? fileName, out int line)
     {
         fileName = null;
         line = 0;
         ClrDataAddress ip = ToClrDataAddress(instructionPointer, memory.PointerSize);
+        return runtime.GetClrDataProcess(out IXCLRDataProcess process) == 0 &&
+            process.TryGetMethodInstance(ip, out IXCLRDataMethodInstance? method) &&
+            TryGetSourceLine(method, ip, out fileName, out line);
+    }
+
+    public unsafe bool TryGetSourceLineForReturnAddress(ulong returnAddress, [NotNullWhen(true)] out string? fileName, out int line)
+    {
+        fileName = null;
+        line = 0;
+        ClrDataAddress ip = ToClrDataAddress(returnAddress, memory.PointerSize);
+        if (runtime.GetClrDataProcess(out IXCLRDataProcess process) != 0 ||
+            !process.TryGetMethodInstance(ip, out IXCLRDataMethodInstance? method))
+        {
+            return false;
+        }
+
+        uint adjustment = target.Architecture switch
+        {
+            Architecture.X86 or Architecture.X64 => 1,
+            Architecture.Arm => 2,
+            Architecture.Arm64 or (Architecture)6 /* LoongArch64 */ or (Architecture)9 /* RiscV64 */ => 4,
+            _ => throw new PlatformNotSupportedException($"Unsupported architecture: {target.Architecture}"),
+        };
+
+        // Resolve the method before moving a return address back to its call site.
+        ClrDataAddress sourceIp = ip;
+        ClrDataAddress start = default;
+        if (method.GetRepresentativeEntryAddress(&start) == 0 && ip >= start && (ulong)ip - (ulong)start >= adjustment)
+        {
+            sourceIp = (ulong)ip - adjustment;
+        }
+
+        return TryGetSourceLine(method, sourceIp, out fileName, out line);
+    }
+
+    private unsafe bool TryGetSourceLine(IXCLRDataMethodInstance method, ClrDataAddress ip, [NotNullWhen(true)] out string? fileName, out int line)
+    {
+        fileName = null;
+        line = 0;
         uint flags = 0;
-        if (!DacMethodLocation.TryGetILLocation(runtime, ip, runtimeInfo.RuntimeVersion, out IXCLRDataModule? module, out uint token, out uint offset) ||
+        if (!DacMethodLocation.TryGetILLocation(method, ip, runtimeInfo.RuntimeVersion, out IXCLRDataModule? module, out uint token, out uint offset) ||
             module.GetFlags(&flags) != 0 || (flags & DynamicModuleFlag) != 0)
         {
             return false;
         }
 
-        ISymbolFile? pdb = OpenPortableSymbols(module);
-        if (pdb is not null)
+        if (!TryGetModuleInfo(module, out string? modulePath, out DacpGetModuleData data, out bool fromExtent))
         {
-            using IDisposable? lease = pdb as IDisposable;
-            return pdb.GetSourceLineByILOffset((int)token, offset, out line, out fileName) && line != 0;
+            return false;
         }
 
-        return OperatingSystem.IsWindows() &&
-            services.GetRequiredService<SOSHost>().TryGetClassicSourceLine(module, token, offset, out fileName, out line);
+        ulong peAddress = ToTargetAddress(data.LoadedPEAddress, memory.PointerSize);
+        ulong cacheKey = peAddress != 0 ? peAddress : ToTargetAddress(data.InMemoryPdbAddress, memory.PointerSize);
+        if (cacheKey == 0)
+        {
+            return false;
+        }
+
+        if (!_symbolCache.TryGetValue(cacheKey, out ISymbolFile? pdb))
+        {
+            pdb = OpenPortableSymbols(modulePath, data) ??
+                OpenClassicSymbols(module, modulePath, peAddress, (uint)data.LoadedPESize, isFileLayout: !fromExtent && data.IsFileLayout != 0);
+            _symbolCache[cacheKey] = pdb;
+        }
+
+        return pdb is not null && pdb.GetSourceLineByILOffset((int)token, offset, out line, out fileName) && line != 0 && fileName is not null;
     }
 
-    private unsafe ISymbolFile? OpenPortableSymbols(IXCLRDataModule module)
+    private ISymbolFile? OpenPortableSymbols(string modulePath, DacpGetModuleData data) =>
+        SymbolServiceWrapper.OpenModuleSymbols(symbols, memory, modulePath, data.IsFileLayout != 0,
+            ToTargetAddress(data.LoadedPEAddress, memory.PointerSize), (uint)data.LoadedPESize,
+            ToTargetAddress(data.InMemoryPdbAddress, memory.PointerSize), (uint)data.InMemoryPdbSize);
+
+    private ISymbolFile? OpenClassicSymbols(IXCLRDataModule module, string modulePath, ulong peAddress, uint peSize, bool isFileLayout) =>
+        OperatingSystem.IsWindows() && module is IMetaDataImport metadata
+            ? ClassicPdbReader.TryOpen(services, symbols, memory, metadata, modulePath, peAddress, peSize, isFileLayout)
+            : null;
+
+    private static unsafe bool TryGetModuleInfo(IXCLRDataModule module, [NotNullWhen(true)] out string? modulePath, out DacpGetModuleData data, out bool fromExtent)
     {
-        DacpGetModuleData data = default;
+        modulePath = null;
+        data = default;
+        fromExtent = false;
+
         const uint FileNameCapacity = 1024;
         char* path = stackalloc char[(int)FileNameCapacity];
         path[0] = '\0';
         uint pathLength = 0;
         if (module.GetFileName(FileNameCapacity, &pathLength, path) < 0)
         {
-            return null;
+            return false;
         }
-        if (module.Request(GetModuleDataRequest, 0, null, (uint)sizeof(DacpGetModuleData), (byte*)&data) < 0 &&
-            (!OperatingSystem.IsWindows() || !TryGetPeFileExtent(module, out data)))
+
+        DacpGetModuleData moduleData = default;
+        if (module.Request(GetModuleDataRequest, 0, null, (uint)sizeof(DacpGetModuleData), (byte*)&moduleData) < 0)
         {
-            return null;
+            if (!OperatingSystem.IsWindows() || !TryGetPeFileExtent(module, out moduleData))
+            {
+                return false;
+            }
+            fromExtent = true;
         }
-        if (data.LoadedPESize > uint.MaxValue || data.InMemoryPdbSize > uint.MaxValue)
+
+        if (moduleData.LoadedPESize > uint.MaxValue || moduleData.InMemoryPdbSize > uint.MaxValue)
         {
-            return null;
+            return false;
         }
 
         path[FileNameCapacity - 1] = '\0';
-        return SymbolServiceWrapper.OpenModuleSymbols(symbols, memory, new string(path), data.IsFileLayout != 0,
-            ToTargetAddress(data.LoadedPEAddress, memory.PointerSize), (uint)data.LoadedPESize,
-            ToTargetAddress(data.InMemoryPdbAddress, memory.PointerSize), (uint)data.InMemoryPdbSize);
+        modulePath = new string(path);
+        data = moduleData;
+        return true;
     }
 
     private static unsafe bool TryGetPeFileExtent(IXCLRDataModule module, out DacpGetModuleData data)

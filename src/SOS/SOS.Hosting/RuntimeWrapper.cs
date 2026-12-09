@@ -14,6 +14,7 @@ using Microsoft.Diagnostics.Runtime;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.FileFormats.ELF;
 using SOS.Hosting.DbgEng.Interop;
+using SOS.Hosting.Interop.CorDebug;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 
 namespace SOS.Hosting
@@ -87,6 +88,8 @@ namespace SOS.Hosting
         private IntPtr _managedDacProcess;
         private IXCLRDataProcess _managedDac;
         private IntPtr _corDebugProcess = IntPtr.Zero;
+        private IntPtr _managedCorDebugProcess;
+        private ICorDebugProcess _managedCorDebug;
         private IntPtr _dacHandle = IntPtr.Zero;
         private IntPtr _dbiHandle = IntPtr.Zero;
         private string _dacLoadPath;
@@ -121,6 +124,7 @@ namespace SOS.Hosting
         void IDisposable.Dispose()
         {
             Trace.TraceInformation("RuntimeWrapper.Dispose");
+            ReleaseManagedCorDebug();
             ReleaseManagedDac();
             this.ReleaseWithCheck();
         }
@@ -334,6 +338,40 @@ namespace SOS.Hosting
             }
             _managedDac = null;
             _managedDacProcess = IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// Gets the ICorDebugProcess interface for this runtime. The wrapper owns the proxy and releases it on disposal.
+        /// </summary>
+        public int GetCorDebugProcess(out ICorDebugProcess corDebugProcess)
+        {
+            corDebugProcess = null;
+            IntPtr process;
+            int hr = GetCorDebugInterface(IRuntime, &process);
+            if (hr < 0 || process == IntPtr.Zero)
+            {
+                return hr < 0 ? hr : HResult.E_NOINTERFACE;
+            }
+
+            if (process != _managedCorDebugProcess)
+            {
+                ReleaseManagedCorDebug();
+                _managedCorDebug = UniqueComInterfaceMarshaller<ICorDebugProcess>.ConvertToManaged((void*)process);
+                _managedCorDebugProcess = process;
+            }
+
+            corDebugProcess = _managedCorDebug;
+            return corDebugProcess != null ? HResult.S_OK : HResult.E_NOINTERFACE;
+        }
+
+        private void ReleaseManagedCorDebug()
+        {
+            if ((object)_managedCorDebug is ComObject proxy)
+            {
+                ComWrapper.FinalReleaseUniqueProxy(proxy);
+            }
+            _managedCorDebug = null;
+            _managedCorDebugProcess = IntPtr.Zero;
         }
 
         private int GetCorDebugInterface(
