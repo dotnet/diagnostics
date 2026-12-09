@@ -486,7 +486,25 @@ DbgEngServices::VirtualUnwind(
 HRESULT STDMETHODCALLTYPE
 DbgEngServices::IsMinidumpSafeModeEnabled()
 {
-    return g_InMinidumpSafeMode ? S_OK : S_FALSE;
+    if (!g_InMinidumpSafeMode)
+    {
+        return S_FALSE;
+    }
+
+    ULONG debugClass = 0;
+    ULONG qualifier = 0;
+    if (SUCCEEDED(m_control->GetDebuggeeType(&debugClass, &qualifier)) &&
+        qualifier == DEBUG_DUMP_SMALL)
+    {
+        ULONG flags = 0;
+        if (SUCCEEDED(m_control->GetDumpFormatFlags(&flags)) &&
+            (flags & DEBUG_FORMAT_USER_SMALL_FULL_MEMORY) == 0)
+        {
+            return S_OK;
+        }
+    }
+
+    return S_FALSE;
 }
 
 HRESULT STDMETHODCALLTYPE

@@ -26,6 +26,11 @@ public sealed class DumpDomainCommand(IServiceProvider services, RuntimeWrapper 
 
     public override unsafe void Invoke()
     {
+        if (WarnIfMinidumpSafeMode())
+        {
+            return;
+        }
+
         ulong address = 0;
         if (!string.IsNullOrEmpty(Address) && !TryParseAddressOrExpression(Address, out address))
         {

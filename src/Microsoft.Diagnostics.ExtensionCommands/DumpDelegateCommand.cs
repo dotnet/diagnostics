@@ -11,7 +11,7 @@ using Microsoft.Diagnostics.DataContractReader.Legacy;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "dumpdelegate", Help = "Displays information about a delegate.")]
+[Command(Name = "dumpdelegate", Aliases = new[] { "DumpDelegate" }, Help = "Displays information about a delegate.")]
 public sealed class DumpDelegateCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "Delegate object address in hexadecimal or a debugger expression.")]

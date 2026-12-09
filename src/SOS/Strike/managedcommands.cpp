@@ -171,21 +171,18 @@ DECLARE_API(DumpAsync)
 DECLARE_API(DumpAssembly)
 {
     INIT_API_EXT();
-    MINIDUMP_NOT_SUPPORTED();
     return ExecuteManagedOnlyCommand("dumpassembly", args);
 }
 
 DECLARE_API(DumpDomain)
 {
     INIT_API_EXT();
-    MINIDUMP_NOT_SUPPORTED();
     return ExecuteManagedOnlyCommand("dumpdomain", args);
 }
 
 DECLARE_API(DumpModule)
 {
     INIT_API_EXT();
-    MINIDUMP_NOT_SUPPORTED();
     return ExecuteManagedOnlyCommand("dumpmodule", args);
 }
 
@@ -240,14 +237,12 @@ DECLARE_API(ThreadState)
 DECLARE_API(DumpGCData)
 {
     INIT_API_EXT();
-    MINIDUMP_NOT_SUPPORTED();
     return ExecuteManagedOnlyCommand("dumpgcdata", args);
 }
 
 DECLARE_API(SyncBlk)
 {
     INIT_API_EXT();
-    MINIDUMP_NOT_SUPPORTED();
     return ExecuteManagedOnlyCommand("syncblk", args);
 }
 

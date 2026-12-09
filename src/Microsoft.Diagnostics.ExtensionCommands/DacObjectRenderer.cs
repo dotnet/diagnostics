@@ -510,7 +510,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
             return;
         }
 
-        console.Write(targetOS == OSPlatform.Windows && memory.PointerSize == 8 ? new string(' ', 33) : "    ");
+        console.Write(memory.PointerSize == 8 ? new string(' ', 33) : "    ");
         console.Write(">> Domain:Value ");
         foreach (ulong address in domains)
         {

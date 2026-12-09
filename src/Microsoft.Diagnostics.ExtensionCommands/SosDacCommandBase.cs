@@ -37,14 +37,7 @@ public abstract class SosDacCommandBase : CommandBase
 
     private protected bool WarnIfMinidumpSafeMode()
     {
-        INativeDebuggerDumpService settings = Services.GetService<INativeDebuggerDumpService>();
-        INativeDebugControl2 control = Services.GetService<INativeDebugControl2>();
-        if (settings?.IsMinidumpSafeModeEnabled() != 0 ||
-            control is null ||
-            control.GetDebuggeeType(out _, out DEBUG_CLASS_QUALIFIER qualifier) < 0 ||
-            qualifier != DEBUG_CLASS_QUALIFIER.USER_WINDOWS_SMALL_DUMP ||
-            control.GetDumpFormatFlags(out DEBUG_FORMAT flags) < 0 ||
-            (flags & DEBUG_FORMAT.USER_SMALL_FULL_MEMORY) != 0)
+        if (Services.GetService<INativeDebuggerDumpService>()?.IsMinidumpSafeModeEnabled() != 0)
         {
             return false;
         }

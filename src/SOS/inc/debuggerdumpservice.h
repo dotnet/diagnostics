@@ -9,6 +9,6 @@ MIDL_INTERFACE("7b52c66b-b09d-45d0-b871-9c113db3c088")
 IDebuggerDumpService : public IUnknown
 {
 public:
-    // Returns the SOS setting regardless of the current target's dump format.
+    // Returns S_OK when the current target is a minidump without full memory and minidump safe mode is enabled.
     virtual HRESULT STDMETHODCALLTYPE IsMinidumpSafeModeEnabled() = 0;
 };

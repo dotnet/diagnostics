@@ -11,7 +11,7 @@ using Microsoft.Diagnostics.DataContractReader.Legacy;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "dumparray", Aliases = new[] { "da" }, Help = "Displays details about a managed array.")]
+[Command(Name = "dumparray", Aliases = new[] { "da", "DumpArray" }, Help = "Displays details about a managed array.")]
 public sealed class DumpArrayCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "Array address in hexadecimal or a debugger expression.")]

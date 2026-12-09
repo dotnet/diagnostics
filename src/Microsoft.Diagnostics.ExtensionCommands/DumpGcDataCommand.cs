@@ -45,6 +45,11 @@ public sealed class DumpGcDataCommand(IServiceProvider services, RuntimeWrapper 
 
     public override unsafe void Invoke()
     {
+        if (WarnIfMinidumpSafeMode())
+        {
+            return;
+        }
+
         ISOSDacInterface dac = Dac;
         DacpGcHeapData heap = default;
         if (dac.GetGCHeapData(&heap) != 0)

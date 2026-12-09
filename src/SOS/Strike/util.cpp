@@ -1947,42 +1947,6 @@ BOOL IsDerivedFrom(CLRDATA_ADDRESS mtObj, DWORD_PTR modulePtr, mdTypeDef typeDef
     return FALSE;
 }
 
-BOOL TryGetMethodDescriptorForDelegate(CLRDATA_ADDRESS delegateAddr, CLRDATA_ADDRESS* pMD)
-{
-    if (!sos::IsObject(delegateAddr, false))
-    {
-        return FALSE;
-    }
-
-    sos::Object delegateObj = TO_TADDR(delegateAddr);
-
-    for (int i = 0; i < 2; i++)
-    {
-        int offset;
-        if ((offset = GetObjFieldOffset(delegateObj.GetAddress(), delegateObj.GetMT(), i == 0 ? W("_methodPtrAux") : W("_methodPtr"))) != 0)
-        {
-            CLRDATA_ADDRESS methodPtr;
-            MOVE(methodPtr, delegateObj.GetAddress() + offset);
-            if (methodPtr != (TADDR)0)
-            {
-                if (g_sos->GetMethodDescPtrFromIP(methodPtr, pMD) == S_OK)
-                {
-                    return TRUE;
-                }
-
-                DacpCodeHeaderData codeHeaderData;
-                if (codeHeaderData.Request(g_sos, methodPtr) == S_OK)
-                {
-                    *pMD = codeHeaderData.MethodDescPtr;
-                    return TRUE;
-                }
-            }
-        }
-    }
-
-    return FALSE;
-}
-
 void AddToModuleList(DWORD_PTR * &moduleList, int &numModule, int &maxList,
                      DWORD_PTR dwModuleAddr)
 {

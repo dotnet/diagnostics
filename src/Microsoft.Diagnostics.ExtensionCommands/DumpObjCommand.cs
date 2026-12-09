@@ -9,7 +9,7 @@ using SOS.Hosting;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "dumpobj", Aliases = new[] { "do" }, Help = "Displays info about an object at the specified address.")]
+[Command(Name = "dumpobj", Aliases = new[] { "do", "DumpObj" }, Help = "Displays info about an object at the specified address.")]
 public sealed class DumpObjCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "Object address in hexadecimal or a debugger expression.")]

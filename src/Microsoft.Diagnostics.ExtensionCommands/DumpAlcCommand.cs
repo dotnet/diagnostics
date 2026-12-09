@@ -11,7 +11,7 @@ using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "dumpalc", Help = "Displays details about a collectible AssemblyLoadContext into which the specified object is loaded.")]
+[Command(Name = "dumpalc", Aliases = new[] { "DumpALC" }, Help = "Displays details about a collectible AssemblyLoadContext into which the specified object is loaded.")]
 public sealed class DumpAlcCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "Object address in hexadecimal or a debugger expression.")]

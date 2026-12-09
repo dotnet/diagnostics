@@ -29,6 +29,11 @@ public sealed class SyncBlkCommand(IServiceProvider services, RuntimeWrapper run
 
     public override unsafe void Invoke()
     {
+        if (WarnIfMinidumpSafeMode())
+        {
+            return;
+        }
+
         ulong requestedIndex = 0;
         if (Index != null && !ulong.TryParse(Index, NumberStyles.None, CultureInfo.InvariantCulture, out requestedIndex))
         {

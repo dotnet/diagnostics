@@ -11,7 +11,7 @@ using Microsoft.Diagnostics.DataContractReader.Legacy;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "dumpclass", Help = "Displays information about a EE class structure at the specified address.")]
+[Command(Name = "dumpclass", Aliases = new[] { "DumpClass" }, Help = "Displays information about a EE class structure at the specified address.")]
 public sealed class DumpClassCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "EEClass or canonical method table address in hexadecimal or a debugger expression.")]

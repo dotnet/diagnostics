@@ -12,7 +12,7 @@ using SOS.Hosting.Interop;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "dumpmt", Help = "Displays information about a method table at the specified address.")]
+[Command(Name = "dumpmt", Aliases = new[] { "DumpMT" }, Help = "Displays information about a method table at the specified address.")]
 public sealed class DumpMtCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target, IRuntime runtimeInfo) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "Method table address in hexadecimal or a debugger expression.")]

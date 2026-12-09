@@ -10,7 +10,7 @@ using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "dumpvc", Help = "Displays info about the fields of a value class.")]
+[Command(Name = "dumpvc", Aliases = new[] { "DumpVC" }, Help = "Displays info about the fields of a value class.")]
 public sealed class DumpVcCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string[]>(Name = "addresses", Help = "The method table and value class addresses in hexadecimal or as debugger expressions.")]
