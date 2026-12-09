@@ -13,7 +13,7 @@ using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
-[Command(Name = "syncblk", Help = "Displays the SyncBlock holder info.")]
+[Command(Name = "syncblk", Aliases = new[] { "SyncBlk" }, Help = "Displays the SyncBlock holder info.")]
 public sealed class SyncBlkCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IThreadService threads, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "index", Help = "Optional decimal sync block index.")]
