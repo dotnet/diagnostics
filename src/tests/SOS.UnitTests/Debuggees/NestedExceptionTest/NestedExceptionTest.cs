@@ -17,8 +17,64 @@ namespace NestedExceptionTest
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException("Invalid operation exception, outer", ex);
+                throw CreateOuterException(ex);
             }
         }
+
+        private static InvalidOperationException CreateOuterException(Exception inner)
+        {
+            InvalidOperationException exception = new InvalidOperationException("Invalid operation exception, outer", inner);
+#if NETFRAMEWORK
+            CreateSecurityException();
+#endif
+            CreateComReferenceOnWindows(exception);
+            return exception;
+        }
+
+        private static void CreateComReferenceOnWindows(Exception exception)
+        {
+#if !NETFRAMEWORK
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+#endif
+            // Keep the COM reference alive until the crash dump is captured.
+            _ = System.Runtime.InteropServices.Marshal.GetIUnknownForObject(exception);
+        }
+
+#if NETFRAMEWORK
+        private static System.Security.SecurityException s_securityException;
+
+        private static void CreateSecurityException()
+        {
+            System.Security.PermissionSet permissions = new(System.Security.Permissions.PermissionState.None);
+            permissions.AddPermission(new System.Security.Permissions.SecurityPermission(System.Security.Permissions.SecurityPermissionFlag.Execution));
+            permissions.AddPermission(new System.Security.Permissions.ReflectionPermission(System.Security.Permissions.ReflectionPermissionFlag.MemberAccess));
+            AppDomain sandbox = AppDomain.CreateDomain("PermissionDemand", null,
+                new AppDomainSetup { ApplicationBase = AppDomain.CurrentDomain.BaseDirectory }, permissions);
+            sandbox.DoCallBack(CaptureSecurityException);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void CaptureSecurityException()
+        {
+            try
+            {
+                DemandUnmanagedCode();
+            }
+            catch (System.Security.SecurityException exception)
+            {
+                // Keep the original exception in the dump without serializing it across AppDomains.
+                s_securityException = exception;
+                return;
+            }
+            throw new InvalidOperationException("The unmanaged-code permission demand should have failed.");
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void DemandUnmanagedCode() =>
+            new System.Security.Permissions.SecurityPermission(System.Security.Permissions.SecurityPermissionFlag.UnmanagedCode).Demand();
+#endif
     }
 }

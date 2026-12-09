@@ -3,5 +3,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework Condition="'$(BuildProjectFramework)' != ''">$(BuildProjectFramework)</TargetFramework>
     <TargetFrameworks Condition="'$(BuildProjectFramework)' == ''">$(SupportedSubProcessTargetFrameworks)</TargetFrameworks>
+    <!-- A partially trusted AppDomain validates strong names even for delay-signed test assemblies. -->
+    <SignAssembly Condition="'$(TargetFramework)' == 'net462'">false</SignAssembly>
   </PropertyGroup>
 </Project>

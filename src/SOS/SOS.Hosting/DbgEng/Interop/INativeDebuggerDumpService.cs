@@ -17,4 +17,7 @@ public partial interface INativeDebuggerDumpService
 
     [PreserveSig]
     int IsMinidump();
+
+    [PreserveSig]
+    int IsKernelMode();
 }
