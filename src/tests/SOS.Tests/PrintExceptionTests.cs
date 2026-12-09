@@ -189,6 +189,8 @@ public sealed class PrintExceptionTests
         Assert.Equal("<none>", inner["InnerException"]);
         Assert.Equal(0x80131537u, inner.Field("HResult").AsUInt32(Sos.Hex));
         AssertFrameSequence(inner, ["NestedExceptionTest.Program.Main"]);
+
+        target.Sos("printexception /d").AssertContains("System.InvalidOperationException");
     }
 
     [SosTheory]

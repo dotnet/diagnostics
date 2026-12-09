@@ -58,7 +58,7 @@ public sealed class ClrThreadsTests
         {
             SosOutput unsupported = target.Sos("clrthreads -special")
                 .AssertContains("ThreadCount:")
-                .AssertContains("-special not supported.");
+                .AssertContains("Special thread information is only supported on Windows targets.");
             Assert.DoesNotContain("Special thread type", unsupported.Text);
             return;
         }
@@ -157,5 +157,8 @@ public sealed class ClrThreadsTests
         SosTable live = target.Sos("clrthreads -live").AsThreadsTable();
         Assert.Equal(table.Where(row => row["DBG"].Value != "XXXX").Select(row => row["ThreadOBJ"].Value),
             live.Select(row => row["ThreadOBJ"].Value));
+
+        SosTable dml = target.Sos("clrthreads /d").AsThreadsTable();
+        Assert.Equal(table.Length, dml.Length);
     }
 }

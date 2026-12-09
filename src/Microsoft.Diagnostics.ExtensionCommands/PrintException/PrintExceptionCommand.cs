@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,7 +24,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         private bool _showLines;
 
         [Argument<string>(Name = "address", Help = "Exception object or COM callable wrapper address. Defaults to the current thread's last exception.")]
-        public string Address { get; set; }
+        public string? Address { get; set; }
 
         [Option<bool>(Name = "-nested", Help = "Display nested exceptions on the current thread.")]
         public bool Nested { get; set; }
@@ -251,19 +253,19 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 {
                     ip++;
                 }
-                string function = GetFunction(frame.MethodDesc, ip);
+                string? function = GetFunction(frame.MethodDesc, ip);
                 if (function is null)
                 {
                     continue;
                 }
                 ulong lineIp = ip != 0 && (!hardware || i != 0) ? ip - 1 : ip;
-                string source = _showLines && sourceLines.TryGetSourceLine(lineIp, out string file, out int line) ? $" [{file} @ {line}]" : "";
+                string source = _showLines && sourceLines.TryGetSourceLine(lineIp, out string? file, out int line) ? $" [{file} @ {line}]" : "";
                 WriteLine($"    {Pointer(frame.StackPointer)} {Pointer(ip)} {function}{source}");
             }
             WriteLine();
         }
 
-        private unsafe string GetFunction(ClrDataAddress method, ulong ip)
+        private unsafe string? GetFunction(ClrDataAddress method, ulong ip)
         {
             DacpMethodDescData data = default;
             if (Dac.GetMethodDescData(method, 0, &data, 0, null, null) != 0)
@@ -275,7 +277,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             {
                 string function = Dac.GetMethodDescName(method, (uint)buffer.Length, name, null) == 0 ? ReadNullTerminatedString(buffer) : "UNKNOWN";
                 DacpModuleData module = default;
-                string moduleName = null;
+                string? moduleName = null;
                 if (Dac.GetModuleData(data.ModulePtr, &module) == 0 && Dac.GetPEFileName(module.PEAssembly, (uint)buffer.Length, name, null) == 0)
                 {
                     string path = ReadNullTerminatedString(buffer);

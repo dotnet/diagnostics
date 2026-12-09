@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -72,14 +74,15 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             {
                 uint osId = unchecked((uint)thread.osThreadId);
                 bool fiber = osId == SwitchedOutFiber;
-                debuggerThreads.TryGetValue(osId, out IThread debuggerThread);
+                debuggerThreads.TryGetValue(osId, out IThread? debuggerThread);
                 if (!kernel && !fiber && Live && debuggerThread is null)
                 {
                     continue;
                 }
 
                 string debuggerId = kernel ? "" : fiber ? "<<<<" : debuggerThread?.ThreadIndex.ToString() ?? "XXXX";
-                string domain = GetDomain(thread);
+                bool hasDomain = TryGetDomain(thread, out ClrDataAddress domainAddress);
+                string domain = hasDomain ? Pointer(domainAddress) : "<error>";
                 string osIdText = fiber ? "0" : $"{osId:x}";
                 string mode = thread.preemptiveGCDisabled == 1 ? "Cooperative" : "Preemptive";
                 string alloc = $"{Pointer(thread.allocContextPtr)}:{Pointer(thread.allocContextLimit)}";
@@ -87,7 +90,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 Console.Write($"{debuggerId,4} {thread.corThreadId,4} {new string(' ', Math.Max(0, 8 - osIdText.Length))}");
                 Console.WriteDmlExec(osIdText, dml && debuggerThread is not null ? $"~~[{osIdText}]s" : null, forceDml: dml);
                 Console.Write($" {Pointer(address).PadRight(Math.Max(9, width))} {thread.state,8:x} {mode,-11} {alloc} ");
-                Console.WriteDmlExec(domain, dml && domain != "<error>" ? $"!DumpDomain /d {domain}" : null, forceDml: dml);
+                Console.WriteDmlExec(domain, dml && hasDomain && domainAddress != 0 ? $"!DumpDomain /d {domain}" : null, forceDml: dml);
                 Console.Write($"{new string(' ', Math.Max(0, width - domain.Length))} {lockCount,-5} {GetApartment(debuggerThread),-3} ");
                 if (hostedTask)
                 {
@@ -120,12 +123,6 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
         private unsafe void WriteSpecialThreads(IEnumerable<IThread> debuggerThreads)
         {
-            if (!OperatingSystem.IsWindows())
-            {
-                WriteLine();
-                WriteLine("-special not supported.");
-                return;
-            }
             if (target.OperatingSystem != OSPlatform.Windows)
             {
                 WriteLine("Special thread information is only supported on Windows targets.");
@@ -217,15 +214,22 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             }
         }
 
-        private unsafe string GetDomain(DacpThreadData thread)
+        private unsafe bool TryGetDomain(DacpThreadData thread, out ClrDataAddress domain)
         {
-            ClrDataAddress domain = thread.domain;
-            return domain != 0 || Dac.GetDomainFromContext(thread.context, &domain) >= 0 ? Pointer(domain) : "<error>";
+            domain = thread.domain;
+            if (domain != 0)
+            {
+                return true;
+            }
+            fixed (ClrDataAddress* pDomain = &domain)
+            {
+                return Dac.GetDomainFromContext(thread.context, pDomain) >= 0;
+            }
         }
 
-        private string GetApartment(IThread thread)
+        private string GetApartment(IThread? thread)
         {
-            if (thread is null || thread.ThreadIndex == 0 || target.OperatingSystem != OSPlatform.Windows || !OperatingSystem.IsWindows())
+            if (thread is null || thread.ThreadIndex == 0 || target.OperatingSystem != OSPlatform.Windows)
             {
                 return "Ukn";
             }
@@ -246,7 +250,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             {
                 return;
             }
-            string name = Dac.GetMethodTableName(AsDacAddress(methodTable));
+            string? name = Dac.GetMethodTableName(AsDacAddress(methodTable));
             string pointer = Pointer(address);
             if (name is null)
             {

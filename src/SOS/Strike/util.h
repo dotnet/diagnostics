@@ -1348,7 +1348,6 @@ ULONG DisplayILOperation(const UINT indentCount, BYTE* pBuffer, ULONG position, 
 
 bool IsRuntimeVersionAtLeast(DWORD major);
 bool IsRuntimeVersionAtLeast(VS_FIXEDFILEINFO& fileInfo, DWORD major);
-bool CheckBreakingRuntimeChange(int* pVersion = nullptr);
 #ifndef FEATURE_PAL
 BOOL GetSOSVersion(VS_FIXEDFILEINFO *pFileInfo);
 #endif
@@ -1615,13 +1614,6 @@ struct StringHolder
     ~StringHolder() { if(data) delete [] data; }
 };
 
-
-ULONG DebuggeeType();
-
-inline BOOL IsKernelDebugger ()
-{
-    return DebuggeeType() == DEBUG_CLASS_KERNEL;
-}
 
 void    ResetGlobals(void);
 HRESULT LoadClrDebugDll(void);

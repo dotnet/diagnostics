@@ -218,16 +218,6 @@ BOOL IsMiniDumpFile ()
     return FALSE;
 }
 
-ULONG DebuggeeType()
-{
-    static ULONG Class = DEBUG_CLASS_UNINITIALIZED;
-    if (Class == DEBUG_CLASS_UNINITIALIZED) {
-        ULONG Qualifier;
-        g_ExtControl->GetDebuggeeType(&Class,&Qualifier);
-    }
-    return Class;
-}
-
 const WCHAR GetTargetDirectorySeparatorW()
 {
     if (IsWindowsTarget()) {
@@ -2432,40 +2422,6 @@ bool IsRuntimeVersionAtLeast(VS_FIXEDFILEINFO& fileInfo, DWORD major)
             }
     }
     return HIWORD(fileInfo.dwFileVersionMS) >= major;
-}
-
-// Returns true if there is a change in the data structures that SOS depends on like
-// stress log structs (StressMsg, StressLogChunck, ThreadStressLog, etc), exception
-// stack traces (StackTraceElement), the PredefinedTlsSlots enums, etc.
-bool CheckBreakingRuntimeChange(int* pVersion)
-{
-    bool result = false;
-
-    // Assume version 1 if no ISOSDacInterface9 (runtimes < 5.0)
-    int version = 1;
-
-    if (g_sos != nullptr)
-    {
-        ReleaseHolder<ISOSDacInterface9> sos9;
-        if (SUCCEEDED(g_sos->QueryInterface(__uuidof(ISOSDacInterface9), &sos9)))
-        {
-            if (SUCCEEDED(sos9->GetBreakingChangeVersion(&version)))
-            {
-                if (version > SOS_BREAKING_CHANGE_VERSION)
-                {
-                    ExtErr("SOS needs to be upgraded for this version of the runtime. Some commands may not work correctly.\n");
-                    ExtErr("For more information see https://go.microsoft.com/fwlink/?linkid=2135652\n");
-                    ExtErr("\n");
-                    result = true;
-                }
-            }
-        }
-    }
-    if (pVersion != nullptr)
-    {
-        *pVersion = version;
-    }
-    return result;
 }
 
 #ifndef FEATURE_PAL
