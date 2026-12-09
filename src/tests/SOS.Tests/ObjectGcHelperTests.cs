@@ -94,9 +94,12 @@ public sealed class ObjectGcHelperTests
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToStopPoint(TargetCatalog.StopHeap);
 
-        SosOutput domain = target.Sos($"findappdomain {target.FindUniqueObject("FieldMarker"):x}");
+        ulong obj = target.FindUniqueObject("FieldMarker");
+        SosOutput domain = target.Sos($"findappdomain {obj:x}");
         domain.AssertContains("AppDomain:");
         domain.AssertContains("Name:");
+        domain.AssertContains("ID:");
+        target.Sos("findappdomain 1").AssertContains("is not a valid object");
     }
 
     [SosTheory]

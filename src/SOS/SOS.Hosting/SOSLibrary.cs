@@ -215,6 +215,32 @@ namespace SOS.Hosting
             }
         }
 
+        /// <summary>
+        /// Gets the version of the loaded native SOS binary, rather than the managed host assembly.
+        /// </summary>
+        public unsafe string GetVersionDisplayText()
+        {
+            if (!NativeLibrary.TryGetExport(_sosLibrary, "SOSGetVersion", out IntPtr entry))
+            {
+                Trace.TraceWarning("The native SOS library does not export SOSGetVersion.");
+                return null;
+            }
+
+            VS_FIXEDFILEINFO version = default;
+            IntPtr text;
+            if (((delegate* unmanaged[Stdcall]<VS_FIXEDFILEINFO*, IntPtr*, int>)entry)(&version, &text) != HResult.S_OK)
+            {
+                return null;
+            }
+            if (text != IntPtr.Zero)
+            {
+                return Marshal.PtrToStringUTF8(text);
+            }
+
+            string build = (version.dwFileFlags & VS_FF.DEBUG) != 0 ? "debug" : "retail";
+            return $"{version.dwFileVersionMS >> 16}.{version.dwFileVersionMS & 0xFFFF}.{version.dwFileVersionLS >> 16}.{version.dwFileVersionLS & 0xFFFF} {build} build";
+        }
+
         internal unsafe bool SourceLinesEnabled(IntPtr client)
         {
             if (!NativeLibrary.TryGetExport(_sosLibrary, "SOSGetSourceLineOptions", out IntPtr entry))

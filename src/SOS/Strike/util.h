@@ -1550,33 +1550,6 @@ struct DumpArrayFlags
 
 HRESULT GetMTOfObject(TADDR obj, TADDR *mt);
 
-struct GCHandleStatistics
-{
-    HeapStat hs;
-
-    DWORD strongHandleCount;
-    DWORD pinnedHandleCount;
-    DWORD asyncPinnedHandleCount;
-    DWORD refCntHandleCount;
-    DWORD weakLongHandleCount;
-    DWORD weakShortHandleCount;
-    DWORD variableCount;
-    DWORD sizedRefCount;
-    DWORD dependentCount;
-    DWORD weakWinRTHandleCount;
-    DWORD weakInteriorPointerHandleCount;
-    DWORD unknownHandleCount;
-    GCHandleStatistics()
-        : strongHandleCount(0), pinnedHandleCount(0), asyncPinnedHandleCount(0), refCntHandleCount(0),
-          weakLongHandleCount(0), weakShortHandleCount(0), variableCount(0), sizedRefCount(0),
-          dependentCount(0), weakWinRTHandleCount(0), weakInteriorPointerHandleCount(0), unknownHandleCount(0)
-    {}
-    ~GCHandleStatistics()
-    {
-        hs.Delete();
-    }
-};
-
 BOOL IsSameModuleName (const char *str1, const char *str2);
 BOOL IsModule (DWORD_PTR moduleAddr);
 BOOL IsMethodDesc (DWORD_PTR value);
@@ -1614,9 +1587,6 @@ struct strobjInfo
     size_t  methodTable;
     DWORD   m_StringLength;
 };
-
-CLRDATA_ADDRESS GetAppDomainForMT(CLRDATA_ADDRESS mtPtr);
-CLRDATA_ADDRESS GetAppDomain(CLRDATA_ADDRESS objPtr);
 
 BOOL IsMTForFreeObj(DWORD_PTR pMT);
 

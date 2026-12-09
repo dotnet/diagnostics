@@ -14,4 +14,7 @@ public partial interface INativeDebuggerDumpService
 {
     [PreserveSig]
     int IsMinidumpSafeModeEnabled();
+
+    [PreserveSig]
+    int IsMinidump();
 }

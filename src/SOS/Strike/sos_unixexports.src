@@ -10,12 +10,10 @@ DumpIL
 DumpSig
 DumpSigElem
 DumpStack
-EEVersion
+SOSGetVersion
 EEStack
 enummem
-FindAppDomain
 FindRoots
-GCHandles
 GCInfo
 Help
 PrintException
