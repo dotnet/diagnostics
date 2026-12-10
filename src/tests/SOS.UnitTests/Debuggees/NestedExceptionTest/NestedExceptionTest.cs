@@ -21,17 +21,19 @@ namespace NestedExceptionTest
             }
         }
 
+        private static ComExposedException s_comException;
+
         private static InvalidOperationException CreateOuterException(Exception inner)
         {
             InvalidOperationException exception = new InvalidOperationException("Invalid operation exception, outer", inner);
 #if NETFRAMEWORK
             CreateSecurityException();
 #endif
-            CreateComReferenceOnWindows(exception);
+            CreateComReferenceOnWindows();
             return exception;
         }
 
-        private static void CreateComReferenceOnWindows(Exception exception)
+        private static void CreateComReferenceOnWindows()
         {
 #if !NETFRAMEWORK
             if (!OperatingSystem.IsWindows())
@@ -39,8 +41,18 @@ namespace NestedExceptionTest
                 return;
             }
 #endif
-            // Keep the COM reference alive until the crash dump is captured.
-            _ = System.Runtime.InteropServices.Marshal.GetIUnknownForObject(exception);
+            // Keep a separate COM-exposed exception alive until the crash dump is captured so the
+            // thrown outer exception stays unaffected on minidump cDAC runs.
+            s_comException = new ComExposedException("COM-exposed exception");
+            _ = System.Runtime.InteropServices.Marshal.GetIUnknownForObject(s_comException);
+        }
+
+        private sealed class ComExposedException : InvalidOperationException
+        {
+            public ComExposedException(string message)
+                : base(message)
+            {
+            }
         }
 
 #if NETFRAMEWORK

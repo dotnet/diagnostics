@@ -229,7 +229,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
         private string GetApartment(IThread? thread)
         {
-            if (thread is null || thread.ThreadIndex == 0 || target.OperatingSystem != OSPlatform.Windows)
+            if (thread is null || target.OperatingSystem != OSPlatform.Windows)
             {
                 return "Ukn";
             }

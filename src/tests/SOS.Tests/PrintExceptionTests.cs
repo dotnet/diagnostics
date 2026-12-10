@@ -104,15 +104,14 @@ public sealed class PrintExceptionTests
         target.GoToFirstStop();
         using IDisposable session = target.AcquireDebuggerSession();
 
-        SosOutput current = target.Sos("pe");
-        ulong exception = current["Exception object"].AsUInt64(Sos.Hex);
+        ulong exception = target.FindUniqueObject("ComExposedException");
         ulong wrapper = target.Sos($"dumpobj {exception:x}")["CCW"].AsUInt64(Sos.Hex);
         Assert.NotEqual(0UL, wrapper);
 
         SosOutput fromWrapper = target.Sos($"pe -ccw {wrapper:x}");
         Assert.Equal(exception, fromWrapper["Exception object"].AsUInt64(Sos.Hex));
-        Assert.Equal("System.InvalidOperationException", fromWrapper["Exception type"]);
-        Assert.Equal("Invalid operation exception, outer", fromWrapper["Message"]);
+        Assert.Equal("NestedExceptionTest.Program+ComExposedException", fromWrapper["Exception type"]);
+        Assert.Equal("COM-exposed exception", fromWrapper["Message"]);
     }
 
     [SosTheory]
