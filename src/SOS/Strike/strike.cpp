@@ -1476,59 +1476,6 @@ namespace sos
     };
 }
 
-#ifndef FEATURE_PAL
-/**********************************************************************\
-* Routine Description:                                                 *
-*                                                                      *
-*    This function is called to dump the Watson Buckets.               *
-*                                                                      *
-\**********************************************************************/
-DECLARE_API(WatsonBuckets)
-{
-    INIT_API();
-    ONLY_SUPPORTED_ON_WINDOWS_TARGET();
-
-    // We don't need to support minidumps for this command.
-    if (IsMiniDumpFile())
-    {
-        ExtOut("Not supported on mini dumps.\n");
-    }
-
-    // Get the current managed thread.
-    CLRDATA_ADDRESS threadAddr = GetCurrentManagedThread();
-    DacpThreadData Thread;
-
-    if ((threadAddr == NULL) || ((Status = Thread.Request(g_sos, threadAddr)) != S_OK))
-    {
-        ExtOut("The current thread is unmanaged\n");
-        return Status;
-    }
-
-    // Get the definition of GenericModeBlock.
-#include <msodw.h>
-    GenericModeBlock gmb;
-
-    if ((Status = g_sos->GetClrWatsonBuckets(threadAddr, &gmb)) != S_OK)
-    {
-        ExtOut("Can't get Watson Buckets\n");
-        return Status;
-    }
-
-    ExtOut("Watson Bucket parameters:\n");
-    ExtOut("b1: %S\n", gmb.wzP1);
-    ExtOut("b2: %S\n", gmb.wzP2);
-    ExtOut("b3: %S\n", gmb.wzP3);
-    ExtOut("b4: %S\n", gmb.wzP4);
-    ExtOut("b5: %S\n", gmb.wzP5);
-    ExtOut("b6: %S\n", gmb.wzP6);
-    ExtOut("b7: %S\n", gmb.wzP7);
-    ExtOut("b8: %S\n", gmb.wzP8);
-    ExtOut("b9: %S\n", gmb.wzP9);
-
-    return Status;
-} // WatsonBuckets()
-#endif // FEATURE_PAL
-
 struct PendingBreakpoint
 {
     WCHAR szModuleName[MAX_LONGPATH];

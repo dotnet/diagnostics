@@ -60,6 +60,14 @@ DECLARE_API(u)
     return ExecuteManagedOnlyCommand("clru", args);
 }
 
+#ifndef FEATURE_PAL
+DECLARE_API(WatsonBuckets)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("watsonbuckets", args);
+}
+#endif // !FEATURE_PAL
+
 DECLARE_API(Threads)
 {
     INIT_API_EXT();
