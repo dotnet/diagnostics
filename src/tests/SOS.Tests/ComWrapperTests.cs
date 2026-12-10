@@ -55,6 +55,8 @@ public sealed class ComWrapperTests
     [MemberData(nameof(ComWrappersMatrix))]
     public async Task DumpCcwAndRcw_ReportComWrappers(TestConfig config)
     {
+        SOSTestSkips.SkipNet11LegacyDacComWrappers(config);
+
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToFirstStop();
         using IDisposable session = target.AcquireDebuggerSession();
