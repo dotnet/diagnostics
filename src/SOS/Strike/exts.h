@@ -343,17 +343,6 @@ public:
                 TADDR retAddr, 
                 TADDR* whereCalled) const = 0;
 
-    // If, while unwinding the stack, "PC" represents a known return address in 
-    // KiUserExceptionDispatcher, "stack" is used to retrieve an exception context record
-    // in "cxr", and an exception record in "exr"
-    virtual BOOL GetExceptionContext (
-                TADDR stack, 
-                TADDR PC, 
-                TADDR *cxrAddr, 
-                CROSS_PLATFORM_CONTEXT * cxr,
-                TADDR *exrAddr, 
-                PEXCEPTION_RECORD exr) const = 0;
-
     // Retrieves stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const = 0;
     virtual TADDR GetBP(const CROSS_PLATFORM_CONTEXT & ctx) const = 0;
@@ -366,7 +355,6 @@ public:
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const = 0;
 
     // Retrieve some target specific output strings
-    virtual LPCSTR GetDumpStackHeading() const = 0;
     virtual LPCSTR GetSPName() const = 0;
     // Retrieves the non-volatile registers reported to the GC
     virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const = 0;

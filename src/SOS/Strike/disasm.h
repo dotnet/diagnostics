@@ -150,13 +150,6 @@ public:
     virtual void IsReturnAddress(
                 TADDR retAddr, 
                 TADDR* whereCalled) const;
-    virtual BOOL GetExceptionContext (
-                TADDR stack, 
-                TADDR PC, 
-                TADDR *cxrAddr, 
-                CROSS_PLATFORM_CONTEXT * cxr,
-                TADDR * exrAddr, 
-                PEXCEPTION_RECORD exr) const;
 
     // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.X86Context.Esp; }
@@ -165,8 +158,6 @@ public:
     
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-
-    virtual LPCSTR GetDumpStackHeading() const          { return s_DumpStackHeading; }
     virtual LPCSTR GetSPName() const                    { return s_SPName; }
     virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
     { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs); }
@@ -182,7 +173,6 @@ private:
     X86Machine & operator=(const X86Machine&);  // undefined
 
 private:
-    static LPCSTR     s_DumpStackHeading;
     static LPCSTR     s_GCRegs[7];
     static LPCSTR     s_SPName;
 }; // class X86Machine
@@ -220,13 +210,6 @@ public:
     virtual void IsReturnAddress(
                 TADDR retAddr, 
                 TADDR* whereCalled) const;
-    virtual BOOL GetExceptionContext (
-                TADDR stack, 
-                TADDR PC, 
-                TADDR *cxrAddr, 
-                CROSS_PLATFORM_CONTEXT * cxr,
-                TADDR *exrAddr, 
-                PEXCEPTION_RECORD exr) const;
 
     // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const { return ctx.ArmContext.Sp; }
@@ -236,8 +219,6 @@ public:
     
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-
-    virtual LPCSTR GetDumpStackHeading() const          { return s_DumpStackHeading; }
     virtual LPCSTR GetSPName() const                    { return s_SPName; }
     virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
     { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs); }
@@ -253,7 +234,6 @@ private:
     ARMMachine & operator=(const ARMMachine&);  // undefined
 
 private:
-    static LPCSTR     s_DumpStackHeading;
     static LPCSTR     s_GCRegs[14];
     static LPCSTR     s_SPName;
     static ARMMachine s_ARMMachineInstance;
@@ -293,14 +273,6 @@ public:
                 TADDR retAddr, 
                 TADDR* whereCalled) const;
 
-    virtual BOOL GetExceptionContext (
-                TADDR stack, 
-                TADDR PC, 
-                TADDR *cxrAddr, 
-                CROSS_PLATFORM_CONTEXT * cxr,
-                TADDR *exrAddr, 
-                PEXCEPTION_RECORD exr) const;
-
     // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.Amd64Context.Rsp; }
     virtual TADDR GetBP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.Amd64Context.Rbp; }
@@ -308,8 +280,6 @@ public:
     
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-
-    virtual LPCSTR GetDumpStackHeading() const          { return s_DumpStackHeading; }
     virtual LPCSTR GetSPName() const                    { return s_SPName; }
     virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
     { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs); }
@@ -325,7 +295,6 @@ private:
     AMD64Machine & operator=(const AMD64Machine&);  // undefined
 
 private:
-    static LPCSTR       s_DumpStackHeading;
     static LPCSTR       s_GCRegs[15];
     static LPCSTR       s_SPName;
 }; // class AMD64Machine
@@ -362,13 +331,6 @@ public:
     virtual void IsReturnAddress(
                 TADDR retAddr, 
                 TADDR* whereCalled) const;
-    virtual BOOL GetExceptionContext (
-                TADDR stack, 
-                TADDR PC, 
-                TADDR *cxrAddr, 
-                CROSS_PLATFORM_CONTEXT * cxr,
-                TADDR *exrAddr, 
-                PEXCEPTION_RECORD exr) const;
 
     // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.Arm64Context.Sp; }
@@ -377,8 +339,6 @@ public:
     
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-    
-    virtual LPCSTR GetDumpStackHeading() const          { return s_DumpStackHeading; }
     virtual LPCSTR GetSPName() const                    { return s_SPName; }
     virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
     { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs);}
@@ -392,8 +352,6 @@ private:
     ~ARM64Machine() {}
     ARM64Machine(const ARM64Machine& machine);      // undefined
     ARM64Machine & operator=(const ARM64Machine&);  // undefined
-
-    static LPCSTR     s_DumpStackHeading;
     static LPCSTR     s_GCRegs[28];
     static LPCSTR     s_SPName;
 
@@ -431,13 +389,6 @@ public:
     virtual void IsReturnAddress(
                 TADDR retAddr, 
                 TADDR* whereCalled) const;
-    virtual BOOL GetExceptionContext (
-                TADDR stack, 
-                TADDR PC, 
-                TADDR *cxrAddr, 
-                CROSS_PLATFORM_CONTEXT * cxr,
-                TADDR *exrAddr, 
-                PEXCEPTION_RECORD exr) const;
 
     // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.RiscV64Context.Sp; }
@@ -446,8 +397,6 @@ public:
     
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-    
-    virtual LPCSTR GetDumpStackHeading() const          { return s_DumpStackHeading; }
     virtual LPCSTR GetSPName() const                    { return s_SPName; }
     virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
     { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs);}
@@ -461,8 +410,6 @@ private:
     ~RISCV64Machine() {}
     RISCV64Machine(const RISCV64Machine& machine);      // undefined
     RISCV64Machine & operator=(const RISCV64Machine&);  // undefined
-
-    static LPCSTR     s_DumpStackHeading;
     static LPCSTR     s_GCRegs[30];
     static LPCSTR     s_SPName;
 
@@ -500,13 +447,6 @@ public:
     virtual void IsReturnAddress(
                 TADDR retAddr,
                 TADDR* whereCalled) const;
-    virtual BOOL GetExceptionContext (
-                TADDR stack,
-                TADDR PC,
-                TADDR *cxrAddr,
-                CROSS_PLATFORM_CONTEXT * cxr,
-                TADDR *exrAddr,
-                PEXCEPTION_RECORD exr) const;
 
     // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.LoongArch64Context.Sp; }
@@ -515,8 +455,6 @@ public:
 
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-
-    virtual LPCSTR GetDumpStackHeading() const          { return s_DumpStackHeading; }
     virtual LPCSTR GetSPName() const                    { return s_SPName; }
     virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
     { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs);}
@@ -530,8 +468,6 @@ private:
     ~LOONGARCH64Machine() {}
     LOONGARCH64Machine(const LOONGARCH64Machine& machine);      // undefined
     LOONGARCH64Machine & operator=(const LOONGARCH64Machine&);  // undefined
-
-    static LPCSTR     s_DumpStackHeading;
     static LPCSTR     s_GCRegs[30];
     static LPCSTR     s_SPName;
 

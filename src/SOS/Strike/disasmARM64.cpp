@@ -362,15 +362,6 @@ void ARM64Machine::Unassembly (
     }
 }
 
-
-// @ARMTODO: Figure out how to extract this information under CoreARM
-BOOL ARM64Machine::GetExceptionContext (TADDR stack, TADDR PC, TADDR *cxrAddr, CROSS_PLATFORM_CONTEXT * cxr,
-                          TADDR * exrAddr, PEXCEPTION_RECORD exr) const
-{
-    _ASSERTE("ARM64:NYI");
-    return FALSE;
-}
-
 ///
 /// Dump ARM GCInfo table
 ///

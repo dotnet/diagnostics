@@ -832,7 +832,6 @@ void SOSEHInfo::FormatForDisassembly(CLRDATA_ADDRESS offSet)
 ///
 /// X86Machine implementation
 ///
-LPCSTR X86Machine::s_DumpStackHeading = "ChildEBP RetAddr  Caller, Callee\n";
 LPCSTR X86Machine::s_GCRegs[7]        = {"eax", "ebx", "ecx", "edx", "esi", "edi", "ebp"};
 LPCSTR X86Machine::s_SPName           = "ESP";
 
@@ -1000,7 +999,6 @@ void X86Machine::DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, printf
 ///
 /// ARMMachine implementation
 ///
-LPCSTR ARMMachine::s_DumpStackHeading = "ChildFP  RetAddr  Caller, Callee\n";
 LPCSTR ARMMachine::s_GCRegs[14]       = {"r0", "r1", "r2",  "r3",  "r4",  "r5",  "r6",
                                          "r7", "r8", "r9",  "r10", "r11", "r12", "lr"};
 LPCSTR ARMMachine::s_SPName           = "sp";
@@ -1020,7 +1018,6 @@ LPCSTR ARMMachine::GetGCInfoRegisterName(unsigned int registerNumber) const
 ///
 /// AMD64Machine implementation
 ///
-LPCSTR AMD64Machine::s_DumpStackHeading = "Child-SP         RetAddr          Caller, Callee\n";
 LPCSTR AMD64Machine::s_GCRegs[15]       = {"rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp",
                                            "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"};
 LPCSTR AMD64Machine::s_SPName           = "RSP";
@@ -1052,7 +1049,6 @@ void AMD64Machine::DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, prin
 ///
 /// ARM64Machine implementation
 ///
-LPCSTR ARM64Machine::s_DumpStackHeading = "ChildFP          RetAddr          Caller, Callee\n";
 // excluding x18, fp & lr as these will not contain object references
 LPCSTR ARM64Machine::s_GCRegs[28]       = {"x0", "x1", "x2",  "x3",  "x4",  "x5",  "x6",
                                            "x7", "x8", "x9",  "x10", "x11", "x12", "x13",
@@ -1077,7 +1073,6 @@ LPCSTR ARM64Machine::GetGCInfoRegisterName(unsigned int registerNumber) const
 ///
 /// RISCV64Machine implementation
 ///
-LPCSTR RISCV64Machine::s_DumpStackHeading = "ChildFP          RetAddr          Caller, Callee\n";
 LPCSTR RISCV64Machine::s_GCRegs[30]       = {"r0", "ra", "gp", "tp", "t0", "t1", "t2", "s1", "a0",
                                              "a1", "a2", "a3", "a4", "a5", "a6", "a7", "s2", "s3",
                                              "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11",
@@ -1090,7 +1085,6 @@ LPCSTR RISCV64Machine::s_SPName           = "sp";
 ///
 /// LOONGARCH64Machine implementation
 ///
-LPCSTR LOONGARCH64Machine::s_DumpStackHeading = "ChildFP          RetAddr          Caller, Callee\n";
 LPCSTR LOONGARCH64Machine::s_GCRegs[30]       = {"r0", "ra", "tp", "a0", "a1", "a2", "a3", "a4", "a5",
                                                  "a6", "a7", "t0", "t1", "t2", "t3", "t4", "t5", "t6",
                                                  "t7", "t8", "x0", "s0", "s1", "s2", "s3", "s4", "s5",
