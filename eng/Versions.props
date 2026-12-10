@@ -59,7 +59,7 @@
     <MicrosoftOneCollectRecordTraceVersions>0.1.35931</MicrosoftOneCollectRecordTraceVersions>
     <MoqVersion>4.18.4</MoqVersion>
     <!-- Need version that understands UseAppFilters sentinel. -->
-    <MicrosoftExtensionsLoggingEventSourceVersion>10.0.5</MicrosoftExtensionsLoggingEventSourceVersion>
+    <MicrosoftExtensionsLoggingEventSourceVersion>10.0.16</MicrosoftExtensionsLoggingEventSourceVersion>
     <SystemComponentModelAnnotationsVersion>5.0.0</SystemComponentModelAnnotationsVersion>
     <SystemBuffersVersion>4.5.1</SystemBuffersVersion>
     <SystemDiagnosticsDiagnosticSourceVersion>8.0.1</SystemDiagnosticsDiagnosticSourceVersion>
