@@ -7,7 +7,6 @@ clrma
 dbgout
 SOSGetVersion
 FindRoots
-GCInfo
 Help
 runtimes
 StopOnCatch
