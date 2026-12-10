@@ -82,9 +82,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands.UnitTests
             AssertContainsInOrder(
                 lines,
                 "ldstr \"item\"",
-                "callvirt void class [System.Collections]System.Collections.Gen::Add(!0)",
-                "callvirt int32 class [System.Collections]System.Collections.Gen::get_Count()",
-                "stsfld Microsoft.Diagnostics.ExtensionCommands.UnitTest::s_sampleField");
+                "callvirt void class [System.Collections]System.Collections.Generic.List`1<string>::Add(!0)",
+                "callvirt int32 class [System.Collections]System.Collections.Generic.List`1<string>::get_Count()",
+                "stsfld Microsoft.Diagnostics.ExtensionCommands.UnitTests.SosIlDecoderTests::s_sampleField");
         }
 
         private static string[] DecodeMethod(string methodName) =>

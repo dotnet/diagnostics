@@ -23,34 +23,33 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 switch (kind)
                 {
                     case HandleKind.TypeReference:
-                        return metadata.TryGetTypeRefProps(token, out string? typeRefName, out _) ? Limit(typeRefName) : null;
+                        return metadata.TryGetTypeRefProps(token, out string? typeRefName, out _) ? typeRefName : null;
                     case HandleKind.TypeDefinition:
-                        return metadata.TryGetTypeDefProps(token, out string? typeDefName, out _) ? Limit(typeDefName) : null;
+                        return metadata.TryGetTypeDefProps(token, out string? typeDefName, out _) ? typeDefName : null;
                     case HandleKind.FieldDefinition:
                         return metadata.TryGetFieldProps(token, out uint fieldType, out string? fieldName, out _)
-                            ? $"{GetTypeDefinitionName(fieldType)}::{Limit(fieldName)}"
+                            ? $"{GetTypeDefinitionName(fieldType)}::{fieldName}"
                             : null;
                     case HandleKind.MethodDefinition:
                         if (!metadata.TryGetMethodProps(token, out uint methodType, out string? methodName, out _, out byte[]? methodSig) || methodSig is null)
                         {
                             return null;
                         }
-                        return FormatMethod(GetTypeDefinitionName(methodType), Limit(methodName), DecodeMethodSignature(methodSig));
+                        return FormatMethod(GetTypeDefinitionName(methodType), methodName, DecodeMethodSignature(methodSig));
                     case HandleKind.MemberReference:
                         if (!metadata.TryGetMemberRefProps(token, out uint parentToken, out string? memberName, out byte[]? memberSig) || memberSig is null)
                         {
                             return null;
                         }
-                        string name = Limit(memberName);
                         string parent = (HandleKind)(parentToken >> 24) switch
                         {
                             HandleKind.TypeDefinition => GetTypeDefinitionName(parentToken),
-                            HandleKind.TypeReference => metadata.TryGetTypeRefProps(parentToken, out string? refName, out _) ? Limit(refName) : "<unknown type token>",
-                            HandleKind.TypeSpecification => Limit(_typeName.Read(parentToken)),
+                            HandleKind.TypeReference => metadata.TryGetTypeRefProps(parentToken, out string? refName, out _) ? refName : "<unknown type token>",
+                            HandleKind.TypeSpecification => _typeName.Read(parentToken),
                             _ => "<unknown type token>",
                         };
                         bool isField = memberSig.Length > 0 && (memberSig[0] & 0x0f) == (byte)SignatureKind.Field;
-                        return isField ? $"{parent}::{name}" : FormatMethod(parent, name, DecodeMethodSignature(memberSig));
+                        return isField ? $"{parent}::{memberName}" : FormatMethod(parent, memberName, DecodeMethodSignature(memberSig));
                     case HandleKind.UserString:
                         return metadata.TryGetUserString(token, out string? value)
                             ? $"\"{Sanitize(value)}\""
@@ -76,12 +75,10 @@ namespace Microsoft.Diagnostics.ExtensionCommands
         }
 
         private string GetTypeDefinitionName(uint typeDef) =>
-            (typeDef & 0x00ffffff) != 0 && metadata.TryGetTypeDefProps(typeDef, out string? name, out _) ? Limit(name) : "";
+            (typeDef & 0x00ffffff) != 0 && metadata.TryGetTypeDefProps(typeDef, out string? name, out _) ? name : "";
 
         private static string FormatMethod(string type, string name, MethodSignature<string> signature) =>
             $"{signature.ReturnType} {type}::{name}({string.Join(",", signature.ParameterTypes)})";
-
-        private static string Limit(string name) => name.Length > 48 ? name[..48] : name;
 
         private static string Sanitize(string value)
         {
