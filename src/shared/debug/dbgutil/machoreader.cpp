@@ -210,9 +210,9 @@ MachOModule::MachOModule(MachOReader& reader, bool isFileLayout, mach_vm_address
     m_baseAddress(baseAddress),
     m_loadBias(0),
     m_commands(nullptr),
+    m_uuidCommand(nullptr),
     m_symtabCommand(nullptr),
     m_dysymtabCommand(nullptr),
-    m_uuidCommand(nullptr),
     m_nlists(nullptr),
     m_strtabAddress(0)
 {
