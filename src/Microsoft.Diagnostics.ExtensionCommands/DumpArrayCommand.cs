@@ -5,9 +5,10 @@
 
 using System;
 using System.Globalization;
+using Microsoft.Diagnostics.DataContractReader.Contracts;
+using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
-using Microsoft.Diagnostics.DataContractReader.Legacy;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
@@ -124,11 +125,12 @@ public sealed class DumpArrayCommand(IServiceProvider services, RuntimeWrapper r
             renderer.WriteAddress("EEClass:     ", mt.klass, "DumpClass");
         }
         renderer.WriteSize(data.Size);
-        Console.WriteLine($"Array:       Rank {rank}, Number of elements {data.dwNumComponents}, Type {DacObjectRenderer.GetElementTypeName(data.ElementType)}");
+        CorElementType elementType = (CorElementType)data.ElementType;
+        Console.WriteLine($"Array:       Rank {rank}, Number of elements {data.dwNumComponents}, Type {DacObjectRenderer.GetElementTypeName(elementType)}");
         renderer.WriteAddress("Element Methodtable: ", data.ElementTypeHandle, "DumpMT");
 
         ulong count = Math.Min(length, data.dwNumComponents - offset);
-        bool valueType = DacObjectRenderer.IsElementValueType(data.ElementType);
+        bool valueType = DacObjectRenderer.IsElementValueType(elementType);
         IndentedConsole detailConsole = new(Console);
         DacObjectRenderer details = new(Dac, detailConsole, memory, modules, target.OperatingSystem, dml, nested: true);
         ulong baseAddress = AsTargetAddress(data.ArrayDataPtr);

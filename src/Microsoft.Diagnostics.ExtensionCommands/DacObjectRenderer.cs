@@ -7,8 +7,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DataContractReader.Contracts;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
+using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting.Interop;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
 using static SOS.Hosting.Interop.ClrDataAddressHelpers;
@@ -427,7 +428,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
     {
         const byte ThreadStaticAllocated = 4;
         address = 0;
-        bool gcStatic = (uint)field.Type is 0x11 or 0x12;
+        bool gcStatic = field.Type is CorElementType.ValueType or CorElementType.Class;
         ClrDataAddress baseAddress = 0;
         if (statics != null)
         {
@@ -527,7 +528,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
             byte flags = 0;
             if (TryGetDomainModule(domain.AppDomainPtr, module.dwModuleID, &domainModule))
             {
-                baseAddress = (uint)field.Type is 0x11 or 0x12 ? domainModule.GcStaticDataStart : domainModule.NonGcStaticDataStart;
+                baseAddress = field.Type is CorElementType.ValueType or CorElementType.Class ? domainModule.GcStaticDataStart : domainModule.NonGcStaticDataStart;
                 if (baseAddress != 0)
                 {
                     if (type.bIsDynamic != 0)
@@ -564,7 +565,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
     private unsafe bool TryGetStaticAddress(ulong methodTable, DacpMethodTableData type, DacpFieldDescData field, out ulong address)
     {
         address = 0;
-        bool gcStatic = (uint)field.Type is 0x11 or 0x12;
+        bool gcStatic = field.Type is CorElementType.ValueType or CorElementType.Class;
         ClrDataAddress baseAddress = 0;
         if (dac is ISOSDacInterface14 statics)
         {
@@ -628,19 +629,27 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
 
     private void WriteFieldPrefix(DacpFieldDescData field, uint token, uint offset, string kind, IMetaDataImport? metadata)
     {
-        uint signatureType = (uint)field.sigType;
-        string typeName = signatureType < s_elementTypeNames.Length ? s_elementTypeNames[signatureType] : "";
-        if (signatureType is >= 1 and <= 14 or 22 or 24 or 25 or 28)
+        CorElementType signatureType = field.sigType;
+        string typeName = GetElementTypeName(signatureType);
+        if (signatureType is (>= CorElementType.Void and <= CorElementType.String)
+            or CorElementType.TypedByRef
+            or CorElementType.I
+            or CorElementType.U
+            or CorElementType.Object)
         {
             typeName = $"System.{typeName}";
         }
-        if ((uint)field.Type is 0x11 or 0x12 && field.MTOfType != 0)
+        if (field.Type is CorElementType.ValueType or CorElementType.Class && field.MTOfType != 0)
         {
             typeName = dac.GetMethodTableName(field.MTOfType) ?? typeName;
         }
-        else if ((uint)field.Type == 0x12 && metadata is not null)
+        else if (field.Type == CorElementType.Class && (field.TokenOfType & 0x00ffffff) != 0 && metadata is not null)
         {
-            typeName = metadata.GetTypeDefName((field.TokenOfType & 0x00ffffff) | 0x02000000, includeEnclosing: false) ?? typeName;
+            string? resolved = metadata.GetTypeDefName((field.TokenOfType & 0x00ffffff) | 0x02000000, includeEnclosing: false);
+            if (!string.IsNullOrEmpty(resolved))
+            {
+                typeName = resolved;
+            }
         }
         if (typeName.Length > 20)
         {
@@ -650,7 +659,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
         string indent = nested ? "    " : "";
         console.Write(indent);
         WriteDacAddressLink(console, field.MTOfType, memory.PointerSize, "DumpMT", dml);
-        string valueType = IsElementValueType((uint)field.Type) ? "Yes" : "No";
+        string valueType = IsElementValueType(field.Type) ? "Yes" : "No";
         console.Write($" {token:x8} {offset,8:x} {indent}{typeName,20} {indent}{valueType,4} {indent}{kind,8} {indent}");
     }
 
@@ -662,21 +671,18 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
             console.Write(new string(' ', width));
             return;
         }
-        if ((uint)field.Type == 0x11 && field.bIsStatic == 0)
+        if (field.Type == CorElementType.ValueType && field.bIsStatic == 0)
         {
             WriteValueClassLink(field.MTOfType, address);
             return;
         }
 
-        int size = (uint)field.Type switch
+        int size = field.Type switch
         {
-            >= 0x02 and <= 0x0d => (uint)field.Type switch
-            {
-                0x02 or 0x04 or 0x05 => 1,
-                0x03 or 0x06 or 0x07 => 2,
-                0x08 or 0x09 or 0x0c => 4,
-                _ => 8,
-            },
+            CorElementType.Boolean or CorElementType.I1 or CorElementType.U1 => 1,
+            CorElementType.Char or CorElementType.I2 or CorElementType.U2 => 2,
+            CorElementType.I4 or CorElementType.U4 or CorElementType.R4 => 4,
+            CorElementType.I8 or CorElementType.U8 or CorElementType.R8 => 8,
             _ => memory.PointerSize,
         };
         Span<byte> valueBytes = stackalloc byte[size];
@@ -686,33 +692,33 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
             return;
         }
 
-        string text = (uint)field.Type switch
+        string text = field.Type switch
         {
-            0x02 or 0x05 => valueBytes[0].ToString(CultureInfo.InvariantCulture),
-            0x03 => MemoryMarshal.Read<ushort>(valueBytes).ToString("x", CultureInfo.InvariantCulture),
-            0x04 => unchecked((sbyte)valueBytes[0]).ToString(CultureInfo.InvariantCulture),
-            0x06 => MemoryMarshal.Read<short>(valueBytes).ToString(CultureInfo.InvariantCulture),
-            0x07 => MemoryMarshal.Read<ushort>(valueBytes).ToString(CultureInfo.InvariantCulture),
-            0x08 => MemoryMarshal.Read<int>(valueBytes).ToString(CultureInfo.InvariantCulture),
-            0x09 => MemoryMarshal.Read<uint>(valueBytes).ToString(CultureInfo.InvariantCulture),
-            0x0a => MemoryMarshal.Read<long>(valueBytes).ToString(CultureInfo.InvariantCulture),
-            0x0b => MemoryMarshal.Read<ulong>(valueBytes).ToString(CultureInfo.InvariantCulture),
-            0x0c => MemoryMarshal.Read<float>(valueBytes).ToString("F6", CultureInfo.InvariantCulture),
-            0x0d => MemoryMarshal.Read<double>(valueBytes).ToString("F6", CultureInfo.InvariantCulture),
+            CorElementType.Boolean or CorElementType.U1 => valueBytes[0].ToString(CultureInfo.InvariantCulture),
+            CorElementType.Char => MemoryMarshal.Read<ushort>(valueBytes).ToString("x", CultureInfo.InvariantCulture),
+            CorElementType.I1 => unchecked((sbyte)valueBytes[0]).ToString(CultureInfo.InvariantCulture),
+            CorElementType.I2 => MemoryMarshal.Read<short>(valueBytes).ToString(CultureInfo.InvariantCulture),
+            CorElementType.U2 => MemoryMarshal.Read<ushort>(valueBytes).ToString(CultureInfo.InvariantCulture),
+            CorElementType.I4 => MemoryMarshal.Read<int>(valueBytes).ToString(CultureInfo.InvariantCulture),
+            CorElementType.U4 => MemoryMarshal.Read<uint>(valueBytes).ToString(CultureInfo.InvariantCulture),
+            CorElementType.I8 => MemoryMarshal.Read<long>(valueBytes).ToString(CultureInfo.InvariantCulture),
+            CorElementType.U8 => MemoryMarshal.Read<ulong>(valueBytes).ToString(CultureInfo.InvariantCulture),
+            CorElementType.R4 => MemoryMarshal.Read<float>(valueBytes).ToString("F6", CultureInfo.InvariantCulture),
+            CorElementType.R8 => MemoryMarshal.Read<double>(valueBytes).ToString("F6", CultureInfo.InvariantCulture),
             _ => null,
         };
         if (text != null)
         {
-            console.Write(!align || (uint)field.Type is 0x0c or 0x0d ? text : text.PadLeft(width));
+            console.Write(!align || field.Type is CorElementType.R4 or CorElementType.R8 ? text : text.PadLeft(width));
             return;
         }
 
         ulong pointer = size == 4 ? MemoryMarshal.Read<uint>(valueBytes) : MemoryMarshal.Read<ulong>(valueBytes);
-        if (pointer != 0 && (uint)field.Type == 0x11)
+        if (pointer != 0 && field.Type == CorElementType.ValueType)
         {
             WriteValueClassLink(field.MTOfType, address);
         }
-        else if (pointer != 0 && (uint)field.Type is 0x0e or 0x0f or 0x12 or 0x14 or 0x1c or 0x1d)
+        else if (pointer != 0 && field.Type is CorElementType.String or CorElementType.Ptr or CorElementType.Class or CorElementType.Array or CorElementType.Object or CorElementType.SzArray)
         {
             WriteDacAddressLink(console, pointer, memory.PointerSize, "DumpObj", dml);
         }
@@ -741,9 +747,11 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
             console.WriteLine($"ThinLock owner {threadId:x} ({pointer}), Recursive {(header & RecursionMask) >> 10:x}");
         }
     }
-    internal static bool IsElementValueType(uint type) => type is >= 2 and <= 13 or 0x11 or 0x18 or 0x19;
+    internal static bool IsElementValueType(CorElementType type) =>
+        type is (>= CorElementType.Boolean and <= CorElementType.R8) or CorElementType.ValueType or CorElementType.I or CorElementType.U;
 
-    internal static string GetElementTypeName(uint type) => type < s_elementTypeNames.Length ? s_elementTypeNames[type] : "";
+    internal static string GetElementTypeName(CorElementType type) =>
+        (uint)type < s_elementTypeNames.Length ? s_elementTypeNames[(uint)type] : "";
 
     internal void WriteSize(ulong size) => console.WriteLine($"Size:        {size}(0x{size:x}) bytes");
 
@@ -786,7 +794,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
 
     private void WriteArray(ulong address, DacpObjectData data)
     {
-        string elementType = GetElementTypeName(data.ElementType);
+        string elementType = GetElementTypeName((CorElementType)data.ElementType);
         console.Write($"Array:       Rank {data.dwRank}, Number of elements {data.dwNumComponents}, Type {elementType}");
         if (dml)
         {
