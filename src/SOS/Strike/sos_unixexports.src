@@ -8,10 +8,8 @@ ClrStack
 dbgout
 DumpALC
 DumpArray
-DumpAssembly
 DumpClass
 DumpDelegate
-DumpDomain
 DumpGCData
 DumpIL
 DumpMD
@@ -42,7 +40,6 @@ runtimes
 SuppressJitOptimization
 SyncBlk
 Threads
-ThreadState
 u
 
 SOSInitializeByHost
