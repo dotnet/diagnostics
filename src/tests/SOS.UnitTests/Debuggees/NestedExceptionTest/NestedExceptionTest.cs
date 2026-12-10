@@ -47,14 +47,6 @@ namespace NestedExceptionTest
             _ = System.Runtime.InteropServices.Marshal.GetIUnknownForObject(s_comException);
         }
 
-        private sealed class ComExposedException : InvalidOperationException
-        {
-            public ComExposedException(string message)
-                : base(message)
-            {
-            }
-        }
-
 #if NETFRAMEWORK
         private static System.Security.SecurityException s_securityException;
 
@@ -88,5 +80,13 @@ namespace NestedExceptionTest
         private static void DemandUnmanagedCode() =>
             new System.Security.Permissions.SecurityPermission(System.Security.Permissions.SecurityPermissionFlag.UnmanagedCode).Demand();
 #endif
+    }
+
+    internal sealed class ComExposedException : InvalidOperationException
+    {
+        public ComExposedException(string message)
+            : base(message)
+        {
+        }
     }
 }
