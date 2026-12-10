@@ -75,11 +75,14 @@ internal sealed unsafe class ClrStackDac(
         if (full)
         {
             IThreadStackTraceService? stackTrace = services.GetService<IThreadStackTraceService>();
-            nativeStack = stackTrace?.GetDebuggerStackTrace(threadId, 1000);
-            if (nativeStack is null)
+            if (stackTrace is not null)
             {
-                console.WriteLine("Failed to get native stack frames: 80004002");
-                return;
+                nativeStack = stackTrace.GetDebuggerStackTrace(threadId, 1000);
+                if (nativeStack is null)
+                {
+                    console.WriteLine("Failed to get native stack frames: 80004002");
+                    return;
+                }
             }
         }
 

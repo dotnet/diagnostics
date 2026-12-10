@@ -113,7 +113,7 @@ public sealed class ClrStackCommand(IServiceProvider services, RuntimeWrapper ru
         if (Arguments is { Length: > 0 })
         {
             string first = Arguments[0];
-            if (Arguments.Length == 1 && IsAllDigits(first) && int.TryParse(first, out int parsedFrame))
+            if (Arguments.Length == 1 && int.TryParse(first, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int parsedFrame))
             {
                 onlyShowFrame = parsedFrame;
             }
@@ -138,22 +138,6 @@ public sealed class ClrStackCommand(IServiceProvider services, RuntimeWrapper ru
         bool dml = UseDml(target.Host.HostType, DmlEnabled);
         ClrStackICorDebug icorDebug = new(Services, Console, Runtime, target, memory, threads, symbols, dml, showParams, showLocals, varToExpand, onlyShowFrame);
         icorDebug.WriteStack(thread.ThreadId, size, flags, FrameCount);
-    }
-
-    private static bool IsAllDigits(string text)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return false;
-        }
-        foreach (char c in text)
-        {
-            if (!char.IsAsciiDigit(c))
-            {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static (int Size, uint Flags) GetStackContext(Architecture architecture) => architecture switch

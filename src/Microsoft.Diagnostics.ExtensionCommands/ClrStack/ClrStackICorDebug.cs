@@ -420,7 +420,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 return PrintStringValue(value);
             }
 
-            if (elemType == CorElementType.SZArray)
+            if (elemType == CorElementType.SzArray)
             {
                 return PrintSzArrayValue(value, ilFrame, indent, currentExpansion, currentFrame);
             }
@@ -606,7 +606,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                     value2.GetExactType(out ICorDebugType type) >= 0 && type is not null &&
                     type.GetFirstTypeParameter(out ICorDebugType elementType) >= 0 && elementType is not null &&
                     elementType.GetType(out CorElementType elemCode) >= 0 &&
-                    elemCode is CorElementType.ValueType or CorElementType.Class or CorElementType.SZArray)
+                    elemCode is CorElementType.ValueType or CorElementType.Class or CorElementType.SzArray)
                 {
                     console.Write(" |- ");
                     WriteManagedVar(elementExpansion, currentFrame, $"[{i}]");
@@ -839,14 +839,14 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 case CorElementType.FnPtr: return "*(...)";
                 case CorElementType.TypedByRef: return "typedbyref";
 
-                case CorElementType.SZArray:
+                case CorElementType.SzArray:
                 case CorElementType.Array:
-                case CorElementType.ByRef:
+                case CorElementType.Byref:
                 case CorElementType.Ptr:
                     string inner = type.GetFirstTypeParameter(out ICorDebugType firstParam) >= 0 && firstParam is not null
                         ? GetTypeOfValue(firstParam)
                         : "<unknown>";
-                    if (elemType == CorElementType.SZArray)
+                    if (elemType == CorElementType.SzArray)
                     {
                         return inner + "[]";
                     }
@@ -855,7 +855,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                         type.GetRank(out uint rank);
                         return rank > 1 ? $"{inner}[{new string(',', (int)rank - 1)}]" : $"{inner}[]";
                     }
-                    return elemType == CorElementType.ByRef ? inner + "&" : inner + "*";
+                    return elemType == CorElementType.Byref ? inner + "&" : inner + "*";
 
                 default:
                     return $"(Unhandled CorElementType: 0x{(int)elemType:x})";
@@ -972,20 +972,30 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             ISymbolFile? symbolFile = null;
             if (!string.IsNullOrEmpty(moduleName))
             {
-                using Stream peStream = memory.CreateMemoryStream(baseAddress, size);
-                symbolFile = symbols.OpenSymbolFile(moduleName, isFileLayout: false, peStream) ??
-                    ClassicPdbReader.TryOpen(services, symbols, memory, metadata, moduleName, baseAddress, size, isFileLayout: false);
+                bool isFileLayout = target.OperatingSystem != OSPlatform.Windows;
+                symbolFile = TryOpenModuleSymbols(moduleName, baseAddress, size, metadata, isFileLayout) ??
+                    TryOpenModuleSymbols(moduleName, baseAddress, size, metadata, !isFileLayout);
             }
 
-            _symbolCache[baseAddress] = symbolFile;
+            if (symbolFile is not null)
+            {
+                _symbolCache[baseAddress] = symbolFile;
+            }
             return symbolFile;
+        }
+
+        private ISymbolFile? TryOpenModuleSymbols(string moduleName, ulong baseAddress, uint size, IMetaDataImport metadata, bool isFileLayout)
+        {
+            using Stream peStream = memory.CreateMemoryStream(baseAddress, size);
+            return symbols.OpenSymbolFile(moduleName, isFileLayout, peStream) ??
+                ClassicPdbReader.TryOpen(services, symbols, memory, metadata, moduleName, baseAddress, size, isFileLayout);
         }
 
         private void WritePointerAndIp(ulong sp, ulong ip)
         {
             console.Write($"{FormatAddress(sp)} ");
             string ipText = FormatDacAddress(ip, memory.PointerSize, upperCase: false);
-            console.WriteDmlExec(ipText, dml ? $"!U /d {ipText}" : null, forceDml: dml);
+            console.WriteDmlExec(ipText, dml && ip != 0 ? $"!U /d {ipText}" : null, forceDml: dml);
             console.Write(" ");
         }
 

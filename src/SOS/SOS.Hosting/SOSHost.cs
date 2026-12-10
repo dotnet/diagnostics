@@ -117,9 +117,6 @@ namespace SOS.Hosting {
 
         internal bool SourceLinesEnabled => _sosLibrary.SourceLinesEnabled(_client);
 
-        internal bool TryGetClassicSourceLine(IXCLRDataModule module, uint token, uint ilOffset, out string fileName, out int line) =>
-            _sosLibrary.TryGetClassicSourceLine(_client, module, token, ilOffset, out fileName, out line);
-
         #region Reverse PInvoke Implementations
 
         internal int GetInterrupt(
