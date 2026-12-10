@@ -24,7 +24,9 @@ public sealed class LldbPluginTests
         using IDisposable session = target.AcquireDebuggerSession();
 
         target.Execute("sos").AssertContains("SOS");
-        target.Execute("soshelp").AssertContains("soshelp <functionname>");
+        SosOutput help = target.Execute("soshelp");
+        help.AssertContains("clrstack");
+        help.AssertContains("dumpheap");
 
         // Native AddCommand registrations.
         target.Execute("eeversion").AssertContains("SOS Version:");

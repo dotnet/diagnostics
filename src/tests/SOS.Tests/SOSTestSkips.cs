@@ -9,6 +9,16 @@ namespace SOS.Tests;
 
 internal static class SOSTestSkips
 {
+    internal static void SkipUnsupportedAspWebApp(TestConfig config)
+    {
+        Assert.SkipWhen(
+            OperatingSystem.IsWindows() &&
+            RuntimeInformation.ProcessArchitecture == Architecture.Arm64 &&
+            config.CoreVersion == CoreVersion.Net8 &&
+            config.Flavor == Flavor.SingleFile,
+            "https://github.com/dotnet/aspnetcore/issues/54899: .NET 8 Windows ARM64 single-file ASP.NET Core apps crash with AccessViolationException.");
+    }
+
     internal static void SkipFindRootsNotifications(TestConfig config)
     {
         Assert.SkipWhen(
