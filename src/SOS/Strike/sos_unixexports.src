@@ -10,10 +10,8 @@ DumpALC
 DumpArray
 DumpClass
 DumpDelegate
-DumpGCData
 DumpIL
 DumpMD
-DumpModule
 DumpMT
 DumpObj
 DumpSig
@@ -38,7 +36,6 @@ SOSStatus
 SOSFlush
 runtimes
 SuppressJitOptimization
-SyncBlk
 Threads
 u
 

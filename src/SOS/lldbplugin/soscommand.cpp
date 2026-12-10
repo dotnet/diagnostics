@@ -172,14 +172,14 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddCommand("dumpclass", new sosCommand("DumpClass"), "Displays information about a EE class structure at the specified address.");
     g_services->AddCommand("dumpdelegate", new sosCommand("DumpDelegate"), "Displays information about a delegate.");
     g_services->AddManagedCommand("dumpdomain", "Displays assemblies in all AppDomains or in the specified AppDomain.");
-    g_services->AddCommand("dumpgcdata", new sosCommand("DumpGCData"), "Displays information about the GC data.");
+    g_services->AddManagedCommand("dumpgcdata", "Displays information about the GC data.");
     g_services->AddManagedCommand("dumpheap", "Displays info about the garbage-collected heap and collection statistics about objects.");
     g_services->AddManagedCommand("dumphttp", "Displays information about HTTP requests.");
     g_services->AddManagedCommand("dumprequests", "Displays all currently active incoming HTTP requests.");
     g_services->AddCommand("dumpil", new sosCommand("DumpIL"), "Displays the Microsoft intermediate language (MSIL) that's associated with a managed method.");
     g_services->AddManagedCommand("dumplog", "Writes the contents of an in-memory stress log to the specified file.");
     g_services->AddCommand("dumpmd", new sosCommand("DumpMD"), "Displays information about a MethodDesc structure at the specified address.");
-    g_services->AddCommand("dumpmodule", new sosCommand("DumpModule"), "Displays information about a EE module structure at the specified address.");
+    g_services->AddManagedCommand("dumpmodule", "Displays information about a managed module.");
     g_services->AddCommand("dumpmt", new sosCommand("DumpMT"), "Displays information about a method table at the specified address.");
     g_services->AddCommand("dumpobj", new sosCommand("DumpObj"), "Displays info about an object at the specified address.");
     g_services->AddManagedCommand("dumpruntimetypes", "Finds all System.RuntimeType objects in the GC heap and prints the type name and MethodTable they refer too.");
@@ -223,7 +223,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddCommand("soshelp", new sosCommand("Help"), "Displays all available commands when no parameter is specified, or displays detailed help information about the specified command: 'soshelp <command>'.");
     g_services->AddCommand("sosstatus", new sosCommand("SOSStatus"), "Displays the global SOS status.");
     g_services->AddCommand("sosflush", new sosCommand("SOSFlush"), "Resets the internal cached state.");
-    g_services->AddCommand("syncblk", new sosCommand("SyncBlk"), "Displays the SyncBlock holder info.");
+    g_services->AddManagedCommand("syncblk", "Displays the SyncBlock holder info.");
     g_services->AddManagedCommand("threadpool", "Displays info about the runtime thread pool.");
     g_services->AddManagedCommand("threadstate", "Decodes a thread state bitmask.");
     g_services->AddManagedCommand("token2ee", "Displays the MethodTable structure and MethodDesc structure for the specified token and module.");

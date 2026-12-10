@@ -20,6 +20,34 @@ internal static class DacExtensions
     public static unsafe string? GetAppDomainName(this ISOSDacInterface dac, ulong address) =>
         ReadDacString((count, buffer, needed) => dac.GetAppDomainName(address, count, buffer, needed));
 
+    public static unsafe string? GetMethodTableName(this ISOSDacInterface dac, ulong methodTable) =>
+        ReadDacString((count, buffer, needed) => dac.GetMethodTableName(methodTable, count, buffer, needed));
+
+    public static unsafe string GetObjectTypeName(this ISOSDacInterface dac, ulong address, int pointerSize)
+    {
+        DacpObjectData data = default;
+        if (dac.GetObjectData(ToClrDataAddress(address, pointerSize), &data) < 0)
+        {
+            return "<error>";
+        }
+        if (data.ObjectType == DacpObjectType.OBJ_FREE)
+        {
+            return "Free";
+        }
+
+        ulong methodTable = data.MethodTable & ~(ulong)(pointerSize - 1);
+        DacpUsefulGlobalsData globals = default;
+        bool array = methodTable != 0 && data.ElementTypeHandle != 0 &&
+            dac.GetUsefulGlobals(&globals) >= 0 && methodTable == globals.ArrayMethodTable;
+        if (array)
+        {
+            methodTable = data.ElementTypeHandle;
+        }
+
+        string? name = dac.GetMethodTableName(methodTable);
+        return name is not null ? (array ? name + "[]" : name) : "<error>";
+    }
+
     public static unsafe string? GetModuleName(this ISOSDacInterface dac, DacpModuleData module, IModuleService modules, OSPlatform targetOS, int pointerSize)
     {
         if (module.PEAssembly == 0)
