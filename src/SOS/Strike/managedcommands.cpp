@@ -48,6 +48,12 @@ DECLARE_API(enummem)
     return ExecuteManagedOnlyCommand("enummem", args);
 }
 
+DECLARE_API(GCInfo)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("gcinfo", args);
+}
+
 DECLARE_API(Threads)
 {
     INIT_API_EXT();
