@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
@@ -23,17 +24,19 @@ namespace SOS.Hosting.Interop
         [PreserveSig] int Reserved12();
         [PreserveSig] int Reserved13();
         [PreserveSig] int Reserved14();
-        [PreserveSig] int Reserved15();
+        [PreserveSig] int Disassemble(ulong offset, uint flags, IntPtr buffer, uint bufferSize, out uint disassemblySize, out ulong endOffset);
         [PreserveSig] int Reserved16();
         [PreserveSig] int Reserved17();
         [PreserveSig] int Reserved18();
-        [PreserveSig] int Reserved19();
-        [PreserveSig] int Reserved20();
+        [PreserveSig] int GetSymbolOptions(out uint options);
+        [PreserveSig] unsafe int GetNameByOffset(ulong offset, byte* nameBuffer, uint nameBufferSize, out uint nameSize, out ulong displacement);
         [PreserveSig] int Reserved21();
         [PreserveSig] int Reserved22();
         [PreserveSig] int Reserved23();
         [PreserveSig] int Reserved24();
         [PreserveSig] int Reserved25();
         [PreserveSig] unsafe int GetLineByOffset(ulong offset, out uint line, byte* buffer, uint bufferSize, out uint size, out ulong displacement);
+        [PreserveSig] unsafe int GetSourceFileLineOffsets(byte* file, ulong* buffer, uint bufferLines, out uint fileLines);
+        [PreserveSig] unsafe int FindSourceFile(uint startElement, byte* file, uint flags, out uint foundElement, byte* buffer, uint bufferSize, out uint foundSize);
     }
 }

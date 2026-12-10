@@ -66,14 +66,12 @@ add_definitions(-DSTRIKE)
 
 include_directories(${ROOT_DIR}/src/SOS/inc)
 include_directories(${ROOT_DIR}/src/SOS/extensions)
-include_directories(${CLR_SHARED_DIR}/gcdump)
 include_directories(platform)
 
 if (CLR_CMAKE_HOST_WIN32)
   add_definitions(-DUSE_STL)
 
   set(SOS_SOURCES
-    disasm.cpp
     dllsext.cpp
     eeheap.cpp
     ExpressionNode.cpp
@@ -84,10 +82,8 @@ if (CLR_CMAKE_HOST_WIN32)
     managedcommands.cpp
     metadata.cpp
     sigparser.cpp
-    sildasm.cpp
     sos.cpp
     sosextensions.cpp
-    gcinfoprovider.cpp
     strike.cpp
     util.cpp
     vm.cpp
@@ -145,15 +141,12 @@ else(CLR_CMAKE_HOST_WIN32)
   include_directories(BEFORE xplat)
 
   set(SOS_SOURCES
-    disasm.cpp
     eeheap.cpp
     exts.cpp
     gcroot.cpp
     symbols.cpp
     metadata.cpp
     sigparser.cpp
-    sildasm.cpp
-    gcinfoprovider.cpp
     strike.cpp
     sos.cpp
     sosextensions.cpp
@@ -191,46 +184,6 @@ else(CLR_CMAKE_HOST_WIN32)
   )
 
 endif(CLR_CMAKE_HOST_WIN32)
-
-if(CLR_CMAKE_HOST_ARCH_AMD64)
-  set(SOS_SOURCES_ARCH
-    disasmX86.cpp
-  )
-  if (CLR_CMAKE_HOST_WIN32)
-    list(APPEND 
-      SOS_SOURCES_ARCH  
-      disasmARM64.cpp
-    )
-  endif(CLR_CMAKE_HOST_WIN32)
-elseif(CLR_CMAKE_HOST_ARCH_I386)
-  set(SOS_SOURCES_ARCH 
-    disasmX86.cpp
-  )
-  if (CLR_CMAKE_HOST_WIN32)
-    list(APPEND
-      SOS_SOURCES_ARCH
-      disasmARM.cpp
-    )
-  endif(CLR_CMAKE_HOST_WIN32)
-elseif(CLR_CMAKE_HOST_ARCH_ARM)
-  set(SOS_SOURCES_ARCH
-    disasmARM.cpp
-  )
-elseif(CLR_CMAKE_HOST_ARCH_ARM64)
-  set(SOS_SOURCES_ARCH
-    disasmARM64.cpp
-  )
-elseif(CLR_CMAKE_HOST_ARCH_RISCV64)
-  set(SOS_SOURCES_ARCH
-    disasmRISCV64.cpp
-  )
-elseif(CLR_CMAKE_HOST_ARCH_LOONGARCH64)
-  set(SOS_SOURCES_ARCH
-    disasmLOONGARCH64.cpp
-  )
-endif()
-
-list(APPEND SOS_SOURCES ${SOS_SOURCES_ARCH})
 
 if(CLR_CMAKE_HOST_LINUX OR CLR_CMAKE_HOST_FREEBSD OR CLR_CMAKE_HOST_NETBSD OR CLR_CMAKE_HOST_SUNOS)
     # Add linker exports file option

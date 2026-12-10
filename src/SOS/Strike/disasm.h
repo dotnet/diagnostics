@@ -1,105 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-// ==++==
-// 
- 
-// 
-// ==--==
 #ifndef __disasm_h__
 #define __disasm_h__
 
 #include "sos_stacktrace.h"
-
-struct InfoHdr;
-class GCDump;
-
-
-struct DumpStackFlag
-{
-    BOOL fEEonly;
-    BOOL fSuppressSrcInfo;
-    DWORD_PTR top;
-    DWORD_PTR end;
-};
-
-struct GCEncodingInfo
-{
-    GCEncodingInfo() : buf(nullptr), cchBufAllocation(0), cchBuf(0), curPtr(nullptr), done(false), hotSizeToAdd(0)
-    {
-        // We don't call Initialize() here because we want to call it somewhere
-        // we can handle memory allocation or other failures.
-    }
-
-    ~GCEncodingInfo()
-    {
-        Deinitialize();
-    }
-
-    bool Initialize();
-    void Deinitialize();
-    
-    // Reallocate the buffer. Double the size. Returns 'true' on success, 'false' on failure.
-    // This is also called to initialize the buffer the first time.
-    bool ReallocBuf();
-
-    // Ensure there are at least 'count' characters available in the buffer, by reallocating
-    // if necessary. Returns 'true' on success, 'false' on failure (e.g., failure to allocate memory).
-    bool EnsureAdequateBufferSpace(SIZE_T count);
-
-    // Output all GC info from the current position up to and including 'curOffset'.
-    void DumpGCInfoThrough(SIZE_T curOffset);
-
-    char* buf;                 // GC info textual output memory.
-    SIZE_T cchBufAllocation;   // Number of characters allocated to buf.
-    SIZE_T cchBuf;             // Number of characters stored in 'buf' (not including terminating null).
-
-    char* curPtr;              // Current pointer in 'buf', when iterating through the GC info.
-    bool done;                 // Have we output all the GC info?
-    
-    // When decoding a cold region, set this to the size of the hot region to keep offset
-    // calculations working.
-    SIZE_T hotSizeToAdd;    
-};
-
-// Returns:
-//   NULL if the EHInfo passed in does not refer to a Typed clause
-//   "..." if pEHInfo->isCatchAllHandler is TRUE
-//   "TypeName" if pEHInfo is a DACEHInfo* that references type "TypeName".
-// Note:
-//   The return is a pointer to a global buffer, therefore this value must
-//   be consumed as soon as possible after a call to this function.
-LPCWSTR EHTypedClauseTypeName(const DACEHInfo* pEHInfo);
-
-struct SOSEHInfo
-{
-    DACEHInfo  *m_pInfos;
-    UINT        EHCount;
-    CLRDATA_ADDRESS methodStart;
-
-    SOSEHInfo()   { ZeroMemory(static_cast<void*>(this), sizeof(SOSEHInfo)); }
-    ~SOSEHInfo()  { if (m_pInfos) { delete [] m_pInfos; } }    
-
-    void FormatForDisassembly(CLRDATA_ADDRESS offSet);
-};
-
-BOOL IsClonedFinally(DACEHInfo *pEHInfo);
-
-void UnassemblyUnmanaged (DWORD_PTR IP, BOOL bSuppressLines);
-
-BOOL GetCalleeSite (DWORD_PTR IP, DWORD_PTR &IPCallee);
-
-void DisasmAndClean (DWORD_PTR &IP, __out_ecount_opt(length) char *line, ULONG length);
-
-INT_PTR GetValueFromExpr(___in __in_z char *ptr, INT_PTR &value);
-
-void NextTerm (__deref_inout_z char *& ptr);
-
-BOOL IsByRef (__deref_inout_z char *& ptr);
-
-BOOL IsTermSep (char ch);
-
-const char * HelperFuncName (size_t IP);
 
 #ifdef _MSC_VER
 // SOS is essentially single-threaded. ignore "construction of local static object is not thread-safe"
@@ -113,10 +18,6 @@ const char * HelperFuncName (size_t IP);
 //
 //-----------------------------------------------------------------------------------------
 
-#ifndef THUMB_CODE
-#define THUMB_CODE 1
-#endif
-
 #ifdef SOS_TARGET_X86
 
 /// X86 Machine specific code
@@ -129,40 +30,16 @@ public:
     { static X86Machine s_X86MachineInstance; return &s_X86MachineInstance; }
 
     ULONG GetPlatform()             const { return IMAGE_FILE_MACHINE_I386; }
-    virtual LPCSTR GetGCInfoRegisterName(unsigned int registerNumber) const;
-    virtual HRESULT GetGCInfoDetails(CLRDATA_ADDRESS methodIP, GCInfoData& gcInfo) const;
-    virtual void DumpGCInfoHeader(const GCInfoData& gcInfo, printfFtn gcPrintf) const;
-    virtual void DumpGCInfoTransition(const GCInfoData& gcInfo, size_t index, printfFtn gcPrintf) const;
     ULONG GetContextSize()          const { return sizeof(X86_CONTEXT); }
     ULONG GetFullContextFlags()     const { return 0x0001000BL; }
-    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((X86_CONTEXT*)context)->ContextFlags = contextFlags; };
+    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((X86_CONTEXT*)context)->ContextFlags = contextFlags; }
 
-    virtual void Unassembly(
-                TADDR IPBegin, 
-                TADDR IPEnd, 
-                TADDR IPAskedFor, 
-                TADDR GCStressCodeCopy, 
-                GCEncodingInfo * pGCEncodingInfo, 
-                SOSEHInfo *pEHInfo,
-                BOOL bSuppressLines,
-                BOOL bDisplayOffsets,
-                std::function<void(ULONG*, UINT*, BYTE*)> displayIL) const;
-    virtual void IsReturnAddress(
-                TADDR retAddr, 
-                TADDR* whereCalled) const;
-
-    // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.X86Context.Esp; }
     virtual TADDR GetBP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.X86Context.Ebp; }
     virtual TADDR GetIP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.X86Context.Eip; }
-    
+
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-    virtual LPCSTR GetSPName() const                    { return s_SPName; }
-    virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
-    { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs); }
-
-    virtual void DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, printfFtn gcPrintf, bool encBytes, bool bPrintHeader) const;
 
     int StackWalkIPAdjustOffset() const { return 1; }
 
@@ -171,10 +48,6 @@ private:
     ~X86Machine() {}
     X86Machine(const X86Machine& machine);      // undefined
     X86Machine & operator=(const X86Machine&);  // undefined
-
-private:
-    static LPCSTR     s_GCRegs[7];
-    static LPCSTR     s_SPName;
 }; // class X86Machine
 
 #endif // SOS_TARGET_X86
@@ -187,43 +60,22 @@ class ARMMachine : public IMachine
 {
 public:
     typedef ARM_CONTEXT TGT_CTXT;
-    
+
     static IMachine* GetInstance()
-    { return &s_ARMMachineInstance; }
+    { static ARMMachine s_ARMMachineInstance; return &s_ARMMachineInstance; }
 
     ULONG GetPlatform()             const { return IMAGE_FILE_MACHINE_ARMNT; }
-    virtual LPCSTR GetGCInfoRegisterName(unsigned int registerNumber) const;
     ULONG GetContextSize()          const { return sizeof(ARM_CONTEXT); }
     ULONG GetFullContextFlags()     const { return 0x00200007L; }
-    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((ARM_CONTEXT*)context)->ContextFlags = contextFlags; };
+    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((ARM_CONTEXT*)context)->ContextFlags = contextFlags; }
 
-    virtual void Unassembly(
-                TADDR IPBegin, 
-                TADDR IPEnd, 
-                TADDR IPAskedFor, 
-                TADDR GCStressCodeCopy, 
-                GCEncodingInfo *pGCEncodingInfo, 
-                SOSEHInfo *pEHInfo,
-                BOOL bSuppressLines,
-                BOOL bDisplayOffsets,
-                std::function<void(ULONG*, UINT*, BYTE*)> displayIL) const;
-    virtual void IsReturnAddress(
-                TADDR retAddr, 
-                TADDR* whereCalled) const;
-
-    // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const { return ctx.ArmContext.Sp; }
     // @ARMTODO: frame pointer
     virtual TADDR GetBP(const CROSS_PLATFORM_CONTEXT & ctx) const { return 0; }
     virtual TADDR GetIP(const CROSS_PLATFORM_CONTEXT & ctx) const { return ctx.ArmContext.Pc; }
-    
+
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-    virtual LPCSTR GetSPName() const                    { return s_SPName; }
-    virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
-    { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs); }
-
-    virtual void DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, printfFtn gcPrintf, bool encBytes, bool bPrintHeader) const;
 
     int StackWalkIPAdjustOffset() const { return 2; }
 
@@ -232,14 +84,10 @@ private:
     ~ARMMachine() {}
     ARMMachine(const ARMMachine& machine);      // undefined
     ARMMachine & operator=(const ARMMachine&);  // undefined
-
-private:
-    static LPCSTR     s_GCRegs[14];
-    static LPCSTR     s_SPName;
-    static ARMMachine s_ARMMachineInstance;
 }; // class ARMMachine
 
 #endif // SOS_TARGET_ARM
+
 
 #ifdef SOS_TARGET_AMD64
 
@@ -248,43 +96,21 @@ class AMD64Machine : public IMachine
 {
 public:
     typedef AMD64_CONTEXT TGT_CTXT;
-    
+
     static IMachine* GetInstance()
     { static AMD64Machine s_AMD64MachineInstance; return &s_AMD64MachineInstance; }
 
     ULONG GetPlatform()             const { return IMAGE_FILE_MACHINE_AMD64; }
-    virtual LPCSTR GetGCInfoRegisterName(unsigned int registerNumber) const;
     ULONG GetContextSize()          const { return sizeof(AMD64_CONTEXT); }
     ULONG GetFullContextFlags()     const { return 0x0010000BL; }
-    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((AMD64_CONTEXT*)context)->ContextFlags = contextFlags; };
+    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((AMD64_CONTEXT*)context)->ContextFlags = contextFlags; }
 
-    virtual void Unassembly(
-                TADDR IPBegin, 
-                TADDR IPEnd, 
-                TADDR IPAskedFor, 
-                TADDR GCStressCodeCopy, 
-                GCEncodingInfo *pGCEncodingInfo, 
-                SOSEHInfo *pEHInfo,
-                BOOL bSuppressLines,
-                BOOL bDisplayOffsets,
-                std::function<void(ULONG*, UINT*, BYTE*)> displayIL) const;
-
-    virtual void IsReturnAddress(
-                TADDR retAddr, 
-                TADDR* whereCalled) const;
-
-    // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.Amd64Context.Rsp; }
     virtual TADDR GetBP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.Amd64Context.Rbp; }
     virtual TADDR GetIP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.Amd64Context.Rip; }
-    
+
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-    virtual LPCSTR GetSPName() const                    { return s_SPName; }
-    virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
-    { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs); }
-
-    virtual void DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, printfFtn gcPrintf, bool encBytes, bool bPrintHeader) const;
 
     int StackWalkIPAdjustOffset() const { return 1; }
 
@@ -293,13 +119,10 @@ private:
     ~AMD64Machine() {}
     AMD64Machine(const AMD64Machine& machine);      // undefined
     AMD64Machine & operator=(const AMD64Machine&);  // undefined
-
-private:
-    static LPCSTR       s_GCRegs[15];
-    static LPCSTR       s_SPName;
 }; // class AMD64Machine
 
 #endif // SOS_TARGET_AMD64
+
 
 #ifdef SOS_TARGET_ARM64
 
@@ -308,42 +131,21 @@ class ARM64Machine : public IMachine
 {
 public:
     typedef ARM64_CONTEXT TGT_CTXT;
-    
+
     static IMachine* GetInstance()
     { static ARM64Machine s_ARM64MachineInstance; return &s_ARM64MachineInstance; }
 
     ULONG GetPlatform()             const { return IMAGE_FILE_MACHINE_ARM64; }
-    virtual LPCSTR GetGCInfoRegisterName(unsigned int registerNumber) const;
     ULONG GetContextSize()          const { return sizeof(ARM64_CONTEXT); }
     ULONG GetFullContextFlags()     const { return 0x00400007L; }
-    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((ARM64_CONTEXT*)context)->ContextFlags = contextFlags; };
+    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((ARM64_CONTEXT*)context)->ContextFlags = contextFlags; }
 
-    virtual void Unassembly(
-                TADDR IPBegin, 
-                TADDR IPEnd, 
-                TADDR IPAskedFor, 
-                TADDR GCStressCodeCopy, 
-                GCEncodingInfo *pGCEncodingInfo, 
-                SOSEHInfo *pEHInfo,
-                BOOL bSuppressLines,
-                BOOL bDisplayOffsets,
-                std::function<void(ULONG*, UINT*, BYTE*)> displayIL) const;
-    virtual void IsReturnAddress(
-                TADDR retAddr, 
-                TADDR* whereCalled) const;
-
-    // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.Arm64Context.Sp; }
     virtual TADDR GetBP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.Arm64Context.Fp; }
     virtual TADDR GetIP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.Arm64Context.Pc; }
-    
+
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-    virtual LPCSTR GetSPName() const                    { return s_SPName; }
-    virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
-    { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs);}
-
-    virtual void DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, printfFtn gcPrintf, bool encBytes, bool bPrintHeader) const;
 
     int StackWalkIPAdjustOffset() const { return 4; }
 
@@ -352,12 +154,10 @@ private:
     ~ARM64Machine() {}
     ARM64Machine(const ARM64Machine& machine);      // undefined
     ARM64Machine & operator=(const ARM64Machine&);  // undefined
-    static LPCSTR     s_GCRegs[28];
-    static LPCSTR     s_SPName;
-
 }; // class ARM64Machine
 
 #endif // SOS_TARGET_ARM64
+
 
 #ifdef SOS_TARGET_RISCV64
 
@@ -366,42 +166,21 @@ class RISCV64Machine : public IMachine
 {
 public:
     typedef RISCV64_CONTEXT TGT_CTXT;
-    
+
     static IMachine* GetInstance()
     { static RISCV64Machine s_RISCV64MachineInstance; return &s_RISCV64MachineInstance; }
 
     ULONG GetPlatform()             const { return IMAGE_FILE_MACHINE_RISCV64; }
-    virtual LPCSTR GetGCInfoRegisterName(unsigned int registerNumber) const;
     ULONG GetContextSize()          const { return sizeof(RISCV64_CONTEXT); }
     ULONG GetFullContextFlags()     const { return 0x01000007L; }
-    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((RISCV64_CONTEXT*)context)->ContextFlags = contextFlags; };
+    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((RISCV64_CONTEXT*)context)->ContextFlags = contextFlags; }
 
-    virtual void Unassembly(
-                TADDR IPBegin, 
-                TADDR IPEnd, 
-                TADDR IPAskedFor, 
-                TADDR GCStressCodeCopy, 
-                GCEncodingInfo *pGCEncodingInfo, 
-                SOSEHInfo *pEHInfo,
-                BOOL bSuppressLines,
-                BOOL bDisplayOffsets,
-                std::function<void(ULONG*, UINT*, BYTE*)> displayIL) const;
-    virtual void IsReturnAddress(
-                TADDR retAddr, 
-                TADDR* whereCalled) const;
-
-    // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.RiscV64Context.Sp; }
     virtual TADDR GetBP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.RiscV64Context.Fp; }
     virtual TADDR GetIP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.RiscV64Context.Pc; }
-    
+
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-    virtual LPCSTR GetSPName() const                    { return s_SPName; }
-    virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
-    { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs);}
-
-    virtual void DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, printfFtn gcPrintf, bool encBytes, bool bPrintHeader) const;
 
     int StackWalkIPAdjustOffset() const { return 4; }
 
@@ -410,12 +189,10 @@ private:
     ~RISCV64Machine() {}
     RISCV64Machine(const RISCV64Machine& machine);      // undefined
     RISCV64Machine & operator=(const RISCV64Machine&);  // undefined
-    static LPCSTR     s_GCRegs[30];
-    static LPCSTR     s_SPName;
-
 }; // class RISCV64Machine
 
 #endif // SOS_TARGET_RISCV64
+
 
 #ifdef SOS_TARGET_LOONGARCH64
 
@@ -429,37 +206,16 @@ public:
     { static LOONGARCH64Machine s_LOONGARCH64MachineInstance; return &s_LOONGARCH64MachineInstance; }
 
     ULONG GetPlatform()             const { return IMAGE_FILE_MACHINE_LOONGARCH64; }
-    virtual LPCSTR GetGCInfoRegisterName(unsigned int registerNumber) const;
     ULONG GetContextSize()          const { return sizeof(LOONGARCH64_CONTEXT); }
     ULONG GetFullContextFlags()     const { return 0x00800007L; }
-    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((LOONGARCH64_CONTEXT*)context)->ContextFlags = contextFlags; };
+    void SetContextFlags(BYTE* context, ULONG32 contextFlags)   { ((LOONGARCH64_CONTEXT*)context)->ContextFlags = contextFlags; }
 
-    virtual void Unassembly(
-                TADDR IPBegin,
-                TADDR IPEnd,
-                TADDR IPAskedFor,
-                TADDR GCStressCodeCopy,
-                GCEncodingInfo *pGCEncodingInfo,
-                SOSEHInfo *pEHInfo,
-                BOOL bSuppressLines,
-                BOOL bDisplayOffsets,
-                std::function<void(ULONG*, UINT*, BYTE*)> displayIL) const;
-    virtual void IsReturnAddress(
-                TADDR retAddr,
-                TADDR* whereCalled) const;
-
-    // retrieve stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.LoongArch64Context.Sp; }
     virtual TADDR GetBP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.LoongArch64Context.Fp; }
     virtual TADDR GetIP(const CROSS_PLATFORM_CONTEXT & ctx) const  { return ctx.LoongArch64Context.Pc; }
 
     virtual void  FillSimpleContext(StackTrace_SimpleContext * dest, LPVOID srcCtx) const;
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const;
-    virtual LPCSTR GetSPName() const                    { return s_SPName; }
-    virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const
-    { _ASSERTE(cntRegs != NULL); *regNames = s_GCRegs; *cntRegs = ARRAY_SIZE(s_GCRegs);}
-
-    virtual void DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, printfFtn gcPrintf, bool encBytes, bool bPrintHeader) const;
 
     int StackWalkIPAdjustOffset() const { return 4; }
 
@@ -468,9 +224,6 @@ private:
     ~LOONGARCH64Machine() {}
     LOONGARCH64Machine(const LOONGARCH64Machine& machine);      // undefined
     LOONGARCH64Machine & operator=(const LOONGARCH64Machine&);  // undefined
-    static LPCSTR     s_GCRegs[30];
-    static LPCSTR     s_SPName;
-
 }; // class LOONGARCH64Machine
 
 #endif // SOS_TARGET_LOONGARCH64
