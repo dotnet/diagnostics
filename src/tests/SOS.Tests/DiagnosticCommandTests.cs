@@ -164,4 +164,33 @@ public sealed class DiagnosticCommandTests
         Assert.Matches(@"Exception type:\s+System\.FormatException", clrma.Text);
         Assert.Matches(@"HResult:\s+80131537", clrma.Text);
     }
+
+    [SosTheory]
+    [MemberData(nameof(ClrmaExceptionMatrix))]
+    public async Task WatsonBuckets_ReportsExceptionBuckets(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+
+        SosOutput output = target.Sos("watsonbuckets");
+        if (!OperatingSystem.IsWindows())
+        {
+            output.AssertContains("Command is only supported on Windows targets.");
+            return;
+        }
+
+        if (config.DumpKind == DumpKind.Heap && !(config.Flavor == Flavor.SingleFile && config.CoreVersion == CoreVersion.Net8))
+        {
+            output.AssertContains("Watson Bucket parameters:");
+            output.AssertContains("b1: NestedExceptionTest");
+            output.AssertContains("b9: System.InvalidOperationException");
+        }
+        else
+        {
+            Assert.True(
+                output.Text.Contains("Watson Bucket parameters:", StringComparison.Ordinal) ||
+                output.Text.Contains("Can't get Watson Buckets", StringComparison.Ordinal),
+                $"Unexpected watsonbuckets output:\n{output.Text}");
+        }
+    }
 }
