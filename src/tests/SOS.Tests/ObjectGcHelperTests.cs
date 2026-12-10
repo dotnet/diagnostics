@@ -94,9 +94,21 @@ public sealed class ObjectGcHelperTests
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToStopPoint(TargetCatalog.StopHeap);
 
-        SosOutput domain = target.Sos($"findappdomain {target.FindUniqueObject("FieldMarker"):x}");
+        ulong obj = target.FindUniqueObject("FieldMarker");
+        SosOutput domain = target.Sos($"findappdomain {obj:x}");
         domain.AssertContains("AppDomain:");
         domain.AssertContains("Name:");
+        domain.AssertContains("ID:");
+        if (config.Flavor == Flavor.Framework)
+        {
+            // System.String lives in mscorlib (shared domain on Framework), exercising the shared-domain / syncblock path.
+            ulong text = ObjectCommandParsing.Hex(target.DumpObj(obj).Field("TextField").Value);
+            SosOutput sharedDomain = target.Sos($"findappdomain {text:x}");
+            sharedDomain.AssertContains("AppDomain:");
+            sharedDomain.AssertContains("Name:");
+            sharedDomain.AssertContains("ID:");
+        }
+        target.Sos("findappdomain 1").AssertContains("is not a valid object");
     }
 
     [SosTheory]

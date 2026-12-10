@@ -352,39 +352,6 @@ BOOL FileExist (const WCHAR *filename)
         return FALSE;
 }
 
-/**********************************************************************\
-* Routine Description:                                                 *
-*                                                                      *
-*    This function is called to find out if a dll is bbt-ized          *
-*                                                                      *
-\**********************************************************************/
-BOOL IsRetailBuild (size_t base)
-{
-    IMAGE_DOS_HEADER DosHeader;
-    if (g_ExtData->ReadVirtual(TO_CDADDR(base), &DosHeader, sizeof(DosHeader), NULL) != S_OK)
-        return FALSE;
-    IMAGE_NT_HEADERS32 Header32;
-    if (g_ExtData->ReadVirtual(TO_CDADDR(base + DosHeader.e_lfanew), &Header32, sizeof(Header32), NULL) != S_OK)
-        return FALSE;
-    // If there is no COMHeader, this can not be managed code.
-    if (Header32.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG].VirtualAddress == 0)
-        return FALSE;
-
-    size_t debugDirAddr = base + Header32.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG].VirtualAddress;
-    size_t nSize = Header32.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG].Size;
-    IMAGE_DEBUG_DIRECTORY debugDir;
-    size_t nbytes = 0;
-    while (nbytes < nSize) {
-        if (g_ExtData->ReadVirtual(TO_CDADDR(debugDirAddr+nbytes), &debugDir, sizeof(debugDir), NULL) != S_OK)
-            return FALSE;
-        if (debugDir.Type == 0xA) {
-            return TRUE;
-        }
-        nbytes += sizeof(debugDir);
-    }
-    return FALSE;
-}
-
 #endif // !FEATURE_PAL
 
 /**********************************************************************\
@@ -1415,238 +1382,6 @@ int GetObjFieldOffset(CLRDATA_ADDRESS cdaObj, CLRDATA_ADDRESS cdaMT, __in_z LPCW
 }
 
 
-// Returns an AppDomain address if AssemblyPtr is loaded into that domain only. Otherwise
-// returns NULL
-CLRDATA_ADDRESS IsInOneDomainOnly(CLRDATA_ADDRESS AssemblyPtr)
-{
-    CLRDATA_ADDRESS appDomain = (TADDR)0;
-
-    DacpAppDomainStoreData adstore;
-    if (adstore.Request(g_sos) != S_OK)
-    {
-        ExtOut("Unable to get appdomain store\n");
-        return (TADDR)0;
-    }
-
-    size_t AllocSize;
-    if (!ClrSafeInt<size_t>::multiply(sizeof(CLRDATA_ADDRESS), adstore.DomainCount, AllocSize))
-    {
-        ReportOOM();
-        return (TADDR)0;
-    }
-
-    ArrayHolder<CLRDATA_ADDRESS> pArray = new CLRDATA_ADDRESS[adstore.DomainCount];
-    if (pArray==NULL)
-    {
-        ReportOOM();
-        return (TADDR)0;
-    }
-
-    if (g_sos->GetAppDomainList(adstore.DomainCount, pArray, NULL)!=S_OK)
-    {
-        ExtOut ("Failed to get appdomain list\n");
-        return (TADDR)0;
-    }
-
-    for (int i = 0; i < adstore.DomainCount; i++)
-    {
-        if (IsInterrupt())
-            return (TADDR)0;
-
-        DacpAppDomainData dadd;
-        if (dadd.Request(g_sos, pArray[i]) != S_OK)
-        {
-            ExtOut ("Unable to get AppDomain %p\n", SOS_PTR(pArray[i]));
-            return (TADDR)0;
-        }
-
-        if (dadd.AssemblyCount)
-        {
-            size_t AssemblyAllocSize;
-            if (!ClrSafeInt<size_t>::multiply(sizeof(CLRDATA_ADDRESS), dadd.AssemblyCount, AssemblyAllocSize))
-            {
-                ReportOOM();
-                return (TADDR)0;
-            }
-
-            ArrayHolder<CLRDATA_ADDRESS> pAsmArray = new CLRDATA_ADDRESS[dadd.AssemblyCount];
-            if (pAsmArray==NULL)
-            {
-                ReportOOM();
-                return (TADDR)0;
-            }
-
-            if (g_sos->GetAssemblyList(dadd.AppDomainPtr,dadd.AssemblyCount,pAsmArray, NULL)!=S_OK)
-            {
-                ExtOut("Unable to get array of Assemblies\n");
-                return (TADDR)0;
-            }
-
-            for (LONG n = 0; n < dadd.AssemblyCount; n ++)
-            {
-                if (IsInterrupt())
-                    return (TADDR)0;
-
-                if (AssemblyPtr == pAsmArray[n])
-                {
-                    if (appDomain != (TADDR)0)
-                    {
-                        // We have found more than one AppDomain that loaded this
-                        // assembly, we must return NULL.
-                        return (TADDR)0;
-                    }
-                    appDomain = dadd.AppDomainPtr;
-                }
-            }
-        }
-    }
-
-
-    return appDomain;
-}
-
-CLRDATA_ADDRESS GetAppDomainForMT(CLRDATA_ADDRESS mtPtr)
-{
-    DacpMethodTableData mt;
-    if (mt.Request(g_sos, mtPtr) != S_OK)
-    {
-        return (TADDR)0;
-    }
-
-    DacpModuleData module;
-    if (module.Request(g_sos, mt.Module) != S_OK)
-    {
-        return (TADDR)0;
-    }
-
-    DacpAssemblyData assembly;
-    if (assembly.Request(g_sos, module.Assembly) != S_OK)
-    {
-        return (TADDR)0;
-    }
-
-    DacpAppDomainStoreData adstore;
-    if (adstore.Request(g_sos) != S_OK)
-    {
-        return (TADDR)0;
-    }
-
-    return (assembly.ParentDomain == adstore.sharedDomain) ?
-            IsInOneDomainOnly(assembly.AssemblyPtr) :
-            assembly.ParentDomain;
-}
-
-CLRDATA_ADDRESS GetAppDomain(CLRDATA_ADDRESS objPtr)
-{
-    CLRDATA_ADDRESS appDomain = (TADDR)0;
-
-    DacpObjectData objData;
-    if (objData.Request(g_sos,objPtr) != S_OK)
-    {
-        return (TADDR)0;
-    }
-
-    // First check  eeclass->module->assembly->domain.
-    // Then check the object flags word
-    // finally, search threads for a reference to the object, and look at the thread context.
-
-    DacpMethodTableData mt;
-    if (mt.Request(g_sos,objData.MethodTable) != S_OK)
-    {
-        return (TADDR)0;
-    }
-
-    DacpModuleData module;
-    if (module.Request(g_sos,mt.Module) != S_OK)
-    {
-        return (TADDR)0;
-    }
-
-    DacpAssemblyData assembly;
-    if (assembly.Request(g_sos,module.Assembly) != S_OK)
-    {
-        return (TADDR)0;
-    }
-
-    DacpAppDomainStoreData adstore;
-    if (adstore.Request(g_sos) != S_OK)
-    {
-        return (TADDR)0;
-    }
-
-    if (assembly.ParentDomain == adstore.sharedDomain)
-    {
-        sos::Object obj(TO_TADDR(objPtr));
-        ULONG value = 0;
-        if (!obj.TryGetHeader(value))
-        {
-            return (TADDR)0;
-        }
-
-        DWORD adIndex = (value >> SBLK_APPDOMAIN_SHIFT) & SBLK_MASK_APPDOMAININDEX;
-        if ( ((value & BIT_SBLK_IS_HASH_OR_SYNCBLKINDEX) != 0) || adIndex==0)
-        {
-            // No AppDomainID information. We'll make use of a heuristic.
-            // If the assembly is in the shared domain, we can report it as
-            // being in domain X if the only other domain that has the assembly
-            // loaded is domain X.
-            appDomain = IsInOneDomainOnly(assembly.AssemblyPtr);
-            if (appDomain == (TADDR)0 && ((value & BIT_SBLK_IS_HASH_OR_SYNCBLKINDEX) != 0))
-            {
-                if ((value & BIT_SBLK_IS_HASHCODE) == 0)
-                {
-                    UINT index = value & MASK_SYNCBLOCKINDEX;
-                    // We have a syncblock, the appdomain ID may be in there.
-                    DacpSyncBlockData syncBlockData;
-                    if (syncBlockData.Request(g_sos,index) == S_OK)
-                    {
-                        appDomain = syncBlockData.appDomainPtr;
-                    }
-                }
-            }
-        }
-        else if ((value & BIT_SBLK_IS_HASH_OR_SYNCBLKINDEX) == 0)
-        {
-            size_t AllocSize;
-            if (!ClrSafeInt<size_t>::multiply(sizeof(CLRDATA_ADDRESS), adstore.DomainCount, AllocSize))
-            {
-                return (TADDR)0;
-            }
-            // we know we have a non-zero adIndex. Find the appdomain.
-            ArrayHolder<CLRDATA_ADDRESS> pArray = new CLRDATA_ADDRESS[adstore.DomainCount];
-            if (pArray==NULL)
-            {
-                return (TADDR)0;
-            }
-
-            if (g_sos->GetAppDomainList(adstore.DomainCount, pArray, NULL)!=S_OK)
-            {
-                return (TADDR)0;
-            }
-
-            for (int i = 0; i < adstore.DomainCount; i++)
-            {
-                DacpAppDomainData dadd;
-                if (dadd.Request(g_sos, pArray[i]) != S_OK)
-                {
-                    return (TADDR)0;
-                }
-                if (dadd.dwId == adIndex)
-                {
-                    appDomain = pArray[i];
-                    break;
-                }
-            }
-        }
-    }
-    else
-    {
-        appDomain = assembly.ParentDomain;
-    }
-
-    return appDomain;
-}
-
 HRESULT FileNameForModule (DWORD_PTR pModuleAddr, __out_ecount (MAX_LONGPATH) WCHAR *fileName)
 {
     DacpModuleData ModuleData;
@@ -2676,32 +2411,6 @@ size_t FunctionType (size_t EIP)
     return (size_t) pMD;
 }
 
-//
-// Return true if major runtime version (logical product version like 2.1,
-// 3.0 or 5.x).
-//
-bool IsRuntimeVersion(DWORD major)
-{
-    VS_FIXEDFILEINFO fileInfo;
-    if (SUCCEEDED(g_pRuntime->GetEEVersion(&fileInfo, nullptr, 0)))
-    {
-        return IsRuntimeVersion(fileInfo, major);
-    }
-    return false;
-}
-
-bool IsRuntimeVersion(VS_FIXEDFILEINFO& fileInfo, DWORD major)
-{
-    switch (major)
-    {
-        case 3:
-            return HIWORD(fileInfo.dwFileVersionMS) == 4 && LOWORD(fileInfo.dwFileVersionMS) == 700;
-        default:
-            return HIWORD(fileInfo.dwFileVersionMS) == major;
-    }
-    return false;
-}
-
 bool IsRuntimeVersionAtLeast(DWORD major)
 {
     VS_FIXEDFILEINFO fileInfo;
@@ -2795,6 +2504,18 @@ BOOL GetSOSVersion(VS_FIXEDFILEINFO *pFileInfo)
 }
 
 #endif // !FEATURE_PAL
+
+extern "C" HRESULT STDMETHODCALLTYPE SOSGetVersion(VS_FIXEDFILEINFO* info, const char** text)
+{
+#ifdef FEATURE_PAL
+    extern char sccsid[];
+    *text = sccsid + sizeof("@(#)Version");
+    return S_OK;
+#else
+    *text = nullptr;
+    return GetSOSVersion(info) ? S_OK : S_FALSE;
+#endif
+}
 
 // This takes an array of values and sets every non-printable character
 // to be a period.
@@ -3550,11 +3271,6 @@ BOOL IsServerBuild()
 UINT GetMaxGeneration()
 {
     return InitializeHeapData() ? g_pHeapData->g_max_generation : 0;
-}
-
-UINT GetGcHeapCount()
-{
-    return InitializeHeapData() ? g_pHeapData->HeapCount : 0;
 }
 
 BOOL GetGcStructuresValid()

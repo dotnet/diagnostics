@@ -486,11 +486,12 @@ DbgEngServices::VirtualUnwind(
 HRESULT STDMETHODCALLTYPE
 DbgEngServices::IsMinidumpSafeModeEnabled()
 {
-    if (!g_InMinidumpSafeMode)
-    {
-        return S_FALSE;
-    }
+    return g_InMinidumpSafeMode ? IsMinidump() : S_FALSE;
+}
 
+HRESULT STDMETHODCALLTYPE
+DbgEngServices::IsMinidump()
+{
     ULONG debugClass = 0;
     ULONG qualifier = 0;
     if (SUCCEEDED(m_control->GetDebuggeeType(&debugClass, &qualifier)) &&

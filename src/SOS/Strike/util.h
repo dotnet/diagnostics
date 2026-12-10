@@ -97,27 +97,6 @@ DECLARE_HANDLE(OBJECTHANDLE);
 class MethodTable;
 
 #define MD_NOT_YET_LOADED ((DWORD_PTR)-1)
-/*
- * HANDLES
- *
- * The default type of handle is a strong handle.
- *
- */
-#define HNDTYPE_DEFAULT                         HNDTYPE_STRONG
-#define HNDTYPE_WEAK_DEFAULT                    HNDTYPE_WEAK_LONG
-#define HNDTYPE_WEAK_SHORT                      (0)
-#define HNDTYPE_WEAK_LONG                       (1)
-#define HNDTYPE_STRONG                          (2)
-#define HNDTYPE_PINNED                          (3)
-#define HNDTYPE_VARIABLE                        (4)
-#define HNDTYPE_REFCOUNTED                      (5)
-#define HNDTYPE_DEPENDENT                       (6)
-#define HNDTYPE_ASYNCPINNED                     (7)
-#define HNDTYPE_SIZEDREF                        (8)
-#define HNDTYPE_WEAK_WINRT                      (9)
-#define HNDTYPE_WEAK_INTERIOR_POINTER           (10)
-
-
 class BaseObject
 {
     MethodTable    *m_pMethTab;
@@ -1361,7 +1340,6 @@ private:
 BOOL InitializeHeapData();
 BOOL IsServerBuild ();
 UINT GetMaxGeneration();
-UINT GetGcHeapCount();
 BOOL GetGcStructuresValid();
 
 void DisassembleToken(IMetaDataImport* i, DWORD token);
@@ -1371,13 +1349,10 @@ void DecodeIL(IMetaDataImport *pImport, BYTE *buffer, ULONG bufSize);
 void DecodeDynamicIL(BYTE *data, ULONG Size, DacpObjectData& tokenArray);
 ULONG DisplayILOperation(const UINT indentCount, BYTE* pBuffer, ULONG position, std::function<void(DWORD)>& func);
 
-bool IsRuntimeVersion(DWORD major);
-bool IsRuntimeVersion(VS_FIXEDFILEINFO& fileInfo, DWORD major);
 bool IsRuntimeVersionAtLeast(DWORD major);
 bool IsRuntimeVersionAtLeast(VS_FIXEDFILEINFO& fileInfo, DWORD major);
 bool CheckBreakingRuntimeChange(int* pVersion = nullptr);
 #ifndef FEATURE_PAL
-BOOL IsRetailBuild (size_t base);
 BOOL GetSOSVersion(VS_FIXEDFILEINFO *pFileInfo);
 #endif
 
@@ -1550,33 +1525,6 @@ struct DumpArrayFlags
 
 HRESULT GetMTOfObject(TADDR obj, TADDR *mt);
 
-struct GCHandleStatistics
-{
-    HeapStat hs;
-
-    DWORD strongHandleCount;
-    DWORD pinnedHandleCount;
-    DWORD asyncPinnedHandleCount;
-    DWORD refCntHandleCount;
-    DWORD weakLongHandleCount;
-    DWORD weakShortHandleCount;
-    DWORD variableCount;
-    DWORD sizedRefCount;
-    DWORD dependentCount;
-    DWORD weakWinRTHandleCount;
-    DWORD weakInteriorPointerHandleCount;
-    DWORD unknownHandleCount;
-    GCHandleStatistics()
-        : strongHandleCount(0), pinnedHandleCount(0), asyncPinnedHandleCount(0), refCntHandleCount(0),
-          weakLongHandleCount(0), weakShortHandleCount(0), variableCount(0), sizedRefCount(0),
-          dependentCount(0), weakWinRTHandleCount(0), weakInteriorPointerHandleCount(0), unknownHandleCount(0)
-    {}
-    ~GCHandleStatistics()
-    {
-        hs.Delete();
-    }
-};
-
 BOOL IsSameModuleName (const char *str1, const char *str2);
 BOOL IsModule (DWORD_PTR moduleAddr);
 BOOL IsMethodDesc (DWORD_PTR value);
@@ -1614,9 +1562,6 @@ struct strobjInfo
     size_t  methodTable;
     DWORD   m_StringLength;
 };
-
-CLRDATA_ADDRESS GetAppDomainForMT(CLRDATA_ADDRESS mtPtr);
-CLRDATA_ADDRESS GetAppDomain(CLRDATA_ADDRESS objPtr);
 
 BOOL IsMTForFreeObj(DWORD_PTR pMT);
 
