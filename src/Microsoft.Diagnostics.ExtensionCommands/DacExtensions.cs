@@ -50,6 +50,9 @@ internal static class DacExtensions
     public static unsafe string? GetAppDomainName(this ISOSDacInterface dac, ulong address) =>
         ReadDacString((count, buffer, needed) => dac.GetAppDomainName(address, count, buffer, needed));
 
+    public static unsafe string? GetMethodName(this ISOSDacInterface dac, ClrDataAddress method) =>
+        ReadDacString((count, buffer, needed) => dac.GetMethodDescName(method, count, buffer, needed));
+
     public static unsafe string? GetMethodTableName(this ISOSDacInterface dac, ulong methodTable) =>
         ReadDacString((count, buffer, needed) => dac.GetMethodTableName(methodTable, count, buffer, needed));
 

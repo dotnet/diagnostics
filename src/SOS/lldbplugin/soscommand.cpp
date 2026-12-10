@@ -178,7 +178,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("dumprequests", "Displays all currently active incoming HTTP requests.");
     g_services->AddCommand("dumpil", new sosCommand("DumpIL"), "Displays the Microsoft intermediate language (MSIL) that's associated with a managed method.");
     g_services->AddManagedCommand("dumplog", "Writes the contents of an in-memory stress log to the specified file.");
-    g_services->AddCommand("dumpmd", new sosCommand("DumpMD"), "Displays information about a MethodDesc structure at the specified address.");
+    g_services->AddManagedCommand("dumpmd", "Displays information about a MethodDesc structure at the specified address.");
     g_services->AddManagedCommand("dumpmodule", "Displays information about a managed module.");
     g_services->AddManagedCommand("dumpmt", "Displays information about a method table at the specified address.");
     PCSTR dumpObjAliases[] = { "do" };
@@ -193,7 +193,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("eeheap", "Displays info about process memory consumed by internal runtime data structures.");
     g_services->AddCommand("eestack", new sosCommand("EEStack"), "Runs dumpstack on all threads in the process.");
     g_services->AddCommand("eeversion", new sosCommand("EEVersion"), "Displays information about the runtime and SOS versions.");
-    g_services->AddCommand("ehinfo", new sosCommand("EHInfo"), "Displays the exception handling blocks in a JIT-ed method.");
+    g_services->AddManagedCommand("ehinfo", "Displays the exception handling blocks in a JIT-ed method.");
     g_services->AddManagedCommand("finalizequeue", "Displays all objects registered for finalization.");
     g_services->AddCommand("findappdomain", new sosCommand("FindAppDomain"), "Attempts to resolve the AppDomain of a GC object.");
     g_services->AddCommand("findroots", new sosCommand("FindRoots"), "Finds and displays object roots across GC collections.");
@@ -208,7 +208,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("histobjfind", "Displays all the log entries that reference an object at the specified address.");
     g_services->AddManagedCommand("histroot", "Displays information related to both promotions and relocations of the specified root.");
     g_services->AddManagedCommand("histstats", "Displays stress log stats.");
-    g_services->AddCommand("ip2md", new sosCommand("IP2MD"), "Displays the MethodDesc structure at the specified address in code that has been JIT-compiled.");
+    g_services->AddManagedCommand("ip2md", "Displays the MethodDesc structure at the specified address in code that has been JIT-compiled.");
     g_services->AddManagedCommand("listnearobj", "Displays the object preceding and succeeding the specified address.");
     g_services->AddManagedCommand("loadsymbols", "Loads the .NET Core native module symbols.");
     g_services->AddManagedCommand("logging", "Enables/disables internal SOS logging.");

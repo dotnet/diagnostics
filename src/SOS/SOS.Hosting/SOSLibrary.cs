@@ -5,9 +5,12 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
+using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.Shared;
+using SOS.Hosting.DbgEng.Interop;
 
 namespace SOS.Hosting
 {
@@ -209,6 +212,46 @@ namespace SOS.Hosting
             {
                 Trace.TraceError($"SOS command FAILED 0x{result:X8}");
                 throw new DiagnosticsException(string.Empty);
+            }
+        }
+
+        internal unsafe bool SourceLinesEnabled(IntPtr client)
+        {
+            if (!NativeLibrary.TryGetExport(_sosLibrary, "SOSGetSourceLineOptions", out IntPtr entry))
+            {
+                return false;
+            }
+            SYMOPT options = default;
+            int hr = ((delegate* unmanaged[Stdcall]<IntPtr, SYMOPT*, int>)entry)(client, &options);
+            return hr >= 0 && (options & SYMOPT.LOAD_LINES) != 0;
+        }
+
+        internal unsafe bool TryGetClassicSourceLine(IntPtr client, IXCLRDataModule module, uint token, uint ilOffset, out string fileName, out int line)
+        {
+            fileName = null;
+            line = 0;
+            if (!NativeLibrary.TryGetExport(_sosLibrary, "SOSGetClassicSourceLine", out IntPtr entry))
+            {
+                return false;
+            }
+            void* nativeModule = ComInterfaceMarshaller<IXCLRDataModule>.ConvertToUnmanaged(module);
+            try
+            {
+                char* buffer = stackalloc char[1024];
+                uint lineNumber = 0;
+                int hr = ((delegate* unmanaged[Stdcall]<IntPtr, void*, uint, uint, uint*, char*, uint, int>)entry)(
+                    client, nativeModule, token, ilOffset, &lineNumber, buffer, 1024);
+                if (hr != 0 || lineNumber == 0)
+                {
+                    return false;
+                }
+                fileName = new string(buffer);
+                line = (int)lineNumber;
+                return true;
+            }
+            finally
+            {
+                ComInterfaceMarshaller<IXCLRDataModule>.Free(nativeModule);
             }
         }
 

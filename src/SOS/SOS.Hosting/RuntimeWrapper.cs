@@ -296,7 +296,17 @@ namespace SOS.Hosting
         /// </summary>
         public int GetSosDac(out ISOSDacInterface dac)
         {
-            dac = null;
+            int hr = GetClrDataProcess(out IXCLRDataProcess dataProcess);
+            dac = dataProcess as ISOSDacInterface;
+            return dac != null ? HResult.S_OK : hr < 0 ? hr : HResult.E_NOINTERFACE;
+        }
+
+        /// <summary>
+        /// Gets the selected DAC process. The wrapper owns the proxy and can release it on a DAC switch or disposal.
+        /// </summary>
+        internal int GetClrDataProcess(out IXCLRDataProcess dataProcess)
+        {
+            dataProcess = null;
             IntPtr process;
             int hr = GetClrDataProcess(IRuntime, GetCDacLoadPolicy(IRuntime), &process);
             if (hr < 0 || process == IntPtr.Zero)
@@ -312,8 +322,8 @@ namespace SOS.Hosting
                 _managedDacProcess = process;
             }
 
-            dac = _managedDac as ISOSDacInterface;
-            return dac != null ? HResult.S_OK : HResult.E_NOINTERFACE;
+            dataProcess = _managedDac;
+            return dataProcess != null ? HResult.S_OK : HResult.E_NOINTERFACE;
         }
 
         private void ReleaseManagedDac()
