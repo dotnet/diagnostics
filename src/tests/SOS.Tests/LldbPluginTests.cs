@@ -35,7 +35,7 @@ public sealed class LldbPluginTests
 
         // Managed AddManagedCommand registrations.
         target.Execute("dumpheap -stat").AssertContains("Statistics:");
-        target.Execute("eeheap -gc").AssertContains("GC Heap Size:");
+        target.Execute("eeheap -gc").AssertContains("Number of GC Heaps:");
         target.Execute("clrmodules").AssertContains("SosHarnessScenarios");
     }
 }
