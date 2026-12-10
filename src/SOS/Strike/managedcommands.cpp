@@ -258,6 +258,24 @@ DECLARE_API(EEVersion)
     return ExecuteManagedOnlyCommand("eeversion", args);
 }
 
+DECLARE_API(DumpSigElem)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpsigelem", args);
+}
+
+DECLARE_API(DumpSig)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpsig", args);
+}
+
+DECLARE_API(DumpIL)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpil", args);
+}
+
 DECLARE_API(DumpVC)
 {
     INIT_API_EXT();

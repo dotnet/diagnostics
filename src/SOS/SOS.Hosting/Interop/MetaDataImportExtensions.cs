@@ -172,6 +172,116 @@ public static unsafe class MetaDataImportExtensions
         return true;
     }
 
+    public static bool TryGetMemberRefProps(
+        this IMetaDataImport metadata,
+        uint memberRef,
+        out uint parent,
+        [NotNullWhen(true)] out string? name,
+        out byte[]? signature)
+    {
+        char* buffer = stackalloc char[StackNameCapacity];
+        uint parentToken = 0;
+        uint nameLen = 0;
+        byte* sigBlob = null;
+        uint sigBlobLen = 0;
+        if (metadata.GetMemberRefProps(memberRef, &parentToken, buffer, StackNameCapacity, &nameLen, &sigBlob, &sigBlobLen) < 0)
+        {
+            parent = 0;
+            name = null;
+            signature = null;
+            return false;
+        }
+
+        name = nameLen <= StackNameCapacity
+            ? ReadNullTerminatedString(new ReadOnlySpan<char>(buffer, (int)nameLen))
+            : ReadMetaDataStringRented(nameLen, (buf, count, needed) => metadata.GetMemberRefProps(memberRef, null, buf, count, needed, null, null));
+        if (name is null)
+        {
+            parent = 0;
+            signature = null;
+            return false;
+        }
+
+        parent = parentToken;
+        signature = sigBlob is not null && sigBlobLen > 0 ? new ReadOnlySpan<byte>(sigBlob, (int)sigBlobLen).ToArray() : null;
+        return true;
+    }
+
+    public static bool TryGetUserString(this IMetaDataImport metadata, uint userStringToken, [NotNullWhen(true)] out string? value)
+    {
+        char* buffer = stackalloc char[StackNameCapacity];
+        uint length = 0;
+        if (metadata.GetUserString(userStringToken, buffer, StackNameCapacity, &length) < 0)
+        {
+            value = null;
+            return false;
+        }
+
+        if (length <= StackNameCapacity)
+        {
+            value = new string(buffer, 0, (int)length);
+            return true;
+        }
+
+        if (length > int.MaxValue)
+        {
+            value = null;
+            return false;
+        }
+
+        char[] rented = ArrayPool<char>.Shared.Rent((int)length);
+        try
+        {
+            fixed (char* ptr = rented)
+            {
+                int status = metadata.GetUserString(userStringToken, ptr, (uint)rented.Length, &length);
+                if (status < 0 || length > (uint)rented.Length)
+                {
+                    value = null;
+                    return false;
+                }
+                value = new string(ptr, 0, (int)length);
+                return true;
+            }
+        }
+        finally
+        {
+            ArrayPool<char>.Shared.Return(rented);
+        }
+    }
+
+    public static bool TryGetModuleRefProps(this IMetaDataImport metadata, uint moduleRef, [NotNullWhen(true)] out string? name)
+    {
+        char* buffer = stackalloc char[StackNameCapacity];
+        uint nameLen = 0;
+        if (metadata.GetModuleRefProps(moduleRef, buffer, StackNameCapacity, &nameLen) < 0)
+        {
+            name = null;
+            return false;
+        }
+
+        name = nameLen <= StackNameCapacity
+            ? ReadNullTerminatedString(new ReadOnlySpan<char>(buffer, (int)nameLen))
+            : ReadMetaDataStringRented(nameLen, (buf, count, needed) => metadata.GetModuleRefProps(moduleRef, buf, count, needed));
+        return name is not null;
+    }
+
+    public static bool TryGetAssemblyRefProps(this IMetaDataAssemblyImport assemblyImport, uint assemblyRef, [NotNullWhen(true)] out string? name)
+    {
+        char* buffer = stackalloc char[StackNameCapacity];
+        uint nameLen = 0;
+        if (assemblyImport.GetAssemblyRefProps(assemblyRef, null, null, buffer, StackNameCapacity, &nameLen, null, null, null, null) < 0)
+        {
+            name = null;
+            return false;
+        }
+
+        name = nameLen <= StackNameCapacity
+            ? ReadNullTerminatedString(new ReadOnlySpan<char>(buffer, (int)nameLen))
+            : ReadMetaDataStringRented(nameLen, (buf, count, needed) => assemblyImport.GetAssemblyRefProps(assemblyRef, null, null, buf, count, needed, null, null, null, null));
+        return name is not null;
+    }
+
     private static string? ReadMetaDataStringRented(uint needed, MetaDataStringGetter getter)
     {
         if (needed > int.MaxValue)
