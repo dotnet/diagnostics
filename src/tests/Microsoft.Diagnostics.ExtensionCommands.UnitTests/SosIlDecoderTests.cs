@@ -106,9 +106,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands.UnitTests
             Assert.True(method.Module.Assembly.TryGetRawMetadata(out byte* metadataBlob, out int metadataLength));
             using TestMetaDataImport import = new(new MetadataReader(metadataBlob, metadataLength));
             SosIlMetadataTokens tokens = new(import);
-            List<string> lines = [];
-            SosIlDecoder.Decode(code, tokens.Resolve, regions, lines.Add, TestContext.Current.CancellationToken);
-            return lines.ToArray();
+            return SosIlDecoder.Decode(code, tokens.Resolve, regions, TestContext.Current.CancellationToken)
+                .Select(line => line.Text)
+                .ToArray();
         }
 
         private static void AssertContainsInOrder(string[] lines, params string[] expected)

@@ -21,6 +21,43 @@ namespace Microsoft.Diagnostics.ExtensionCommands;
 /// </summary>
 internal static class RawGCInfoDecoder
 {
+    public static bool TryDump(
+        IConsoleService console,
+        IMemoryService memory,
+        ITarget target,
+        IRuntime runtimeInfo,
+        DacpCodeHeaderData codeHeader,
+        out string? error)
+    {
+        error = null;
+        ulong methodSize = codeHeader.MethodSize;
+        if (methodSize > ((ulong)int.MaxValue - 40) / 2)
+        {
+            error = "<integer overflow>";
+            return false;
+        }
+
+        int tableSize = (int)(methodSize * 2 + 40);
+        byte[] table = new byte[tableSize];
+        ulong gcInfoTargetAddr = SOS.Hosting.Interop.ClrDataAddressHelpers.ToTargetAddress(codeHeader.GCInfo, memory.PointerSize);
+        if (!memory.ReadMemory(gcInfoTargetAddr, table, out int bytesRead) || bytesRead == 0)
+        {
+            bool upperCase = target.OperatingSystem == OSPlatform.Windows;
+            error = $"Could not read memory {DacCommandHelpers.FormatDacAddress(codeHeader.GCInfo, memory.PointerSize, upperCase)}";
+            return false;
+        }
+
+        uint gcInfoVersion = runtimeInfo.RuntimeVersion?.Major switch
+        {
+            >= 11 => 5,
+            >= 10 => 4,
+            _ => 3,
+        };
+
+        Dump(console, target.Architecture, table.AsSpan(0, bytesRead), gcInfoVersion);
+        return true;
+    }
+
     public static void Dump(IConsoleService console, Architecture architecture, ReadOnlySpan<byte> table, uint gcVersion)
     {
         if (table.IsEmpty)

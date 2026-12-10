@@ -54,6 +54,12 @@ DECLARE_API(GCInfo)
     return ExecuteManagedOnlyCommand("gcinfo", args);
 }
 
+DECLARE_API(u)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("clru", args);
+}
+
 DECLARE_API(Threads)
 {
     INIT_API_EXT();
