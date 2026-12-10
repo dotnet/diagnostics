@@ -20,8 +20,10 @@ public sealed class AspWebAppTests
     [MemberData(nameof(Matrix))]
     public async Task WebApp_ReportsAspNetCoreState(TestConfig config)
     {
+        SOSTestSkips.SkipUnsupportedAspWebApp(config);
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToFirstStop();
+        using IDisposable session = target.AcquireDebuggerSession();
 
         target.ClrModules().SingleByName(TargetCatalog.Get(TargetCatalog.AspWebApp).ModuleFor(config.Flavor));
 
@@ -42,6 +44,7 @@ public sealed class AspWebAppTests
     [MemberData(nameof(Matrix))]
     public async Task WebApp_StackVariantsReportRequestFrame(TestConfig config)
     {
+        SOSTestSkips.SkipUnsupportedAspWebApp(config);
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToFirstStop();
         using IDisposable session = target.AcquireDebuggerSession();
@@ -67,6 +70,7 @@ public sealed class AspWebAppTests
     [MemberData(nameof(DotnetDumpMatrix))]
     public async Task WebApp_DotnetDumpCommandsReportAspNetCoreProcess(TestConfig config)
     {
+        SOSTestSkips.SkipUnsupportedAspWebApp(config);
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToFirstStop();
 

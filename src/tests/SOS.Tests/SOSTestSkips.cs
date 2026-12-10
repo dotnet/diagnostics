@@ -33,6 +33,16 @@ internal static class SOSTestSkips
             "SpecialThreadInfo at a legacy >47-bit address that LLDB rejects, leaving LLDB unable to map OS thread IDs.");
     }
 
+    internal static void SkipUnsupportedAspWebApp(TestConfig config)
+    {
+        Assert.SkipWhen(
+            OperatingSystem.IsWindows() &&
+            RuntimeInformation.ProcessArchitecture == Architecture.Arm64 &&
+            config.CoreVersion == CoreVersion.Net8 &&
+            config.Flavor == Flavor.SingleFile,
+            "https://github.com/dotnet/aspnetcore/issues/54899: .NET 8 Windows ARM64 single-file ASP.NET Core apps crash with AccessViolationException.");
+    }
+
     internal static void SkipFindRootsNotifications(TestConfig config)
     {
         Assert.SkipWhen(
