@@ -107,13 +107,14 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             new SOSHostingModule().RegisterServices(registry);
             new AnalysisModule().RegisterServices(registry);
 
-            Assert.Equal(23, registry.Services.Count);
+            Assert.Equal(24, registry.Services.Count);
             Assert.Contains((ServiceScope.Global, typeof(IHostAssetResolver)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Global, typeof(IClrDataProcessActivator)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Global, typeof(SOSLibrary)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Target, typeof(SOSHost)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Target, typeof(TargetWrapper)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Runtime, typeof(RuntimeWrapper)), registry.Services.Keys);
+            Assert.Contains((ServiceScope.Runtime, typeof(ManagedSourceLineService)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Target, typeof(NativeAddressHelper)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Target, typeof(Reader)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Runtime, typeof(ClrMDHelper)), registry.Services.Keys);

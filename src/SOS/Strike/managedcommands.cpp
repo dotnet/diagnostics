@@ -168,6 +168,138 @@ DECLARE_API(DumpAsync)
     return ExecuteManagedOnlyCommand("dumpasync", args);
 }
 
+DECLARE_API(DumpAssembly)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpassembly", args);
+}
+
+DECLARE_API(DumpDomain)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpdomain", args);
+}
+
+DECLARE_API(DumpModule)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpmodule", args);
+}
+
+DECLARE_API(DumpObj)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpobj", args);
+}
+
+DECLARE_API(DumpALC)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpalc", args);
+}
+
+DECLARE_API(DumpArray)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumparray", args);
+}
+
+DECLARE_API(DumpClass)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpclass", args);
+}
+
+DECLARE_API(DumpDelegate)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpdelegate", args);
+}
+
+DECLARE_API(DumpMT)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpmt", args);
+}
+
+DECLARE_API(DumpMD)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpmd", args);
+}
+
+DECLARE_API(IP2MD)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("ip2md", args);
+}
+
+DECLARE_API(EHInfo)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("ehinfo", args);
+}
+
+DECLARE_API(GCHandles)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("gchandles", args);
+}
+
+DECLARE_API(FindAppDomain)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("findappdomain", args);
+}
+
+DECLARE_API(EEVersion)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("eeversion", args);
+}
+
+DECLARE_API(DumpSigElem)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpsigelem", args);
+}
+
+DECLARE_API(DumpSig)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpsig", args);
+}
+
+DECLARE_API(DumpIL)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpil", args);
+}
+
+DECLARE_API(DumpVC)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpvc", args);
+}
+
+DECLARE_API(ThreadState)
+{
+    INIT_API_NODAC();
+    return ExecuteManagedOnlyCommand("threadstate", args);
+}
+
+DECLARE_API(DumpGCData)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpgcdata", args);
+}
+
+DECLARE_API(SyncBlk)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("syncblk", args);
+}
+
 DECLARE_API(logging)
 {
     INIT_API_EXT();

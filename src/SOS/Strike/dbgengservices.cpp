@@ -162,6 +162,18 @@ DbgEngServices::QueryInterface(
         AddRef();
         return S_OK;
     }
+    else if (InterfaceId == __uuidof(IDebuggerExpressionService))
+    {
+        *Interface = static_cast<IDebuggerExpressionService*>(this);
+        AddRef();
+        return S_OK;
+    }
+    else if (InterfaceId == __uuidof(IDebuggerDumpService))
+    {
+        *Interface = static_cast<IDebuggerDumpService*>(this);
+        AddRef();
+        return S_OK;
+    }
     else if (InterfaceId == __uuidof(IDebugEventCallbacks))
     {
         *Interface = static_cast<IDebugEventCallbacks*>(this);
@@ -469,6 +481,47 @@ DbgEngServices::VirtualUnwind(
     PBYTE context)
 {
     return E_NOTIMPL;
+}
+
+HRESULT STDMETHODCALLTYPE
+DbgEngServices::IsMinidumpSafeModeEnabled()
+{
+    return g_InMinidumpSafeMode ? IsMinidump() : S_FALSE;
+}
+
+HRESULT STDMETHODCALLTYPE
+DbgEngServices::IsMinidump()
+{
+    ULONG debugClass = 0;
+    ULONG qualifier = 0;
+    if (SUCCEEDED(m_control->GetDebuggeeType(&debugClass, &qualifier)) &&
+        qualifier == DEBUG_DUMP_SMALL)
+    {
+        ULONG flags = 0;
+        if (SUCCEEDED(m_control->GetDumpFormatFlags(&flags)) &&
+            (flags & DEBUG_FORMAT_USER_SMALL_FULL_MEMORY) == 0)
+        {
+            return S_OK;
+        }
+    }
+
+    return S_FALSE;
+}
+
+HRESULT STDMETHODCALLTYPE
+DbgEngServices::EvaluateExpression(PCSTR expression, PULONG64 value)
+{
+    DEBUG_VALUE result{};
+    ULONG remainder = 0;
+    *value = 0;
+    HRESULT hr = m_control->Evaluate(expression, DEBUG_VALUE_INT64, &result, &remainder);
+    if (hr == S_OK)
+    {
+        if (expression[remainder] != '\0')
+            return E_INVALIDARG;
+        *value = result.I64;
+    }
+    return hr;
 }
 
 HRESULT
