@@ -56,6 +56,7 @@ public sealed partial class EnumMemCommand(
 
         if (Dac is not ICLRDataEnumMemoryRegions enumMemoryRegions)
         {
+            Console.WriteLineError("ICLRDataEnumMemoryRegions is not supported by the current DAC.");
             return;
         }
 
