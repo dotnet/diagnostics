@@ -99,6 +99,15 @@ public sealed class ObjectGcHelperTests
         domain.AssertContains("AppDomain:");
         domain.AssertContains("Name:");
         domain.AssertContains("ID:");
+        if (config.Flavor == Flavor.Framework)
+        {
+            // System.String lives in mscorlib (shared domain on Framework), exercising the shared-domain / syncblock path.
+            ulong text = ObjectCommandParsing.Hex(target.DumpObj(obj).Field("TextField").Value);
+            SosOutput sharedDomain = target.Sos($"findappdomain {text:x}");
+            sharedDomain.AssertContains("AppDomain:");
+            sharedDomain.AssertContains("Name:");
+            sharedDomain.AssertContains("ID:");
+        }
         target.Sos("findappdomain 1").AssertContains("is not a valid object");
     }
 

@@ -42,9 +42,11 @@ public sealed class EeVersionCommand(IServiceProvider services, SOSLibrary sos) 
 
         IModule module = runtimeInfo.RuntimeModule;
         Version version = runtimeInfo.RuntimeVersion;
+        bool hasFileVersion = false;
         bool debug = false;
         if (module.Services.GetService<IModuleVersionInfo>()?.TryGetFileVersion(out VS_FIXEDFILEINFO fileInfo) == true)
         {
+            hasFileVersion = true;
             uint ms = fileInfo.dwFileVersionMS;
             uint ls = fileInfo.dwFileVersionLS;
             version = ms == uint.MaxValue || (ms == 0 && ls == 0) ? null : new((int)(ms >> 16), (int)(ms & 0xFFFF), (int)(ls >> 16), (int)(ls & 0xFFFF));
@@ -53,7 +55,7 @@ public sealed class EeVersionCommand(IServiceProvider services, SOSLibrary sos) 
         if (version is not null)
         {
             string compatibility = version is { Major: 4, Minor: 700 } ? " (3.x runtime)" : "";
-            string build = OperatingSystem.IsWindows() && runtimeInfo.Target.OperatingSystem == OSPlatform.Windows
+            string build = hasFileVersion && runtimeInfo.Target.OperatingSystem == OSPlatform.Windows
                 ? debug ? " checked or debug build" : GetRuntimeBuild(module)
                 : "";
             WriteLine($"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}.{Math.Max(version.Revision, 0)}{compatibility}{build}");
@@ -87,13 +89,9 @@ public sealed class EeVersionCommand(IServiceProvider services, SOSLibrary sos) 
         {
             try
             {
-                // The native BBT check always used IMAGE_NT_HEADERS32. On PE32+ that
-                // offset lands on the certificate directory, whose address it treated as an RVA.
-                ImageDirectoryEntry slot = pe.OptionalHeaderMagic.Magic == ImageMagic.Magic64
-                    ? ImageDirectoryEntry.Certificates : ImageDirectoryEntry.Debug;
-                if (pe.ImageDataDirectory.Count > (int)slot)
+                if (pe.ImageDataDirectory.Count > (int)ImageDirectoryEntry.Debug)
                 {
-                    ImageDataDirectory debug = pe.ImageDataDirectory[(int)slot];
+                    ImageDataDirectory debug = pe.ImageDataDirectory[(int)ImageDirectoryEntry.Debug];
                     uint entrySize = pe.FileReader.SizeOf<ImageDebugDirectory>();
                     for (ulong offset = 0; debug.VirtualAddress != 0 && offset < debug.Size; offset += entrySize)
                     {

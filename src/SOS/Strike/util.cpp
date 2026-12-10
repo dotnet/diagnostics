@@ -2411,32 +2411,6 @@ size_t FunctionType (size_t EIP)
     return (size_t) pMD;
 }
 
-//
-// Return true if major runtime version (logical product version like 2.1,
-// 3.0 or 5.x).
-//
-bool IsRuntimeVersion(DWORD major)
-{
-    VS_FIXEDFILEINFO fileInfo;
-    if (SUCCEEDED(g_pRuntime->GetEEVersion(&fileInfo, nullptr, 0)))
-    {
-        return IsRuntimeVersion(fileInfo, major);
-    }
-    return false;
-}
-
-bool IsRuntimeVersion(VS_FIXEDFILEINFO& fileInfo, DWORD major)
-{
-    switch (major)
-    {
-        case 3:
-            return HIWORD(fileInfo.dwFileVersionMS) == 4 && LOWORD(fileInfo.dwFileVersionMS) == 700;
-        default:
-            return HIWORD(fileInfo.dwFileVersionMS) == major;
-    }
-    return false;
-}
-
 bool IsRuntimeVersionAtLeast(DWORD major)
 {
     VS_FIXEDFILEINFO fileInfo;
@@ -3297,11 +3271,6 @@ BOOL IsServerBuild()
 UINT GetMaxGeneration()
 {
     return InitializeHeapData() ? g_pHeapData->g_max_generation : 0;
-}
-
-UINT GetGcHeapCount()
-{
-    return InitializeHeapData() ? g_pHeapData->HeapCount : 0;
 }
 
 BOOL GetGcStructuresValid()
