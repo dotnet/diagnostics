@@ -6,8 +6,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using SOS.Hosting.DbgEng;
 using SOS.Hosting.DbgEng.Interop;
@@ -112,6 +114,11 @@ namespace SOS.Hosting {
         /// <param name="command">command name</param>
         /// <returns>help text or null if not found or error</returns>
         public string GetHelpText(string command) => _sosLibrary.GetHelpText(command);
+
+        internal bool SourceLinesEnabled => _sosLibrary.SourceLinesEnabled(_client);
+
+        internal bool TryGetClassicSourceLine(IXCLRDataModule module, uint token, uint ilOffset, out string fileName, out int line) =>
+            _sosLibrary.TryGetClassicSourceLine(_client, module, token, ilOffset, out fileName, out line);
 
         #region Reverse PInvoke Implementations
 
@@ -890,6 +897,17 @@ namespace SOS.Hosting {
 
     public static class ComWrapper
     {
+        /// <summary>
+        /// Releases a COM proxy created with <see cref="UniqueComInterfaceMarshaller{T}"/>.
+        /// The owner must call this only once and must not use the proxy afterward.
+        /// </summary>
+        public static void FinalReleaseUniqueProxy(ComObject proxy)
+        {
+            proxy.FinalRelease();
+            // .NET 8 does not suppress the proxy finalizer after releasing its COM references.
+            GC.SuppressFinalize(proxy);
+        }
+
         /// <summary>
         /// Asserts the the reference count doesn't go below 0.
         /// </summary>

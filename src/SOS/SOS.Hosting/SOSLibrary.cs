@@ -5,9 +5,12 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
+using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.Shared;
+using SOS.Hosting.DbgEng.Interop;
 
 namespace SOS.Hosting
 {
@@ -112,6 +115,23 @@ namespace SOS.Hosting
 
         void IDisposable.Dispose() => Uninitialize();
 
+        private static string GetNativeSosFileName()
+        {
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                return "sos.dll";
+            }
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+            {
+                return "libsos.so";
+            }
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+            {
+                return "libsos.dylib";
+            }
+            throw new PlatformNotSupportedException($"Unsupported operating system: {RuntimeInformation.OSDescription}");
+        }
+
         /// <summary>
         /// Loads and initializes the SOS module.
         /// </summary>
@@ -119,24 +139,7 @@ namespace SOS.Hosting
         {
             if (_sosLibrary == IntPtr.Zero)
             {
-                string sos;
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-                {
-                    sos = "sos.dll";
-                }
-                else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                {
-                    sos = "libsos.so";
-                }
-                else if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-                {
-                    sos = "libsos.dylib";
-                }
-                else
-                {
-                    throw new PlatformNotSupportedException($"Unsupported operating system: {RuntimeInformation.OSDescription}");
-                }
-                string sosPath = Path.Combine(SOSPath, sos);
+                string sosPath = Path.Combine(SOSPath, GetNativeSosFileName());
                 try
                 {
                     _sosLibrary = Microsoft.Diagnostics.Runtime.DataTarget.PlatformFunctions.LoadLibrary(sosPath);
@@ -209,6 +212,89 @@ namespace SOS.Hosting
             {
                 Trace.TraceError($"SOS command FAILED 0x{result:X8}");
                 throw new DiagnosticsException(string.Empty);
+            }
+        }
+
+        /// <summary>
+        /// Gets the version of the loaded native SOS binary, rather than the managed host assembly.
+        /// </summary>
+        public unsafe string GetVersionDisplayText()
+        {
+            IntPtr loadedSos = IntPtr.Zero;
+            try
+            {
+                if (!NativeLibrary.TryGetExport(_sosLibrary, "SOSGetVersion", out IntPtr entry))
+                {
+                    // On LLDB, _sosLibrary is libsosplugin (which does not export SOSGetVersion); look up libsos in SOSPath.
+                    string sosPath = Path.Combine(SOSPath, GetNativeSosFileName());
+                    if (!NativeLibrary.TryLoad(sosPath, out loadedSos) ||
+                        !NativeLibrary.TryGetExport(loadedSos, "SOSGetVersion", out entry))
+                    {
+                        Trace.TraceWarning("The native SOS library does not export SOSGetVersion.");
+                        return null;
+                    }
+                }
+
+                VS_FIXEDFILEINFO version = default;
+                IntPtr text;
+                if (((delegate* unmanaged[Stdcall]<VS_FIXEDFILEINFO*, IntPtr*, int>)entry)(&version, &text) != HResult.S_OK)
+                {
+                    return null;
+                }
+                if (text != IntPtr.Zero)
+                {
+                    return Marshal.PtrToStringUTF8(text);
+                }
+
+                string build = (version.dwFileFlags & VS_FF.DEBUG) != 0 ? "debug" : "retail";
+                return $"{version.dwFileVersionMS >> 16}.{version.dwFileVersionMS & 0xFFFF}.{version.dwFileVersionLS >> 16}.{version.dwFileVersionLS & 0xFFFF} {build} build";
+            }
+            finally
+            {
+                if (loadedSos != IntPtr.Zero)
+                {
+                    NativeLibrary.Free(loadedSos);
+                }
+            }
+        }
+
+        internal unsafe bool SourceLinesEnabled(IntPtr client)
+        {
+            if (!NativeLibrary.TryGetExport(_sosLibrary, "SOSGetSourceLineOptions", out IntPtr entry))
+            {
+                return false;
+            }
+            SYMOPT options = default;
+            int hr = ((delegate* unmanaged[Stdcall]<IntPtr, SYMOPT*, int>)entry)(client, &options);
+            return hr >= 0 && (options & SYMOPT.LOAD_LINES) != 0;
+        }
+
+        internal unsafe bool TryGetClassicSourceLine(IntPtr client, IXCLRDataModule module, uint token, uint ilOffset, out string fileName, out int line)
+        {
+            fileName = null;
+            line = 0;
+            if (!NativeLibrary.TryGetExport(_sosLibrary, "SOSGetClassicSourceLine", out IntPtr entry))
+            {
+                return false;
+            }
+            void* nativeModule = ComInterfaceMarshaller<IXCLRDataModule>.ConvertToUnmanaged(module);
+            try
+            {
+                char* buffer = stackalloc char[1024];
+                uint lineNumber = 0;
+                int hr = ((delegate* unmanaged[Stdcall]<IntPtr, void*, uint, uint, uint*, char*, uint, int>)entry)(
+                    client, nativeModule, token, ilOffset, &lineNumber, buffer, 1024);
+                if (hr != 0 || lineNumber == 0)
+                {
+                    return false;
+                }
+                fileName = new string(buffer);
+                line = (int)lineNumber;
+                return true;
+            }
+            finally
+            {
+                ComInterfaceMarshaller<IXCLRDataModule>.Free(nativeModule);
             }
         }
 

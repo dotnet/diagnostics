@@ -97,27 +97,6 @@ DECLARE_HANDLE(OBJECTHANDLE);
 class MethodTable;
 
 #define MD_NOT_YET_LOADED ((DWORD_PTR)-1)
-/*
- * HANDLES
- *
- * The default type of handle is a strong handle.
- *
- */
-#define HNDTYPE_DEFAULT                         HNDTYPE_STRONG
-#define HNDTYPE_WEAK_DEFAULT                    HNDTYPE_WEAK_LONG
-#define HNDTYPE_WEAK_SHORT                      (0)
-#define HNDTYPE_WEAK_LONG                       (1)
-#define HNDTYPE_STRONG                          (2)
-#define HNDTYPE_PINNED                          (3)
-#define HNDTYPE_VARIABLE                        (4)
-#define HNDTYPE_REFCOUNTED                      (5)
-#define HNDTYPE_DEPENDENT                       (6)
-#define HNDTYPE_ASYNCPINNED                     (7)
-#define HNDTYPE_SIZEDREF                        (8)
-#define HNDTYPE_WEAK_WINRT                      (9)
-#define HNDTYPE_WEAK_INTERIOR_POINTER           (10)
-
-
 class BaseObject
 {
     MethodTable    *m_pMethTab;
@@ -1361,23 +1340,16 @@ private:
 BOOL InitializeHeapData();
 BOOL IsServerBuild ();
 UINT GetMaxGeneration();
-UINT GetGcHeapCount();
 BOOL GetGcStructuresValid();
 
 void DisassembleToken(IMetaDataImport* i, DWORD token);
 ULONG GetILSize(DWORD_PTR ilAddr); // REturns 0 if error occurs
-HRESULT DecodeILFromAddress(IMetaDataImport *pImport, TADDR ilAddr);
-void DecodeIL(IMetaDataImport *pImport, BYTE *buffer, ULONG bufSize);
-void DecodeDynamicIL(BYTE *data, ULONG Size, DacpObjectData& tokenArray);
 ULONG DisplayILOperation(const UINT indentCount, BYTE* pBuffer, ULONG position, std::function<void(DWORD)>& func);
 
-bool IsRuntimeVersion(DWORD major);
-bool IsRuntimeVersion(VS_FIXEDFILEINFO& fileInfo, DWORD major);
 bool IsRuntimeVersionAtLeast(DWORD major);
 bool IsRuntimeVersionAtLeast(VS_FIXEDFILEINFO& fileInfo, DWORD major);
 bool CheckBreakingRuntimeChange(int* pVersion = nullptr);
 #ifndef FEATURE_PAL
-BOOL IsRetailBuild (size_t base);
 BOOL GetSOSVersion(VS_FIXEDFILEINFO *pFileInfo);
 #endif
 
@@ -1406,8 +1378,6 @@ void isRetAddr(DWORD_PTR retAddr, DWORD_PTR* whereCalled);
 DWORD_PTR GetValueFromExpression (___in __in_z const char *const str);
 void LoadRuntimeSymbols();
 
-void DomainInfo(DacpAppDomainData* pDomain);
-void AssemblyInfo(DacpAssemblyData* pAssembly);
 
 size_t GetNumComponents(TADDR obj);
 
@@ -1552,33 +1522,6 @@ struct DumpArrayFlags
 
 HRESULT GetMTOfObject(TADDR obj, TADDR *mt);
 
-struct GCHandleStatistics
-{
-    HeapStat hs;
-
-    DWORD strongHandleCount;
-    DWORD pinnedHandleCount;
-    DWORD asyncPinnedHandleCount;
-    DWORD refCntHandleCount;
-    DWORD weakLongHandleCount;
-    DWORD weakShortHandleCount;
-    DWORD variableCount;
-    DWORD sizedRefCount;
-    DWORD dependentCount;
-    DWORD weakWinRTHandleCount;
-    DWORD weakInteriorPointerHandleCount;
-    DWORD unknownHandleCount;
-    GCHandleStatistics()
-        : strongHandleCount(0), pinnedHandleCount(0), asyncPinnedHandleCount(0), refCntHandleCount(0),
-          weakLongHandleCount(0), weakShortHandleCount(0), variableCount(0), sizedRefCount(0),
-          dependentCount(0), weakWinRTHandleCount(0), weakInteriorPointerHandleCount(0), unknownHandleCount(0)
-    {}
-    ~GCHandleStatistics()
-    {
-        hs.Delete();
-    }
-};
-
 BOOL IsSameModuleName (const char *str1, const char *str2);
 BOOL IsModule (DWORD_PTR moduleAddr);
 BOOL IsMethodDesc (DWORD_PTR value);
@@ -1588,7 +1531,6 @@ BOOL IsObjectArray (DWORD_PTR objPointer);
 BOOL IsObjectArray (DacpObjectData *pData);
 BOOL IsDerivedFrom(CLRDATA_ADDRESS mtObj, __in_z LPCWSTR baseString);
 BOOL IsDerivedFrom(CLRDATA_ADDRESS mtObj, DWORD_PTR modulePtr, mdTypeDef typeDef);
-BOOL TryGetMethodDescriptorForDelegate(CLRDATA_ADDRESS delegateAddr, CLRDATA_ADDRESS* pMD);
 
 #ifdef FEATURE_PAL
 void FlushMetadataRegions();
@@ -1618,9 +1560,6 @@ struct strobjInfo
     DWORD   m_StringLength;
 };
 
-CLRDATA_ADDRESS GetAppDomainForMT(CLRDATA_ADDRESS mtPtr);
-CLRDATA_ADDRESS GetAppDomain(CLRDATA_ADDRESS objPtr);
-
 BOOL IsMTForFreeObj(DWORD_PTR pMT);
 
 enum ARGTYPE {COBOOL,COSIZE_T,COHEX,COSTRING};
@@ -1640,8 +1579,6 @@ struct CMDValue
 BOOL GetCMDOption(const char *string, CMDOption *option, size_t nOption,
                   CMDValue *arg, size_t maxArg, size_t *nArg);
 
-void DumpMDInfo(DWORD_PTR dwStartAddr, CLRDATA_ADDRESS dwRequestedIP = 0, BOOL fStackTraceFormat = FALSE);
-void DumpMDInfoFromMethodDescData(DacpMethodDescData * pMethodDescData, BOOL fStackTraceFormat);
 void GetDomainList(DWORD_PTR *&domainList, int &numDomain);
 HRESULT GetThreadList(DWORD_PTR **threadList, int *numThread);
 CLRDATA_ADDRESS GetCurrentManagedThread(); // returns current managed thread if any
@@ -1873,15 +1810,6 @@ public:
 
 };
 
-enum GetSignatureStringResults
-{
-    GSS_SUCCESS,
-    GSS_ERROR,
-    GSS_INSUFFICIENT_DATA,
-};
-
-GetSignatureStringResults GetMethodSignatureString (PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, DWORD_PTR dwModuleAddr, CQuickBytes *sigString);
-GetSignatureStringResults GetSignatureString (PCCOR_SIGNATURE pbSigBlob, ULONG ulSigBlob, DWORD_PTR dwModuleAddr, CQuickBytes *sigString);
 void GetMethodName(mdMethodDef methodDef, IMetaDataImport * pImport, CQuickBytes *fullName);
 
 #ifndef _TARGET_WIN64_

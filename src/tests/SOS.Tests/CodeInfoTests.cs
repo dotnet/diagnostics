@@ -40,17 +40,23 @@ public sealed class CodeInfoTests
         // JIT additionally emits a "cloned finally" with an empty clause range, so assert on the real one
         // rather than an exact count.)
         EEMatch lockHolder = Method(target, config.Flavor, "LockHolder");
+        ulong codeStart = lockHolder.JittedCodeAddress!.Value;
         EhInfoResult eh = target.EhInfo(lockHolder.MethodDesc!.Value);
         Assert.Contains("LockHolder", eh.MethodName, StringComparison.Ordinal);
         Assert.NotEmpty(eh.Clauses);
         Assert.Contains(eh.Clauses, c =>
             c.Kind.Contains("FINALLY", StringComparison.Ordinal) &&
+            c.ClauseStart >= codeStart &&
             c.ClauseEnd > c.ClauseStart &&
+            c.HandlerStart >= codeStart &&
             c.HandlerEnd > c.HandlerStart);
 
         // ehinfo accepts an IP and resolves to the same MethodDesc.
-        EhInfoResult byIp = target.EhInfo(lockHolder.JittedCodeAddress!.Value);
+        EhInfoResult byIp = target.EhInfo(codeStart);
         Assert.Equal(lockHolder.MethodDesc.Value, byIp.MethodDesc);
+
+        target.Sos($"ehinfo /d {lockHolder.MethodDesc.Value:x}").AssertContains("MethodDesc:");
+        target.Sos("ehinfo 1").AssertContains("00000001 is not a MethodDesc");
     }
 
     [SosTheory]
