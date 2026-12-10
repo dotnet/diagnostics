@@ -168,6 +168,12 @@ DbgEngServices::QueryInterface(
         AddRef();
         return S_OK;
     }
+    else if (InterfaceId == __uuidof(IDebuggerDumpService))
+    {
+        *Interface = static_cast<IDebuggerDumpService*>(this);
+        AddRef();
+        return S_OK;
+    }
     else if (InterfaceId == __uuidof(IDebugEventCallbacks))
     {
         *Interface = static_cast<IDebugEventCallbacks*>(this);
@@ -475,6 +481,30 @@ DbgEngServices::VirtualUnwind(
     PBYTE context)
 {
     return E_NOTIMPL;
+}
+
+HRESULT STDMETHODCALLTYPE
+DbgEngServices::IsMinidumpSafeModeEnabled()
+{
+    if (!g_InMinidumpSafeMode)
+    {
+        return S_FALSE;
+    }
+
+    ULONG debugClass = 0;
+    ULONG qualifier = 0;
+    if (SUCCEEDED(m_control->GetDebuggeeType(&debugClass, &qualifier)) &&
+        qualifier == DEBUG_DUMP_SMALL)
+    {
+        ULONG flags = 0;
+        if (SUCCEEDED(m_control->GetDumpFormatFlags(&flags)) &&
+            (flags & DEBUG_FORMAT_USER_SMALL_FULL_MEMORY) == 0)
+        {
+            return S_OK;
+        }
+    }
+
+    return S_FALSE;
 }
 
 HRESULT STDMETHODCALLTYPE

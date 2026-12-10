@@ -24,6 +24,11 @@ public sealed class DumpAssemblyCommand(IServiceProvider services, RuntimeWrappe
 
     public override unsafe void Invoke()
     {
+        if (WarnIfMinidumpSafeMode())
+        {
+            return;
+        }
+
         if (!TryParseAddressOrExpression(Address, out ulong address) || address == 0)
         {
             throw new DiagnosticsException($"Invalid Assembly {Address}");

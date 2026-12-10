@@ -40,6 +40,11 @@ public sealed class DumpModuleCommand(IServiceProvider services, RuntimeWrapper 
 
     public override unsafe void Invoke()
     {
+        if (WarnIfMinidumpSafeMode())
+        {
+            return;
+        }
+
         if (Address == null)
         {
             throw new DiagnosticsException("Usage: DumpModule [-mt] <Module Address>");
