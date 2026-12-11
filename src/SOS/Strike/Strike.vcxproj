@@ -390,10 +390,6 @@
     <ClCompile Include="clrma\thread.cpp" />
     <ClCompile Include="clrma\managedanalysis.cpp" />
     <ClCompile Include="dbgengservices.cpp" />
-    <ClCompile Include="disasm.cpp" />
-    <ClCompile Include="disasmARM.cpp" />
-    <ClCompile Include="disasmLOONGARCH64.cpp" />
-    <ClCompile Include="disasmRISCV64.cpp" />
     <ClCompile Include="dllsext.cpp" />
     <ClCompile Include="eeheap.cpp" />
     <ClCompile Include="ExpressionNode.cpp" />
@@ -405,7 +401,6 @@
     <ClCompile Include="platform\hostimpl.cpp" />
     <ClCompile Include="platform\runtimeimpl.cpp" />
     <ClCompile Include="platform\targetimpl.cpp" />
-    <ClCompile Include="sildasm.cpp" />
     <ClCompile Include="sos.cpp" />
     <ClCompile Include="sosextensions.cpp" />
     <ClCompile Include="strike.cpp" />
@@ -416,8 +411,6 @@
     <None Include="sos.def" />
     <None Include="sos_unixexports.src" />
     <ResourceCompile Include="Native.rc" />
-    <ClCompile Include="disasmX86.cpp" />
-    <ClCompile Include="disasmARM64.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="clrma\exception.h" />

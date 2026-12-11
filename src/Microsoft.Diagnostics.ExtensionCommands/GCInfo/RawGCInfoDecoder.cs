@@ -21,7 +21,14 @@ namespace Microsoft.Diagnostics.ExtensionCommands;
 /// </summary>
 internal static class RawGCInfoDecoder
 {
-    public static void Dump(IConsoleService console, IMemoryService memory, Architecture architecture, ulong gcInfoAddress, uint gcVersion)
+    public static uint GetGCInfoVersion(IRuntime runtimeInfo) => runtimeInfo.RuntimeVersion?.Major switch
+    {
+        >= 11 => 5,
+        >= 10 => 4,
+        _ => 3,
+    };
+
+    public static void Dump(IConsoleService console, IMemoryService memory, Architecture architecture, ulong gcInfoAddress, uint gcVersion, bool printHeader = true)
     {
         Target target = new(memory, gcInfoAddress, architecture);
         TargetPointer pointer = new(gcInfoAddress);
@@ -56,7 +63,7 @@ internal static class RawGCInfoDecoder
             return;
         }
 
-        GCInfoFormatter.Write(console, architecture, data);
+        GCInfoFormatter.Write(console, architecture, data, printHeader);
     }
 
     private static unsafe GCInfoData BuildGCInfoData(IGCInfoDecoder decoder)

@@ -162,7 +162,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("clrmodules", "Lists the managed modules in the process.");
     g_services->AddManagedCommand("clrstack", "Provides a stack trace of managed code only.");
     g_services->AddManagedCommand("clrthreads", "Lists the managed threads running.");
-    g_services->AddCommand("clru", new sosCommand("u"), "Displays an annotated disassembly of a managed method.");
+    g_services->AddManagedCommand("clru", "Displays an annotated disassembly of a managed method.");
     g_services->AddManagedCommand("crashinfo", "Displays the Native AOT crash info.");
     g_services->AddCommand("dbgout", new sosCommand("dbgout"), "Enables/disables (-off) internal SOS logging.");
     g_services->AddManagedCommand("dumpalc", "Displays details about a collectible AssemblyLoadContext to which the specified object is loaded.");

@@ -110,52 +110,12 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
         private void DecodeMethodBody(ulong address, Func<uint, string?>? resolveToken)
         {
-            Span<byte> headerBytes = stackalloc byte[12];
-            ReadMemory(address, headerBytes[..1]);
-            bool fat = (headerBytes[0] & 3) == 3;
-            if (fat)
-            {
-                ReadMemory(address, headerBytes);
-            }
-            SosIlDecoder.Header header = SosIlDecoder.Header.Read(fat ? headerBytes : headerBytes[..1]);
-            int bodySize = header.CodeSize;
-            if (bodySize > MaxBodySize - header.Size)
-            {
-                throw new DiagnosticsException("IL method body exceeds the supported size.");
-            }
-            ulong codeAddress = AddOffset(address, header.Size);
-            byte[] code = new byte[bodySize];
-            ReadMemory(codeAddress, code);
-
-            List<SosIlDecoder.ExceptionRegion> regions = new();
-            if (header.HasSections)
-            {
-                ulong endOfCode = AddOffset(codeAddress, bodySize);
-                ulong sectionAddress = AddOffset(endOfCode, (int)((4 - (endOfCode & 3)) & 3));
-                Span<byte> sectionHeader = stackalloc byte[4];
-                SosIlDecoder.Section section;
-                do
-                {
-                    Console.CancellationToken.ThrowIfCancellationRequested();
-                    ReadMemory(sectionAddress, sectionHeader);
-                    section = SosIlDecoder.Section.Read(sectionHeader);
-                    if (sectionAddress - address + (uint)section.Size > MaxBodySize)
-                    {
-                        throw new DiagnosticsException("IL method sections exceed the supported size.");
-                    }
-                    if (section.IsExceptionTable)
-                    {
-                        byte[] bytes = new byte[section.Size];
-                        ReadMemory(sectionAddress, bytes);
-                        section.ReadRegions(bytes, code.Length, regions);
-                    }
-                    sectionAddress = AddOffset(sectionAddress, (section.Size + 3) & ~3);
-                }
-                while (section.HasMoreSections);
-            }
-
+            SosIlDecoder.MethodBody body = SosIlDecoder.ReadMethodBody(memory, address, Console.CancellationToken);
             WriteLine($"ilAddr = {FormatAddress(address)}");
-            SosIlDecoder.Decode(code, resolveToken, regions, WriteLine, Console.CancellationToken);
+            foreach (SosIlDecoder.DecodedLine line in SosIlDecoder.Decode(body.Code, resolveToken, body.Regions, Console.CancellationToken))
+            {
+                WriteLine(line.Text);
+            }
         }
 
         private void DecodeDynamicBody(ulong address, DacpObjectData obj)
@@ -192,7 +152,10 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             WriteLine("in parenthesis. You can also look at the token table yourself, by");
             WriteLine($"running \"{prefix}dumparray {FormatAddress(items)}\".");
             WriteLine();
-            SosIlDecoder.Decode(bytes, token => ResolveDynamicToken(fields, tokenArray, token), [], WriteLine, Console.CancellationToken);
+            foreach (SosIlDecoder.DecodedLine line in SosIlDecoder.Decode(bytes, token => ResolveDynamicToken(fields, tokenArray, token), [], Console.CancellationToken))
+            {
+                WriteLine(line.Text);
+            }
         }
 
         private unsafe string ResolveDynamicToken(DacObjectRenderer fields, DacpObjectData tokens, uint token)

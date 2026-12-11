@@ -15,7 +15,6 @@ SOSStatus
 SOSFlush
 runtimes
 SuppressJitOptimization
-u
 
 SOSInitializeByHost
 SOSUninitializeByHost
