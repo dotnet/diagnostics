@@ -98,8 +98,6 @@ public abstract class LldbHostBase : IDebuggerHost, IDiagnosticHost
         // symbols.enable-external-lookup false: keep target creation hermetic. LLDB's default external
         // lookup can spend many minutes probing debuginfod servers even when the dump, executable, and
         // matching DAC are all local.
-        // target.parallel-module-load false: work around an upstream LLDB deadlock when loading core
-        // dumps with many modules in parallel (https://github.com/dotnet/diagnostics/issues/5837).
         psi.ArgumentList.Add("--no-lldbinit");
         psi.ArgumentList.Add("-o");
         psi.ArgumentList.Add("settings set target.disable-aslr false");
@@ -107,8 +105,13 @@ public abstract class LldbHostBase : IDebuggerHost, IDiagnosticHost
         psi.ArgumentList.Add("settings set interpreter.prompt-on-quit false");
         psi.ArgumentList.Add("-o");
         psi.ArgumentList.Add("settings set symbols.enable-external-lookup false");
-        psi.ArgumentList.Add("-o");
-        psi.ArgumentList.Add("settings set target.parallel-module-load false");
+        if (OperatingSystem.IsLinux())
+        {
+            // Work around an upstream LLDB deadlock when loading core dumps with many modules in parallel
+            // (https://github.com/dotnet/diagnostics/issues/5837). Apple LLDB does not define this setting.
+            psi.ArgumentList.Add("-o");
+            psi.ArgumentList.Add("settings set target.parallel-module-load false");
+        }
         psi.ArgumentList.Add("-o");
         psi.ArgumentList.Add($"command script import {helper}");
 
