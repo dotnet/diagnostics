@@ -29,4 +29,14 @@ public static unsafe class NativeDebugControlExtensions
         endOffset = offset;
         return false;
     }
+
+    public static int GetLastEventThreadIndex(this INativeDebugControl control, out uint threadIndex)
+    {
+        uint eventType = 0;
+        uint processId = 0;
+        uint index = uint.MaxValue;
+        int hr = control.GetLastEventInformation(&eventType, &processId, &index, null, 0, null, null, 0, null);
+        threadIndex = index;
+        return hr;
+    }
 }

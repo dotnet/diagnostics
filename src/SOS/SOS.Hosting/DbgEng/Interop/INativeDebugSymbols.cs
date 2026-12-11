@@ -18,5 +18,22 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] unsafe int GetOffsetByName(byte* name, out ulong offset);
         [PreserveSig] int Reserved09();
         [PreserveSig] unsafe int GetLineByOffset(ulong offset, out uint line, byte* buffer, uint bufferSize, out uint size, out ulong displacement);
+        [PreserveSig] int Reserved11();
+        [PreserveSig] int Reserved12();
+        [PreserveSig] int Reserved13();
+        [PreserveSig] int Reserved14();
+        [PreserveSig] int GetModuleByOffset(ulong offset, uint startIndex, out uint index, out ulong baseAddress);
+        [PreserveSig] unsafe int GetModuleNames(
+            uint index,
+            ulong baseAddress,
+            byte* imageNameBuffer,
+            uint imageNameBufferSize,
+            uint* imageNameSize,
+            byte* moduleNameBuffer,
+            uint moduleNameBufferSize,
+            uint* moduleNameSize,
+            byte* loadedImageNameBuffer,
+            uint loadedImageNameBufferSize,
+            uint* loadedImageNameSize);
     }
 }

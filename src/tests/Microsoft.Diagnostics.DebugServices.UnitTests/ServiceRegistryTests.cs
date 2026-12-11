@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.ExtensionCommands;
 using Microsoft.Diagnostics.Runtime;
@@ -134,6 +135,24 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 provider => Assert.Equal(typeof(Action<LayoutManager>), provider.Type));
             Assert.Equal("registry", Assert.Throws<ArgumentNullException>(() => new SOSHostingModule().RegisterServices(null)).ParamName);
             Assert.Equal("registry", Assert.Throws<ArgumentNullException>(() => new AnalysisModule().RegisterServices(null)).ParamName);
+        }
+
+        [Fact]
+        public void ClrmaModuleRegistersExpectedServicesAndCommands()
+        {
+            RecordingRegistry registry = new();
+            ClrmaModule module = new();
+            module.RegisterServices(registry);
+
+            Assert.Single(registry.Services);
+            Assert.Contains((ServiceScope.Global, typeof(ClrmaConfiguration)), registry.Services.Keys);
+            Assert.Equal("registry", Assert.Throws<ArgumentNullException>(() => module.RegisterServices(null)).ParamName);
+
+            CommandService commands = new();
+            module.RegisterCommands(commands);
+            Assert.Contains(commands.Commands, cmd => cmd.name == "clrma");
+            Assert.Contains(commands.Commands, cmd => cmd.name == "clrmaconfig");
+            Assert.Equal("commandService", Assert.Throws<ArgumentNullException>(() => module.RegisterCommands(null)).ParamName);
         }
 
         [Theory]

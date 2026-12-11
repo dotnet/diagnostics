@@ -591,7 +591,7 @@ public sealed partial class ClrNotificationTests
         public int Reserved91() => throw new NotImplementedException();
         public int Reserved92() => throw new NotImplementedException();
         public int Reserved93() => throw new NotImplementedException();
-        public int Reserved94() => throw new NotImplementedException();
+        public int GetLastEventInformation(uint* type, uint* processId, uint* threadId, void* extraInformation, uint extraInformationSize, uint* extraInformationUsed, byte* description, uint descriptionSize, uint* descriptionUsed) => throw new NotImplementedException();
     }
 
     private sealed unsafe class FakeLldbServices(List<string> commands) : INativeLldbServices

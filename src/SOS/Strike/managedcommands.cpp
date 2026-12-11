@@ -68,6 +68,28 @@ DECLARE_API(WatsonBuckets)
 }
 #endif // !FEATURE_PAL
 
+DECLARE_API(clrma)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("clrma", args);
+}
+
+DECLARE_API(clrmaconfig)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("clrmaconfig", args);
+}
+
+HRESULT CLRMACreateInstance(void** ppCLRMA)
+{
+    return GetHostServices() != nullptr ? NativeAotClrmaCreateInstance(ppCLRMA) : E_NOTIMPL;
+}
+
+HRESULT CLRMAReleaseInstance()
+{
+    return NativeAotClrmaReleaseInstance();
+}
+
 DECLARE_API(Threads)
 {
     INIT_API_EXT();

@@ -18,6 +18,7 @@
   <ItemGroup>
     <!-- Do not propagate RuntimeIdentifier to managed dependencies; duplicate graph nodes would race writing the same non-RID build outputs. -->
     <ProjectReference Include="..\SOS.Extensions\SOS.Extensions.csproj" GlobalPropertiesToRemove="RuntimeIdentifier" />
+    <UnmanagedEntryPointsAssembly Include="SOS.Extensions" />
   </ItemGroup>
 
   <Import Project="$(RepoRoot)src\cdac\toolAot.targets" />
