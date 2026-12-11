@@ -17,6 +17,12 @@ internal static class SOSTestSkips
             config.CoreVersion == CoreVersion.Net8 &&
             config.Flavor == Flavor.SingleFile,
             "https://github.com/dotnet/aspnetcore/issues/54899: .NET 8 Windows ARM64 single-file ASP.NET Core apps crash with AccessViolationException.");
+        Assert.SkipWhen(
+            OperatingSystem.IsMacOS() &&
+            RuntimeInformation.ProcessArchitecture == Architecture.Arm64 &&
+            config.Host == Host.Lldb &&
+            config.CoreVersion <= CoreVersion.Net10,
+            "https://github.com/dotnet/runtime/pull/131962: macOS ARM64 createdump dumps before .NET 11 do not emit LLDB-compatible thread IDs.");
     }
 
     internal static void SkipFindRootsNotifications(TestConfig config)
