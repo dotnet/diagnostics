@@ -9,7 +9,7 @@ namespace SOS.Hosting.DbgEng.Interop
 {
     [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
     [Guid("5182e668-105e-416e-ad92-24ef800424ba")]
-    public partial interface INativeDebugControl
+    public unsafe partial interface INativeDebugControl
     {
         // Reserved methods preserve the dbgeng.h vtable layout. Do not call them.
         [PreserveSig] int Reserved03();
@@ -75,7 +75,7 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] int Reserved63();
         [PreserveSig] int Reserved64();
         [PreserveSig] int Reserved65();
-        [PreserveSig] int Reserved66();
+        [PreserveSig] unsafe int Execute(DEBUG_OUTCTL outputControl, byte* command, DEBUG_EXECUTE flags);
         [PreserveSig] int Reserved67();
         [PreserveSig] int Reserved68();
         [PreserveSig] int Reserved69();
@@ -90,16 +90,16 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] int Reserved78();
         [PreserveSig] int Reserved79();
         [PreserveSig] int Reserved80();
-        [PreserveSig] int Reserved81();
+        [PreserveSig] int GetNumberEventFilters(out uint specificEvents, out uint specificExceptions, out uint arbitraryExceptions);
         [PreserveSig] int Reserved82();
-        [PreserveSig] int Reserved83();
-        [PreserveSig] int Reserved84();
+        [PreserveSig] unsafe int GetEventFilterCommand(uint index, byte* buffer, int bufferSize, out uint commandSize);
+        [PreserveSig] unsafe int SetEventFilterCommand(uint index, byte* command);
         [PreserveSig] int Reserved85();
         [PreserveSig] int Reserved86();
         [PreserveSig] int Reserved87();
         [PreserveSig] int Reserved88();
-        [PreserveSig] int Reserved89();
-        [PreserveSig] int Reserved90();
+        [PreserveSig] unsafe int GetExceptionFilterParameters(uint count, uint* codes, uint start, DEBUG_EXCEPTION_FILTER_PARAMETERS* parameters);
+        [PreserveSig] unsafe int SetExceptionFilterParameters(uint count, DEBUG_EXCEPTION_FILTER_PARAMETERS* parameters);
         [PreserveSig] int Reserved91();
         [PreserveSig] int Reserved92();
         [PreserveSig] int Reserved93();

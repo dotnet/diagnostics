@@ -92,6 +92,11 @@ internal static class DacExtensions
             : null;
     }
 
+    public static unsafe string? GetModuleSimpleName(this ISOSDacInterface dac, ClrDataAddress moduleAddress) =>
+        dac.TryGetClrModule(moduleAddress, out IXCLRDataModule? dataModule)
+            ? ReadDacString((count, buffer, needed) => dataModule.GetName(count, needed, buffer))
+            : null;
+
     public static unsafe string? GetModuleName(this ISOSDacInterface dac, DacpModuleData module, IModuleService modules, OSPlatform targetOS, int pointerSize)
     {
         if (module.PEAssembly == 0)
@@ -148,6 +153,104 @@ internal static class DacExtensions
 
         module = null;
         return false;
+    }
+
+    public static unsafe bool TryGetModuleAddress(this IXCLRDataModule module, out ClrDataAddress moduleAddress)
+    {
+        const uint GetModulePtrRequest = 0xf0000000; // DACDATAMODULEPRIV_REQUEST_GET_MODULEPTR
+        DacpGetModuleAddress data = default;
+        if (module.Request(GetModulePtrRequest, 0, null, (uint)sizeof(DacpGetModuleAddress), (byte*)&data) >= 0)
+        {
+            moduleAddress = data.ModulePtr;
+            return moduleAddress != 0;
+        }
+
+        moduleAddress = 0;
+        return false;
+    }
+
+    public static unsafe List<ClrDataAddress> EnumerateAppDomains(this ISOSDacInterface dac)
+    {
+        List<ClrDataAddress> domains = [];
+        DacpAppDomainStoreData storeData = default;
+        if (dac.GetAppDomainStoreData(&storeData) != 0)
+        {
+            return domains;
+        }
+
+        if ((ulong)storeData.systemDomain != 0)
+        {
+            domains.Add(storeData.systemDomain);
+        }
+        if ((ulong)storeData.sharedDomain != 0)
+        {
+            domains.Add(storeData.sharedDomain);
+        }
+
+        if (storeData.DomainCount > 0)
+        {
+            ClrDataAddress[] appDomains = new ClrDataAddress[storeData.DomainCount];
+            uint needed = 0;
+            if (dac.GetAppDomainList((uint)storeData.DomainCount, appDomains, &needed) == 0)
+            {
+                for (int i = 0; i < Math.Min((int)needed, appDomains.Length); i++)
+                {
+                    domains.Add(appDomains[i]);
+                }
+            }
+        }
+
+        return domains;
+    }
+
+    public static unsafe List<ClrDataAddress> EnumerateAssemblies(this ISOSDacInterface dac, ClrDataAddress appDomain)
+    {
+        DacpAppDomainData domainData = default;
+        if (dac.GetAppDomainData(appDomain, &domainData) != 0 || domainData.AssemblyCount <= 0)
+        {
+            return [];
+        }
+
+        ClrDataAddress[] assemblies = new ClrDataAddress[domainData.AssemblyCount];
+        int needed = 0;
+        if (dac.GetAssemblyList(domainData.AppDomainPtr, domainData.AssemblyCount, assemblies, &needed) != 0 || needed <= 0)
+        {
+            return [];
+        }
+
+        int count = Math.Min(needed, assemblies.Length);
+        List<ClrDataAddress> result = new(count);
+        for (int i = 0; i < count; i++)
+        {
+            result.Add(assemblies[i]);
+        }
+
+        return result;
+    }
+
+    public static unsafe List<ClrDataAddress> EnumerateModules(this ISOSDacInterface dac, ClrDataAddress appDomain, ClrDataAddress assembly)
+    {
+        DacpAssemblyData asmData = default;
+        if (dac.GetAssemblyData(appDomain, assembly, &asmData) != 0 || asmData.ModuleCount == 0)
+        {
+            return [];
+        }
+
+        ClrDataAddress[] modules = new ClrDataAddress[asmData.ModuleCount];
+        uint needed = 0;
+        if (dac.GetAssemblyModuleList(asmData.AssemblyPtr, asmData.ModuleCount, modules, &needed) != 0 || needed == 0)
+        {
+            return [];
+        }
+
+        int count = (int)Math.Min(needed, (uint)modules.Length);
+        List<ClrDataAddress> result = new(count);
+        for (int i = 0; i < count; i++)
+        {
+            result.Add(modules[i]);
+        }
+
+        return result;
     }
 
     private static unsafe bool TryGetDeclaredInstanceFieldAddress(ISOSDacInterface dac, IMemoryService memory, ulong address, ulong methodTable, string name, out ulong value, out ulong parentMethodTable)

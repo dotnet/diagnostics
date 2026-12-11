@@ -38,8 +38,8 @@ Examining CLR data structures      Diagnostic Utilities
 -----------------------------      -----------------------------
 DumpDomain (dumpdomain)            VerifyHeap
 Name2EE (name2ee)                  DumpLog (dumplog)
-SyncBlk (syncblk)                  SuppressJitOptimization
-DumpMT (dumpmt)                    FindAppDomain          
+SyncBlk (syncblk)                  FindAppDomain
+DumpMT (dumpmt)                    
 DumpClass (dumpclass)
 DumpMD (dumpmd)
 DumpModule (dumpmodule)

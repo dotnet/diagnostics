@@ -97,6 +97,7 @@ public sealed class ChildEngineClient : ILiveDebuggerHost, IStartupDiagnosticHos
         {
             psi.Environment["DOTNET_ROOT"] = RepoLayout.DotnetTestRoot;
             psi.Environment["DOTNET_ROOT(x86)"] = RepoLayout.DotnetTestRoot;
+            psi.Environment[$"DOTNET_ROOT_{RepoLayout.TargetArch.ToUpperInvariant()}"] = RepoLayout.DotnetTestRoot;
             psi.Environment["DOTNET_MULTILEVEL_LOOKUP"] = "0";
         }
 

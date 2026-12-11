@@ -90,13 +90,43 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
         return TryGetSourceLine(method, sourceIp, out fileName, out line);
     }
 
+    public bool TryResolveSequencePoint(IXCLRDataModule module, string filePath, int lineNumber, out uint methodToken, out uint ilOffset)
+    {
+        methodToken = 0;
+        ilOffset = 0;
+        if (!TryGetSymbolFile(module, out ISymbolFile? pdb) || pdb is null)
+        {
+            return false;
+        }
+
+        if (!pdb.ResolveSequencePoint(filePath, lineNumber, out int token, out int offset))
+        {
+            return false;
+        }
+
+        methodToken = (uint)token;
+        ilOffset = (uint)offset;
+        return true;
+    }
+
     private unsafe bool TryGetSourceLine(IXCLRDataMethodInstance method, ClrDataAddress ip, [NotNullWhen(true)] out string? fileName, out int line)
     {
         fileName = null;
         line = 0;
-        uint flags = 0;
         if (!DacMethodLocation.TryGetILLocation(method, ip, runtimeInfo.RuntimeVersion, out IXCLRDataModule? module, out uint token, out uint offset) ||
-            module.GetFlags(&flags) != 0 || (flags & DynamicModuleFlag) != 0)
+            !TryGetSymbolFile(module, out ISymbolFile? pdb) || pdb is null)
+        {
+            return false;
+        }
+
+        return pdb.GetSourceLineByILOffset((int)token, offset, out line, out fileName) && line != 0 && fileName is not null;
+    }
+
+    private unsafe bool TryGetSymbolFile(IXCLRDataModule module, out ISymbolFile? pdb)
+    {
+        pdb = null;
+        uint flags = 0;
+        if (module.GetFlags(&flags) != 0 || (flags & DynamicModuleFlag) != 0)
         {
             return false;
         }
@@ -113,7 +143,7 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
             return false;
         }
 
-        if (!_symbolCache.TryGetValue(cacheKey, out ISymbolFile? pdb))
+        if (!_symbolCache.TryGetValue(cacheKey, out pdb))
         {
             _symbolChangeRegistration ??= symbols.OnChangeEvent.Register(ClearCache);
             pdb = OpenPortableSymbols(modulePath, data) ??
@@ -121,7 +151,7 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
             _symbolCache[cacheKey] = pdb;
         }
 
-        return pdb is not null && pdb.GetSourceLineByILOffset((int)token, offset, out line, out fileName) && line != 0 && fileName is not null;
+        return pdb is not null;
     }
 
     private ISymbolFile? OpenPortableSymbols(string modulePath, DacpGetModuleData data) =>

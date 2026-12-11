@@ -260,11 +260,20 @@ namespace SOS.Extensions
                 // Add all the global services to the global service container
                 serviceContainer.AddService<SOSLibrary.ISOSModule>(this);
                 serviceContainer.AddService<SOSHost.INativeDebugger>(DebuggerServices);
+
+                // Optional SOS-defined interfaces implemented by the native debugger adapters.
                 DebuggerComService<INativeDebuggerExpressionService>.Register(serviceContainer, iunk);
                 DebuggerComService<INativeDebuggerDumpService>.Register(serviceContainer, iunk);
+                // DbgEng interfaces forwarded by DbgEngServices to its IDebugClient.
+                // The live event service borrows this client and owns the child client it creates.
+                DebuggerComService<INativeDebugClient>.Register(serviceContainer, iunk);
                 DebuggerComService<INativeDebugControl>.Register(serviceContainer, iunk);
                 DebuggerComService<INativeDebugSymbols>.Register(serviceContainer, iunk);
+
+                // ILLDBServices is implemented by the LLDB plugin, not by DbgEng.
                 DebuggerComService<INativeLldbServices>.Register(serviceContainer, iunk);
+                DebuggerComService<INativeLldbServices2>.Register(serviceContainer, iunk);
+
                 serviceContainer.AddService<ICommandService>(_commandService);
                 serviceContainer.AddService<ISymbolService>(_symbolService);
                 serviceContainer.AddService<IConsoleService>(fileLoggingConsoleService);
