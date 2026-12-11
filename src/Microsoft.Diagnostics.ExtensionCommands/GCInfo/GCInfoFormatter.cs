@@ -226,7 +226,12 @@ internal static class GCInfoFormatter
             events.Sort(static (a, b) =>
             {
                 int cmp = a.Offset.CompareTo(b.Offset);
-                return cmp != 0 ? cmp : a.Type.CompareTo(b.Type);
+                if (cmp != 0)
+                {
+                    return cmp;
+                }
+                cmp = a.Type.CompareTo(b.Type);
+                return cmp != 0 ? cmp : a.SlotIndex.CompareTo(b.SlotIndex);
             });
 
             uint lastOffset = uint.MaxValue;
