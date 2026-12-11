@@ -20,8 +20,13 @@ extern HMODULE g_hInstance;
 
 extern void TraceHostingError(PCSTR format, ...);
 
+typedef HRESULT (*ClrmaCreateInstanceDelegate)(void** ppCLRMA);
+typedef HRESULT (*ClrmaReleaseInstanceDelegate)();
+
 bool g_hostingInitialized = false;
 static ExtensionsInitializeDelegate g_extensionsInitializeFunc = nullptr;
+static ClrmaCreateInstanceDelegate g_clrmaCreateInstanceFunc = nullptr;
+static ClrmaReleaseInstanceDelegate g_clrmaReleaseInstanceFunc = nullptr;
 
 static HRESULT LoadNativeAotExtensions(std::string& sosModulePath)
 {
@@ -76,6 +81,8 @@ static HRESULT LoadNativeAotExtensions(std::string& sosModulePath)
         return E_FAIL;
     }
     g_extensionsInitializeFunc = (ExtensionsInitializeDelegate)dlsym(extensionsLibrary, "SOSInitializeExtensions");
+    g_clrmaCreateInstanceFunc = (ClrmaCreateInstanceDelegate)dlsym(extensionsLibrary, "CLRMACreateInstance");
+    g_clrmaReleaseInstanceFunc = (ClrmaReleaseInstanceDelegate)dlsym(extensionsLibrary, "CLRMAReleaseInstance");
 #else
     HMODULE extensionsLibrary = LoadLibraryA(extensionsPath.c_str());
     if (extensionsLibrary == nullptr)
@@ -84,6 +91,8 @@ static HRESULT LoadNativeAotExtensions(std::string& sosModulePath)
         return HRESULT_FROM_WIN32(GetLastError());
     }
     g_extensionsInitializeFunc = (ExtensionsInitializeDelegate)GetProcAddress(extensionsLibrary, "SOSInitializeExtensions");
+    g_clrmaCreateInstanceFunc = (ClrmaCreateInstanceDelegate)GetProcAddress(extensionsLibrary, "CLRMACreateInstance");
+    g_clrmaReleaseInstanceFunc = (ClrmaReleaseInstanceDelegate)GetProcAddress(extensionsLibrary, "CLRMAReleaseInstance");
 #endif
 
     if (g_extensionsInitializeFunc == nullptr)
@@ -115,4 +124,14 @@ HRESULT InitializeHosting()
 
     g_hostingInitialized = true;
     return S_OK;
+}
+
+HRESULT NativeAotClrmaCreateInstance(void** ppCLRMA)
+{
+    return g_clrmaCreateInstanceFunc != nullptr ? g_clrmaCreateInstanceFunc(ppCLRMA) : E_NOTIMPL;
+}
+
+HRESULT NativeAotClrmaReleaseInstance()
+{
+    return g_clrmaReleaseInstanceFunc != nullptr ? g_clrmaReleaseInstanceFunc() : S_OK;
 }

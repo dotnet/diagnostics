@@ -10,6 +10,7 @@
                       ReferenceOutputAssembly="false"
                       Targets="Publish" />
 
+    <ProjectReference Include="Microsoft.Diagnostics.Clrma/Microsoft.Diagnostics.Clrma.csproj" />
     <ProjectReference Include="Microsoft.Diagnostics.DebugServices/Microsoft.Diagnostics.DebugServices.csproj" />
     <ProjectReference Include="Microsoft.Diagnostics.DebugServices.Implementation/Microsoft.Diagnostics.DebugServices.Implementation.csproj" />
     <ProjectReference Include="Microsoft.Diagnostics.ExtensionCommands/Microsoft.Diagnostics.ExtensionCommands.csproj" />

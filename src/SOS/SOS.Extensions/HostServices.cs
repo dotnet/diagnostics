@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.ExtensionCommands;
@@ -246,6 +247,7 @@ namespace SOS.Extensions
                 // Register the default modules
                 _host.ServiceManager.RegisterModule(new SOSHostingModule());
                 _host.ServiceManager.RegisterModule(new AnalysisModule());
+                _host.ServiceManager.RegisterModule(new ClrmaModule());
 
                 foreach (IDiagnosticsModule module in _additionalModules)
                 {
@@ -269,6 +271,8 @@ namespace SOS.Extensions
                 DebuggerComService<INativeDebugClient>.Register(serviceContainer, iunk);
                 DebuggerComService<INativeDebugControl>.Register(serviceContainer, iunk);
                 DebuggerComService<INativeDebugSymbols>.Register(serviceContainer, iunk);
+                DebuggerComService<INativeDebugSymbols3>.Register(serviceContainer, iunk);
+                DebuggerComService<INativeDebugSystemObjects>.Register(serviceContainer, iunk);
 
                 // ILLDBServices is implemented by the LLDB plugin, not by DbgEng.
                 DebuggerComService<INativeLldbServices>.Register(serviceContainer, iunk);

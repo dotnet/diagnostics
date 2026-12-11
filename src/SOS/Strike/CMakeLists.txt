@@ -89,10 +89,6 @@ if (CLR_CMAKE_HOST_WIN32)
     vm.cpp
     WatchCmd.cpp
     Native.rc
-    clrma/clrma.cpp
-    clrma/managedanalysis.cpp
-    clrma/exception.cpp
-    clrma/thread.cpp
     platform/datatarget.cpp
     platform/hostimpl.cpp
     platform/targetimpl.cpp
@@ -151,10 +147,6 @@ else(CLR_CMAKE_HOST_WIN32)
     sos.cpp
     sosextensions.cpp
     util.cpp
-    clrma/clrma.cpp
-    clrma/managedanalysis.cpp
-    clrma/exception.cpp
-    clrma/thread.cpp
     platform/datatarget.cpp
     platform/hostimpl.cpp
     platform/targetimpl.cpp
