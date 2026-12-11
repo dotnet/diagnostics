@@ -90,7 +90,7 @@ namespace Microsoft.Diagnostics.DebugServices
         }
 
         /// <summary>
-        /// Return a pointer sized value from the address.
+        /// Read a complete target-sized pointer from the address.
         /// </summary>
         /// <param name="memoryService">memory service instance</param>
         /// <param name="address">address to read</param>
@@ -100,7 +100,7 @@ namespace Microsoft.Diagnostics.DebugServices
         {
             int pointerSize = memoryService.PointerSize;
             Span<byte> buffer = stackalloc byte[pointerSize];
-            if (memoryService.ReadMemory(address, buffer, out int bytesRead))
+            if (memoryService.ReadMemory(address, buffer, out int bytesRead) && bytesRead == pointerSize)
             {
                 switch (pointerSize)
                 {

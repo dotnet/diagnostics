@@ -42,6 +42,78 @@ public sealed class PrintExceptionTests
             [TargetCatalog.Overflow],
             liveness: Liveness.AllValid);
 
+    public static TheoryData<TestConfig> CcwMatrix { get; } =
+        TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.Core | Flavor.Framework, Host.Cdb);
+
+    public static TheoryData<TestConfig> FrameworkFullDumpMatrix { get; } =
+        TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.Framework, Host.Cdb, dumpKind: DumpKind.Full);
+
+    [WindowsTheory]
+    [MemberData(nameof(FrameworkFullDumpMatrix))]
+    public async Task PrintException_WindowsExports(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+        using IDisposable session = target.AcquireDebuggerSession();
+
+        ulong address = target.Sos("printexception")["Exception object"].AsUInt64(Sos.Hex);
+        foreach (string name in new[] { "PrintException", "pe", "printexception", "Printexception" })
+        {
+            SosOutput actual = target.Execute($"!sos.{name} {address:x}");
+            Assert.Equal(address, actual["Exception object"].AsUInt64(Sos.Hex));
+            Assert.Equal("System.InvalidOperationException", actual["Exception type"]);
+        }
+    }
+
+    [WindowsTheory]
+    [MemberData(nameof(FrameworkFullDumpMatrix))]
+    public async Task PrintException_SecurityExceptionDetails(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+
+        const string ExceptionType = "System.Security.SecurityException";
+        ulong address = target.FirstObjectOfExactType(ExceptionType);
+        SosOutput pe = target.Sos($"pe {address:x}");
+        Assert.Equal(ExceptionType, pe["Exception type"]);
+        Assert.NotEmpty(pe["Message"].Value);
+        AssertFrameSequence(pe, ["NestedExceptionTest.Program.DemandUnmanagedCode"]);
+        pe.AssertContains("SecurityException Message:");
+        int details = pe.Text.IndexOf("SecurityException Message:", StringComparison.Ordinal);
+        Assert.Contains("UnmanagedCode", pe.Text[details..]);
+    }
+
+    [WindowsTheory]
+    [MemberData(nameof(FrameworkFullDumpMatrix))]
+    public async Task PrintException_RejectsInvalidObjects(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+
+        target.Sos("pe 1").AssertContains("Invalid exception object: 0000000000000001");
+
+        ulong address = target.FirstObjectOfExactType("System.String");
+        target.Sos($"pe {address:x}").AssertContains("Not a valid exception object");
+    }
+
+    [WindowsTheory]
+    [MemberData(nameof(CcwMatrix))]
+    public async Task PrintException_FromCcw(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+        using IDisposable session = target.AcquireDebuggerSession();
+
+        ulong exception = target.FindUniqueObject("NestedExceptionTest.ComExposedException");
+        ulong wrapper = target.Sos($"dumpobj {exception:x}")["CCW"].AsUInt64(Sos.Hex);
+        Assert.NotEqual(0UL, wrapper);
+
+        SosOutput fromWrapper = target.Sos($"pe -ccw {wrapper:x}");
+        Assert.Equal(exception, fromWrapper["Exception object"].AsUInt64(Sos.Hex));
+        Assert.Equal("NestedExceptionTest.ComExposedException", fromWrapper["Exception type"]);
+        Assert.Equal("COM-exposed exception", fromWrapper["Message"]);
+    }
+
     [SosTheory]
     [MemberData(nameof(NestedMatrix))]
     public async Task PrintException_Structure(TestConfig config)
@@ -56,6 +128,10 @@ public sealed class PrintExceptionTests
         Assert.NotEmpty(pe["InnerException"].Value); // this is present because we are looking at exception with a nested exception
         pe.AssertContains("StackTrace (generated):");
         AssertFrameSequence(pe, ["NestedExceptionTest.Program.Main"]);
+        if (config.Host == Host.Cdb && config.Flavor == Flavor.Core)
+        {
+            pe.AssertContains("NestedExceptionTest!NestedExceptionTest.Program.Main");
+        }
 
         pe["HResult"].AssertValid(Sos.Hex);
         pe.AssertContains("There are nested exceptions on this thread");
@@ -106,12 +182,14 @@ public sealed class PrintExceptionTests
         Assert.Equal(0x80131509u, pe.Field("HResult").AsUInt32(Sos.Hex));
 
         ulong innerExceptionAddr = pe["InnerException"].Extract(Sos.Addr);
-        SosOutput inner = target.Sos($"printexception {innerExceptionAddr:x}");
+        SosOutput inner = target.Sos($"pe {innerExceptionAddr:x}");
         Assert.Equal("System.FormatException", inner["Exception type"]);
         Assert.Equal("Bad format exception, inner", inner["Message"]);
         Assert.Equal("<none>", inner["InnerException"]);
         Assert.Equal(0x80131537u, inner.Field("HResult").AsUInt32(Sos.Hex));
         AssertFrameSequence(inner, ["NestedExceptionTest.Program.Main"]);
+
+        target.Sos("printexception /d").AssertContains("System.InvalidOperationException");
     }
 
     [SosTheory]

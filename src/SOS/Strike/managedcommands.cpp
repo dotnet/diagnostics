@@ -24,6 +24,18 @@ DECLARE_API(DumpStackObjects)
     return ExecuteManagedOnlyCommand("dumpstackobjects", args);
 }
 
+DECLARE_API(Threads)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("clrthreads", args);
+}
+
+DECLARE_API(PrintException)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("printexception", args);
+}
+
 DECLARE_API(EEHeap)
 {
     INIT_API_EXT();

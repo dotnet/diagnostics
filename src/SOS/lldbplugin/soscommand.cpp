@@ -161,7 +161,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("assemblies", "Lists the managed modules in the process.");
     g_services->AddManagedCommand("clrmodules", "Lists the managed modules in the process.");
     g_services->AddCommand("clrstack", new sosCommand("ClrStack"), "Provides a stack trace of managed code only.");
-    g_services->AddCommand("clrthreads", new sosCommand("Threads"), "Lists the managed threads running.");
+    g_services->AddManagedCommand("clrthreads", "Lists the managed threads running.");
     g_services->AddCommand("clru", new sosCommand("u"), "Displays an annotated disassembly of a managed method.");
     g_services->AddManagedCommand("crashinfo", "Displays the Native AOT crash info.");
     g_services->AddCommand("dbgout", new sosCommand("dbgout"), "Enables/disables (-off) internal SOS logging.");
@@ -215,8 +215,8 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("name2ee", "Displays the MethodTable structure and EEClass structure for the specified type or method in the specified module.");
     g_services->AddManagedCommand("objsize", "Displays the size of the specified object.");
     g_services->AddManagedCommand("pathto", "Displays the GC path from <root> to <target>.");
-    g_services->AddCommand("pe", new sosCommand("PrintException"), "Displays and formats fields of any object derived from the Exception class at the specified address.");
-    g_services->AddCommand("printexception", new sosCommand("PrintException"), "Displays and formats fields of any object derived from the Exception class at the specified address.");
+    g_services->AddManagedCommand("pe", "Displays and formats fields of any object derived from the Exception class at the specified address.");
+    g_services->AddManagedCommand("printexception", "Displays and formats fields of any object derived from the Exception class at the specified address.");
     g_services->AddCommand("runtimes", new sosCommand("runtimes"), "Lists the runtimes in the target or change the default runtime.");
     g_services->AddCommand("stoponcatch", new sosCommand("StopOnCatch"), "Target process will break the next time a managed exception is caught during execution.");
     g_services->AddCommand("setclrpath", new sosCommand("SetClrPath"), "Sets the path to load the runtime DAC/DBI files.");

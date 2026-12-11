@@ -14,4 +14,7 @@ public:
 
     // Returns S_OK when the current target is a minidump without full memory.
     virtual HRESULT STDMETHODCALLTYPE IsMinidump() = 0;
+
+    // Returns S_OK when the current target is a kernel-mode debugging session.
+    virtual HRESULT STDMETHODCALLTYPE IsKernelMode() = 0;
 };

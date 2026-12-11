@@ -13,7 +13,6 @@ enummem
 FindRoots
 GCInfo
 Help
-PrintException
 runtimes
 StopOnCatch
 SetClrPath
@@ -21,7 +20,6 @@ SOSStatus
 SOSFlush
 runtimes
 SuppressJitOptimization
-Threads
 u
 
 SOSInitializeByHost

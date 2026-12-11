@@ -14,6 +14,8 @@ namespace Microsoft.Diagnostics.ExtensionCommands;
 
 public abstract class SosDacCommandBase : CommandBase
 {
+    private const int SupportedDacLayoutVersion = 5; // SOS_BREAKING_CHANGE_VERSION in sospriv.h
+
     private readonly RuntimeWrapper _runtime;
     private ISOSDacInterface? _dac;
     private int? _pointerSize;
@@ -34,6 +36,14 @@ public abstract class SosDacCommandBase : CommandBase
     private protected ulong AsDacAddress(ulong address) => ClrDataAddressHelpers.ToClrDataAddress(address, TargetPointerSize);
 
     private protected ulong AsTargetAddress(ulong address) => ClrDataAddressHelpers.ToTargetAddress(address, TargetPointerSize);
+
+    private protected void CheckDacLayoutVersion()
+    {
+        if (Dac is ISOSDacInterface9 dac9 && dac9.GetBreakingChangeVersion() > SupportedDacLayoutVersion)
+        {
+            throw new DiagnosticsException("SOS needs to be upgraded for this version of the runtime. Some commands may not work correctly.");
+        }
+    }
 
     private protected bool WarnIfMinidumpSafeMode()
     {

@@ -504,8 +504,15 @@ DbgEngServices::IsMinidump()
             return S_OK;
         }
     }
-
     return S_FALSE;
+}
+
+HRESULT STDMETHODCALLTYPE
+DbgEngServices::IsKernelMode()
+{
+    ULONG debugClass = 0;
+    ULONG qualifier = 0;
+    return SUCCEEDED(m_control->GetDebuggeeType(&debugClass, &qualifier)) && debugClass == DEBUG_CLASS_KERNEL ? S_OK : S_FALSE;
 }
 
 HRESULT STDMETHODCALLTYPE
