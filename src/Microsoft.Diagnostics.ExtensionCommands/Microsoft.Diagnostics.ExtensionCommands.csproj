@@ -2,8 +2,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>$(NetCoreAppMinTargetFramework)</TargetFramework>
+    <CDacSourceRoot>$(MSBuildThisFileDirectory)..\cdac\runtime\src\native\managed\cdac</CDacSourceRoot>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <NoWarn>;1591;1701;CS8600;CA1845;CA2249</NoWarn>
+    <NoWarn>;1591;1701;CS8600;CA1845;CA2249;CS1570;CS1587;CS8632</NoWarn>
     <Description>Diagnostics extension commands</Description>
     <IsPackable>true</IsPackable>
     <PackageTags>Diagnostic</PackageTags>
@@ -26,6 +27,22 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)..\Microsoft.Diagnostics.DebugServices.Implementation\RuntimeInfo.cs" Link="Host\RuntimeInfo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\Microsoft.Diagnostics.DebugServices.Implementation\PathUtilities.cs" Link="Shared\PathUtilities.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Abstractions\Contracts\IGCInfo.cs" Link="GCInfo\CDac\IGCInfo.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\IGCInfoDecoder.cs" Link="GCInfo\CDac\IGCInfoDecoder.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\GCInfoDecoder.cs" Link="GCInfo\CDac\GCInfoDecoder.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\PlatformTraits\IGCInfoTraits.cs" Link="GCInfo\CDac\PlatformTraits\IGCInfoTraits.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\PlatformTraits\AMD64GCInfoTraits.cs" Link="GCInfo\CDac\PlatformTraits\AMD64GCInfoTraits.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\PlatformTraits\ARM64GCInfoTraits.cs" Link="GCInfo\CDac\PlatformTraits\ARM64GCInfoTraits.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\PlatformTraits\ARMGCInfoTraits.cs" Link="GCInfo\CDac\PlatformTraits\ARMGCInfoTraits.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\PlatformTraits\LoongArch64GCInfoTraits.cs" Link="GCInfo\CDac\PlatformTraits\LoongArch64GCInfoTraits.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\PlatformTraits\RISCV64GCInfoTraits.cs" Link="GCInfo\CDac\PlatformTraits\RISCV64GCInfoTraits.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\X86\CallPattern.cs" Link="GCInfo\CDac\X86\CallPattern.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\X86\GCArgTable.cs" Link="GCInfo\CDac\X86\GCArgTable.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\X86\GCInfo.cs" Link="GCInfo\CDac\X86\GCInfo.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\X86\GCInfoTargetExtensions.cs" Link="GCInfo\CDac\X86\GCInfoTargetExtensions.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\X86\GCTransition.cs" Link="GCInfo\CDac\X86\GCTransition.cs" />
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Contracts\Contracts\GCInfo\X86\InfoHdr.cs" Link="GCInfo\CDac\X86\InfoHdr.cs" />
+    <Compile Include="$(CDacSourceRoot)\..\..\..\coreclr\tools\aot\ILCompiler.Reflection.ReadyToRun\NativeReader.cs" Link="GCInfo\CDac\NativeReader.cs" />
   </ItemGroup>
 
   <ItemGroup>
