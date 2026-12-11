@@ -269,35 +269,6 @@ namespace SOS.Hosting
             return hr >= 0 && (options & SYMOPT.LOAD_LINES) != 0;
         }
 
-        internal unsafe bool TryGetClassicSourceLine(IntPtr client, IXCLRDataModule module, uint token, uint ilOffset, out string fileName, out int line)
-        {
-            fileName = null;
-            line = 0;
-            if (!NativeLibrary.TryGetExport(_sosLibrary, "SOSGetClassicSourceLine", out IntPtr entry))
-            {
-                return false;
-            }
-            void* nativeModule = ComInterfaceMarshaller<IXCLRDataModule>.ConvertToUnmanaged(module);
-            try
-            {
-                char* buffer = stackalloc char[1024];
-                uint lineNumber = 0;
-                int hr = ((delegate* unmanaged[Stdcall]<IntPtr, void*, uint, uint, uint*, char*, uint, int>)entry)(
-                    client, nativeModule, token, ilOffset, &lineNumber, buffer, 1024);
-                if (hr != 0 || lineNumber == 0)
-                {
-                    return false;
-                }
-                fileName = new string(buffer);
-                line = (int)lineNumber;
-                return true;
-            }
-            finally
-            {
-                ComInterfaceMarshaller<IXCLRDataModule>.Free(nativeModule);
-            }
-        }
-
         public string GetHelpText(string command)
         {
             string helpText;

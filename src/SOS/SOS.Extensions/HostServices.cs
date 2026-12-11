@@ -410,7 +410,7 @@ namespace SOS.Extensions
             }
             try
             {
-                _commandService.Execute(commandName, commandArguments, string.Equals(commandName, "help", StringComparison.OrdinalIgnoreCase) ?  _contextServiceFromDebuggerServices.Services : _servicesWithManagedOnlyFilter);
+                _commandService.Execute(commandName.ToLowerInvariant(), commandArguments, string.Equals(commandName, "help", StringComparison.OrdinalIgnoreCase) ?  _contextServiceFromDebuggerServices.Services : _servicesWithManagedOnlyFilter);
             }
             catch (Exception ex)
             {
