@@ -157,7 +157,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddCommand("sos", new sosCommand(nullptr), "Executes various coreclr debugging commands. Use the syntax 'sos <command - name> <args>'. For more information, see 'soshelp'.");
     g_services->AddCommand("ext", new sosCommand(nullptr), "Executes various coreclr debugging commands. Use the syntax 'sos <command - name> <args>'. For more information, see 'soshelp'.");
     g_services->AddManagedCommand("analyzeoom", "Provides a stack trace of managed code only.");
-    g_services->AddCommand("bpmd", new sosCommand("bpmd"), "Creates a breakpoint at the specified managed method in the specified module.");
+    g_services->AddManagedCommand("bpmd", "Creates a breakpoint at the specified managed method in the specified module.");
     g_services->AddManagedCommand("assemblies", "Lists the managed modules in the process.");
     g_services->AddManagedCommand("clrmodules", "Lists the managed modules in the process.");
     g_services->AddManagedCommand("clrstack", "Provides a stack trace of managed code only.");
@@ -198,7 +198,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("ehinfo", "Displays the exception handling blocks in a JIT-ed method.");
     g_services->AddManagedCommand("finalizequeue", "Displays all objects registered for finalization.");
     g_services->AddManagedCommand("findappdomain", "Attempts to resolve the AppDomain of a GC object.");
-    g_services->AddCommand("findroots", new sosCommand("FindRoots"), "Finds and displays object roots across GC collections.");
+    g_services->AddManagedCommand("findroots", "Finds and displays object roots across GC collections.");
     g_services->AddManagedCommand("gchandles", "Displays statistics about garbage collector handles in the process.");
     g_services->AddManagedCommand("gcheapstat", "Displays statistics about garbage collector.");
     g_services->AddManagedCommand("gcinfo", "Displays info JIT GC encoding for a method.");
@@ -220,7 +220,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("pe", "Displays and formats fields of any object derived from the Exception class at the specified address.");
     g_services->AddManagedCommand("printexception", "Displays and formats fields of any object derived from the Exception class at the specified address.");
     g_services->AddCommand("runtimes", new sosCommand("runtimes"), "Lists the runtimes in the target or change the default runtime.");
-    g_services->AddCommand("stoponcatch", new sosCommand("StopOnCatch"), "Target process will break the next time a managed exception is caught during execution.");
+    g_services->AddManagedCommand("stoponcatch", "Target process will break the next time a managed exception is caught during execution.");
     g_services->AddCommand("setclrpath", new sosCommand("SetClrPath"), "Sets the path to load the runtime DAC/DBI files.");
     g_services->AddManagedCommand("setsymbolserver", "Enables the symbol server support ");
     g_services->AddCommand("soshelp", new sosCommand("Help"), "Displays all available commands when no parameter is specified, or displays detailed help information about the specified command: 'soshelp <command>'.");

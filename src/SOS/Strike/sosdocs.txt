@@ -50,7 +50,7 @@ DumpAssembly                       DumpLog
 DumpSigElem                        VMMap
 DumpSig                            VMStat
 RCWCleanupList                     MinidumpMode 
-DumpIL                             SuppressJitOptimization
+DumpIL                             
 DumpRCW                            
 DumpCCW                            
                                    

@@ -498,6 +498,27 @@ DECLARE_API(GCHandleLeaks)
     return ExecuteManagedOnlyCommand("gchandleleaks", args);
 }
 
+DECLARE_API(StopOnCatch)
+{
+    INIT_API_EXT();
+    MINIDUMP_NOT_SUPPORTED();
+    return ExecuteManagedOnlyCommand("stoponcatch", args);
+}
+
+DECLARE_API(FindRoots)
+{
+    INIT_API_EXT();
+    MINIDUMP_NOT_SUPPORTED();
+    return ExecuteManagedOnlyCommand("findroots", args);
+}
+
+DECLARE_API(bpmd)
+{
+    INIT_API_EXT();
+    MINIDUMP_NOT_SUPPORTED();
+    return ExecuteManagedOnlyCommand("bpmd", args);
+}
+
 typedef HRESULT (*PFN_COMMAND)(PDEBUG_CLIENT client, PCSTR args);
 
 //
