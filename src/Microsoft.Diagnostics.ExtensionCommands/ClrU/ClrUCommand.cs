@@ -176,7 +176,7 @@ public sealed class ClrUCommand(
             interleavers.Add(sourceLineInterleaver);
         }
 
-        if (DisplayIL && ilMap is { Length: > 0 })
+        if (DisplayIL && ilMap is { Length: > 0 } && (mdData.MDToken & 0x00ffffff) != 0)
         {
             if (ILInterleaver.TryCreate(Dac, memory, mdData, ilMap, pointerSize, Console.CancellationToken, out ILInterleaver? ilInterleaver))
             {

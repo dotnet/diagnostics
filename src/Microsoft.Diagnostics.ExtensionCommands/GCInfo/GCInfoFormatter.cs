@@ -54,70 +54,12 @@ internal static class GCInfoFormatter
         return table is not null && registerNumber < (uint)table.Length ? table[registerNumber] : "???";
     }
 
-    public static void Write(IConsoleService console, Architecture architecture, GCInfoData gcInfo)
+    public static void Write(IConsoleService console, Architecture architecture, GCInfoData gcInfo, bool printHeader = true)
     {
         SOSGCInfoHeader header = gcInfo.Header;
-        console.WriteLine($"Prolog size: {header.PrologSize}");
-
-        if (header.GSCookieIsPresent != 0)
+        if (printHeader)
         {
-            console.WriteLine($"GS cookie: caller.sp{FormatSignedHex(header.GSCookieStackSlot)}");
-            console.WriteLine($"GS cookie valid range: [{header.GSCookieValidRangeStart:x};{header.GSCookieValidRangeEnd:x})");
-        }
-        else if (gcInfo.HasX86Info && gcInfo.X86Header.GSCookieBase != 0)
-        {
-            string cookieBase = gcInfo.X86Header.GSCookieBase switch
-            {
-                1 => "caller.sp",
-                2 => "initial.sp",
-                _ => "???",
-            };
-            console.WriteLine($"GS cookie: {cookieBase}{FormatSignedHex(gcInfo.X86Header.GSCookieOffset)}");
-            console.WriteLine($"GS cookie valid range: [{gcInfo.X86Header.GSCookieValidRangeStart:x};{gcInfo.X86Header.GSCookieValidRangeEnd:x})");
-        }
-        else
-        {
-            console.WriteLine("GS cookie: <none>");
-        }
-
-        console.WriteLine(header.PSPSymIsPresent != 0
-            ? $"PSPSym: caller.sp{FormatSignedHex(header.PSPSymStackSlot)}"
-            : "PSPSym: <none>");
-
-        console.WriteLine(header.GenericsInstContextIsPresent != 0
-            ? $"Generics inst context: caller.sp{FormatSignedHex(header.GenericsInstContextStackSlot)}"
-            : "Generics inst context: <none>");
-
-        console.WriteLine(header.PSPSymIsPresent != 0
-            ? $"PSP slot: caller.sp{FormatSignedHex(header.PSPSymStackSlot)}"
-            : "PSP slot: <none>");
-
-        if (header.GenericsInstContextIsPresent != 0)
-        {
-            string kindStr = header.GenericsInstContextKind switch
-            {
-                1 => "GENERIC_PARAM_CONTEXT_METHODDESC",
-                2 => "GENERIC_PARAM_CONTEXT_METHODHANDLE",
-                _ => "GENERIC_PARAM_CONTEXT_THIS",
-            };
-            console.WriteLine($"GenericInst slot: caller.sp{FormatSignedHex(header.GenericsInstContextStackSlot)} ({kindStr})");
-        }
-        else
-        {
-            console.WriteLine("GenericInst slot: <none>");
-        }
-
-        console.WriteLine($"Varargs: {(header.IsVarArg != 0 ? 1 : 0)}");
-        console.WriteLine(header.StackBaseRegister != 0xFFFFFFFF
-            ? $"Frame pointer: {GetRegisterName(architecture, header.StackBaseRegister)}"
-            : "Frame pointer: <none>");
-        console.WriteLine($"Wants Report Only Leaf: {(header.WantsReportOnlyLeaf != 0 ? 1 : 0)}");
-        console.WriteLine($"Size of parameter area: {header.SizeOfStackParameterArea:x}");
-        console.WriteLine($"Code size: {header.CodeSize:x}");
-
-        if (gcInfo.HasX86Info)
-        {
-            WriteX86Header(console, architecture, gcInfo);
+            WriteHeader(console, architecture, gcInfo);
         }
 
         string frameRegName = header.StackBaseRegister != 0xFFFFFFFF
@@ -298,6 +240,73 @@ internal static class GCInfoFormatter
             {
                 console.WriteLine();
             }
+        }
+    }
+
+    private static void WriteHeader(IConsoleService console, Architecture architecture, GCInfoData gcInfo)
+    {
+        SOSGCInfoHeader header = gcInfo.Header;
+        console.WriteLine($"Prolog size: {header.PrologSize}");
+
+        if (header.GSCookieIsPresent != 0)
+        {
+            console.WriteLine($"GS cookie: caller.sp{FormatSignedHex(header.GSCookieStackSlot)}");
+            console.WriteLine($"GS cookie valid range: [{header.GSCookieValidRangeStart:x};{header.GSCookieValidRangeEnd:x})");
+        }
+        else if (gcInfo.HasX86Info && gcInfo.X86Header.GSCookieBase != 0)
+        {
+            string cookieBase = gcInfo.X86Header.GSCookieBase switch
+            {
+                1 => "caller.sp",
+                2 => "initial.sp",
+                _ => "???",
+            };
+            console.WriteLine($"GS cookie: {cookieBase}{FormatSignedHex(gcInfo.X86Header.GSCookieOffset)}");
+            console.WriteLine($"GS cookie valid range: [{gcInfo.X86Header.GSCookieValidRangeStart:x};{gcInfo.X86Header.GSCookieValidRangeEnd:x})");
+        }
+        else
+        {
+            console.WriteLine("GS cookie: <none>");
+        }
+
+        console.WriteLine(header.PSPSymIsPresent != 0
+            ? $"PSPSym: caller.sp{FormatSignedHex(header.PSPSymStackSlot)}"
+            : "PSPSym: <none>");
+
+        console.WriteLine(header.GenericsInstContextIsPresent != 0
+            ? $"Generics inst context: caller.sp{FormatSignedHex(header.GenericsInstContextStackSlot)}"
+            : "Generics inst context: <none>");
+
+        console.WriteLine(header.PSPSymIsPresent != 0
+            ? $"PSP slot: caller.sp{FormatSignedHex(header.PSPSymStackSlot)}"
+            : "PSP slot: <none>");
+
+        if (header.GenericsInstContextIsPresent != 0)
+        {
+            string kindStr = header.GenericsInstContextKind switch
+            {
+                1 => "GENERIC_PARAM_CONTEXT_METHODDESC",
+                2 => "GENERIC_PARAM_CONTEXT_METHODHANDLE",
+                _ => "GENERIC_PARAM_CONTEXT_THIS",
+            };
+            console.WriteLine($"GenericInst slot: caller.sp{FormatSignedHex(header.GenericsInstContextStackSlot)} ({kindStr})");
+        }
+        else
+        {
+            console.WriteLine("GenericInst slot: <none>");
+        }
+
+        console.WriteLine($"Varargs: {(header.IsVarArg != 0 ? 1 : 0)}");
+        console.WriteLine(header.StackBaseRegister != 0xFFFFFFFF
+            ? $"Frame pointer: {GetRegisterName(architecture, header.StackBaseRegister)}"
+            : "Frame pointer: <none>");
+        console.WriteLine($"Wants Report Only Leaf: {(header.WantsReportOnlyLeaf != 0 ? 1 : 0)}");
+        console.WriteLine($"Size of parameter area: {header.SizeOfStackParameterArea:x}");
+        console.WriteLine($"Code size: {header.CodeSize:x}");
+
+        if (gcInfo.HasX86Info)
+        {
+            WriteX86Header(console, architecture, gcInfo);
         }
     }
 
