@@ -106,22 +106,6 @@ public sealed class GCInfoCommand(
             }
         }
 
-        ulong methodSize = codeHeader.MethodSize;
-        if (methodSize > ((ulong)int.MaxValue - 40) / 2)
-        {
-            WriteLine("<integer overflow>");
-            return;
-        }
-
-        int tableSize = (int)(methodSize * 2 + 40);
-        byte[] table = new byte[tableSize];
-        ulong gcInfoTargetAddr = AsTargetAddress(codeHeader.GCInfo);
-        if (!memory.ReadMemory(gcInfoTargetAddr, table, out int bytesRead) || bytesRead == 0)
-        {
-            WriteLine($"Could not read memory {FormatDacAddress(codeHeader.GCInfo, memory.PointerSize, upperCase)}");
-            return;
-        }
-
         uint gcInfoVersion = runtimeInfo.RuntimeVersion?.Major switch
         {
             >= 11 => 5,
@@ -129,6 +113,6 @@ public sealed class GCInfoCommand(
             _ => 3,
         };
 
-        RawGCInfoDecoder.Dump(Console, target.Architecture, table.AsSpan(0, bytesRead), gcInfoVersion);
+        RawGCInfoDecoder.Dump(Console, memory, target.Architecture, AsTargetAddress(codeHeader.GCInfo), gcInfoVersion);
     }
 }
