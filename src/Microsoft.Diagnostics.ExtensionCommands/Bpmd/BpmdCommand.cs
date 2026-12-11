@@ -10,7 +10,7 @@ using Microsoft.Diagnostics.DebugServices;
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
 [Command(Name = "bpmd", Aliases = ["BPMD"], Help = "Creates a breakpoint at the specified managed method in the specified module.")]
-internal sealed class BpmdCommand(IServiceProvider services, ITarget? target = null, BpmdService? bpmd = null) : CommandBase(services)
+public sealed class BpmdCommand(IServiceProvider services, ITarget? target = null) : CommandBase(services)
 {
     [Option<string>(Name = "-md", Help = "MethodDesc pointer in hexadecimal.")]
     public string? MethodDesc { get; set; }
@@ -39,6 +39,7 @@ internal sealed class BpmdCommand(IServiceProvider services, ITarget? target = n
             return;
         }
 
+        BpmdService? bpmd = Services.GetService<BpmdService>();
         if (bpmd is null)
         {
             throw new DiagnosticsException("bpmd requires a live DbgEng or LLDB target.");
