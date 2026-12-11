@@ -34,6 +34,8 @@ public sealed class DiagnosticCommandTests
         Host.Cdb | Host.DotnetDump);
     public static TheoryData<TestConfig> ClrmaExceptionMatrix =>
         TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.AllValid, Host.DotnetDump, dumpKind: DumpKind.All);
+    public static TheoryData<TestConfig> WatsonBucketsMatrix =>
+        TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.AllValid, Host.Cdb | Host.DotnetDump, dumpKind: DumpKind.All);
 
     [SosTheory]
     [MemberData(nameof(Matrix))]
@@ -166,7 +168,7 @@ public sealed class DiagnosticCommandTests
     }
 
     [SosTheory]
-    [MemberData(nameof(ClrmaExceptionMatrix))]
+    [MemberData(nameof(WatsonBucketsMatrix))]
     public async Task WatsonBuckets_ReportsExceptionBuckets(TestConfig config)
     {
         using Target target = await Targets.GetTargetAsync(config);
@@ -179,7 +181,11 @@ public sealed class DiagnosticCommandTests
             return;
         }
 
-        if (config.DumpKind == DumpKind.Heap && !(config.Flavor == Flavor.SingleFile && config.CoreVersion == CoreVersion.Net8))
+        // Mini dumps omit managed heap/exception metadata needed to populate Watson buckets, and
+        // .NET 8 single-file dumps can lack the PE metadata required by DAC bucket resolution.
+        bool expectBuckets = config.DumpKind is DumpKind.Heap or DumpKind.Full
+            && !(config.Flavor == Flavor.SingleFile && config.CoreVersion == CoreVersion.Net8);
+        if (expectBuckets)
         {
             output.AssertContains("Watson Bucket parameters:");
             output.AssertContains("b1: NestedExceptionTest");
