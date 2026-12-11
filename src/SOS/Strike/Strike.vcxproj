@@ -385,10 +385,6 @@
     </ProjectReference>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="clrma\exception.cpp" />
-    <ClCompile Include="clrma\clrma.cpp" />
-    <ClCompile Include="clrma\thread.cpp" />
-    <ClCompile Include="clrma\managedanalysis.cpp" />
     <ClCompile Include="dbgengservices.cpp" />
     <ClCompile Include="dllsext.cpp" />
     <ClCompile Include="eeheap.cpp" />
@@ -413,9 +409,6 @@
     <ResourceCompile Include="Native.rc" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="clrma\exception.h" />
-    <ClInclude Include="clrma\thread.h" />
-    <ClInclude Include="clrma\managedanalysis.h" />
     <ClInclude Include="data.h" />
     <ClInclude Include="dbgengservices.h" />
     <ClInclude Include="disasm.h" />
