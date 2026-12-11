@@ -42,7 +42,7 @@ namespace Microsoft.Diagnostics.Tools.Dump
             }
             try
             {
-                CommandService.Execute(command, arguments, Services);
+                CommandService.Execute(command.ToLowerInvariant(), arguments, Services);
             }
             catch (CommandNotFoundException)
             {

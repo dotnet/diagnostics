@@ -41,7 +41,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
         private readonly Dictionary<ulong, ISymbolFile?> _symbolCache = new();
 
-        public void WriteStack(uint threadId, int contextSize, uint contextFlags, uint frameCount)
+        public unsafe void WriteStack(uint threadId, int contextSize, uint contextFlags, uint frameCount)
         {
             if (runtime.GetCorDebugProcess(out ICorDebugProcess process) < 0 || process is null)
             {
@@ -73,7 +73,10 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             int width = memory.PointerSize * 2;
             console.WriteLine($"{"Child SP".PadRight(width)} {"IP".PadRight(width)} Call Site");
 
-            byte[] context = new byte[contextSize];
+            // DT_CONTEXT on x64 requires 16-byte alignment (e.g., movaps in libmscordbi.so on Linux x64).
+            void* alignedContext = NativeMemory.AlignedAlloc((nuint)contextSize, 16);
+            Span<byte> context = new(alignedContext, contextSize);
+            context.Clear();
             int currentFrame = -1;
             uint printedFrames = 0;
 
@@ -159,6 +162,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             }
             finally
             {
+                NativeMemory.AlignedFree(alignedContext);
                 foreach (ISymbolFile? pdb in _symbolCache.Values)
                 {
                     (pdb as IDisposable)?.Dispose();
@@ -977,10 +981,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                     TryOpenModuleSymbols(moduleName, baseAddress, size, metadata, !isFileLayout);
             }
 
-            if (symbolFile is not null)
-            {
-                _symbolCache[baseAddress] = symbolFile;
-            }
+            _symbolCache[baseAddress] = symbolFile;
             return symbolFile;
         }
 

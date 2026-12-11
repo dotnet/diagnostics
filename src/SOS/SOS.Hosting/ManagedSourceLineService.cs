@@ -22,7 +22,7 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
     private const uint GetModuleDataRequest = 0xf0000001;
     private const uint PeFileExtent = 0;
 
-    private readonly Dictionary<ulong, ISymbolFile> _symbolCache = [];
+    private readonly Dictionary<ulong, ISymbolFile?> _symbolCache = [];
     private IDisposable? _symbolChangeRegistration;
 
     private struct ModuleExtent
@@ -43,7 +43,7 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
 
     private void ClearCache()
     {
-        foreach (ISymbolFile pdb in _symbolCache.Values)
+        foreach (ISymbolFile? pdb in _symbolCache.Values)
         {
             (pdb as IDisposable)?.Dispose();
         }
@@ -118,10 +118,7 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
             _symbolChangeRegistration ??= symbols.OnChangeEvent.Register(ClearCache);
             pdb = OpenPortableSymbols(modulePath, data) ??
                 OpenClassicSymbols(module, modulePath, peAddress, (uint)data.LoadedPESize, isFileLayout: !fromExtent && data.IsFileLayout != 0);
-            if (pdb is not null)
-            {
-                _symbolCache[cacheKey] = pdb;
-            }
+            _symbolCache[cacheKey] = pdb;
         }
 
         return pdb is not null && pdb.GetSourceLineByILOffset((int)token, offset, out line, out fileName) && line != 0 && fileName is not null;
