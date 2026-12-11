@@ -27,7 +27,8 @@ internal static class RawGCInfoDecoder
         ITarget target,
         IRuntime runtimeInfo,
         DacpCodeHeaderData codeHeader,
-        out string? error)
+        out string? error,
+        bool printHeader = true)
     {
         error = null;
         ulong methodSize = codeHeader.MethodSize;
@@ -54,11 +55,11 @@ internal static class RawGCInfoDecoder
             _ => 3,
         };
 
-        Dump(console, target.Architecture, table.AsSpan(0, bytesRead), gcInfoVersion);
+        Dump(console, target.Architecture, table.AsSpan(0, bytesRead), gcInfoVersion, printHeader);
         return true;
     }
 
-    public static void Dump(IConsoleService console, Architecture architecture, ReadOnlySpan<byte> table, uint gcVersion)
+    public static void Dump(IConsoleService console, Architecture architecture, ReadOnlySpan<byte> table, uint gcVersion, bool printHeader = true)
     {
         if (table.IsEmpty)
         {
@@ -95,7 +96,7 @@ internal static class RawGCInfoDecoder
             return;
         }
 
-        GCInfoFormatter.Write(console, architecture, data);
+        GCInfoFormatter.Write(console, architecture, data, printHeader);
     }
 
     private static unsafe GCInfoData BuildGCInfoData(IGCInfoDecoder decoder)

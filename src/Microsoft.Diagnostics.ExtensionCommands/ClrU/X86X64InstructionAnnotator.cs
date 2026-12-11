@@ -97,7 +97,7 @@ internal sealed class X86X64InstructionAnnotator(
 
             string? annotation = null;
 
-            if (StartsWithAt(line, pos, "mov "))
+            if (StartsWithAt(line, pos, "mov ") || StartsWithAt(line, pos, "movabs "))
             {
                 NextTerm(line, ref pos);
                 RegIndex dest = FindReg(line, pos, out _);
@@ -386,7 +386,9 @@ internal sealed class X86X64InstructionAnnotator(
                     ipCallee = 0;
                     return false;
                 }
-                ulong ptrAddr = BinaryPrimitives.ReadUInt32LittleEndian(rel);
+                ulong ptrAddr = Is64Bit
+                    ? unchecked(ip + 6UL + (ulong)(long)BinaryPrimitives.ReadInt32LittleEndian(rel))
+                    : BinaryPrimitives.ReadUInt32LittleEndian(rel);
                 if (Memory.ReadPointer(ptrAddr, out ulong target))
                 {
                     ip = target;

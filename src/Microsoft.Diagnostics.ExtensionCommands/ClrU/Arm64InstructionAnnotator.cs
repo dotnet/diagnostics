@@ -3,7 +3,9 @@
 
 #nullable enable
 
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 
@@ -60,10 +62,10 @@ internal sealed class Arm64InstructionAnnotator(
                 int firstHash = line.IndexOf('#', pos);
                 int lastHash = line.LastIndexOf('#');
                 if (firstHash >= 0 && lastHash > firstHash && accumulatedConstant > 0 &&
-                    GetValueFromExpr(line, lastHash, out ulong shiftAmount) &&
+                    TryParseShiftAmount(line, lastHash + 1, out int shiftAmount) &&
                     GetValueFromExpr(line, firstHash, out ulong constant))
                 {
-                    accumulatedConstant = unchecked(accumulatedConstant + (constant << (int)shiftAmount));
+                    accumulatedConstant = unchecked(accumulatedConstant + (constant << shiftAmount));
                     hiBitsSet = true;
                 }
                 pending = inst;
@@ -90,5 +92,27 @@ internal sealed class Arm64InstructionAnnotator(
                 : null;
             yield return CreateAnnotated(last, lastAnnotation);
         }
+    }
+
+    private static bool TryParseShiftAmount(string text, int pos, out int shift)
+    {
+        System.ReadOnlySpan<char> span = text.AsSpan(pos);
+        bool isHex = span.StartsWith("0x", System.StringComparison.OrdinalIgnoreCase);
+        if (isHex)
+        {
+            span = span[2..];
+        }
+        int len = 0;
+        while (len < span.Length && (isHex ? char.IsAsciiHexDigit(span[len]) : char.IsAsciiDigit(span[len])))
+        {
+            len++;
+        }
+        if (len == 0)
+        {
+            shift = 0;
+            return false;
+        }
+        System.Globalization.NumberStyles style = isHex ? System.Globalization.NumberStyles.HexNumber : System.Globalization.NumberStyles.None;
+        return int.TryParse(span[..len], style, System.Globalization.CultureInfo.InvariantCulture, out shift);
     }
 }

@@ -40,7 +40,7 @@ internal sealed class GCInfoInterleaver : IDisassemblyInterleaver
         int hr = GCInfoData.TryCreateFromInterface18(dac, target.Architecture, codeHeader.MethodStart, out GCInfoData? gcInfo);
         if (hr == HResult.S_OK && gcInfo is not null)
         {
-            GCInfoFormatter.Write(buffer, target.Architecture, gcInfo);
+            GCInfoFormatter.Write(buffer, target.Architecture, gcInfo, printHeader: false);
             interleaver = new GCInfoInterleaver(ParseLines(writer.ToString()));
             return true;
         }
@@ -49,7 +49,7 @@ internal sealed class GCInfoInterleaver : IDisassemblyInterleaver
             return false;
         }
 
-        if (!RawGCInfoDecoder.TryDump(buffer, memory, target, runtimeInfo, codeHeader, out _))
+        if (!RawGCInfoDecoder.TryDump(buffer, memory, target, runtimeInfo, codeHeader, out _, printHeader: false))
         {
             return false;
         }
