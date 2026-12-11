@@ -80,6 +80,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<DumpRequestsCommand>();
             commandService.AddCommands<DumpRcwCommand>();
             commandService.AddCommands<DumpRuntimeTypeCommand>();
+            commandService.AddCommands<EnumMemCommand>();
             commandService.AddCommands<DumpStackObjectsCommand>();
             commandService.AddCommands<EEHeapCommand>();
             commandService.AddCommands<FinalizeQueueCommand>();
@@ -117,6 +118,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<PathToCommand>();
             commandService.AddCommands<PrintExceptionCommand>();
             commandService.AddCommands<RcwCleanupListCommand>();
+            commandService.AddCommands<SaveModuleCommand>();
 #if DEBUG
             commandService.AddCommands<SimulateGCHeapCorruption>();
 #endif

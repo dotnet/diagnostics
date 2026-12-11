@@ -9,7 +9,6 @@ dbgout
 DumpStack
 SOSGetVersion
 EEStack
-enummem
 FindRoots
 GCInfo
 Help

@@ -1522,7 +1522,6 @@ struct DumpArrayFlags
 HRESULT GetMTOfObject(TADDR obj, TADDR *mt);
 
 BOOL IsSameModuleName (const char *str1, const char *str2);
-BOOL IsModule (DWORD_PTR moduleAddr);
 BOOL IsMethodDesc (DWORD_PTR value);
 BOOL IsMethodTable (DWORD_PTR value);
 BOOL IsStringObject (size_t obj);
