@@ -99,13 +99,15 @@ internal sealed class ClrUDisassembler
             {
                 ulong origInstrAddr = gcStressCodeCopy + (instrAddr - ipBegin);
                 ulong origIp = origInstrAddr;
-                line = DisassembleSingle(ref origIp);
-                ip = instrAddr + (origIp - origInstrAddr);
-
-                int pos = 0;
-                SkipToken(line, ref pos);
-                line = $"{FormatInstructionAddress(instrAddr)}{line[pos..]}";
-                sourceAddr = origInstrAddr;
+                string origLine = DisassembleSingle(ref origIp);
+                if (origIp > origInstrAddr)
+                {
+                    ip = instrAddr + (origIp - origInstrAddr);
+                    int pos = 0;
+                    SkipToken(origLine, ref pos);
+                    line = $"{FormatInstructionAddress(instrAddr)}{origLine[pos..]}";
+                    sourceAddr = origInstrAddr;
+                }
             }
 
             yield return new DisassembledInstruction(instrAddr, ip, line, sourceAddr);

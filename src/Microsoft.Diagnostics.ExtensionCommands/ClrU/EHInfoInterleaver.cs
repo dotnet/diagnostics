@@ -131,6 +131,10 @@ internal sealed class EHInfoInterleaver : IDisassemblyInterleaver
                     console.WriteLine($"EHHandler {i}: {EHTypeName(cur.clauseType)} HANDLER BEGIN");
                 }
             }
+            if (cur.clauseType == EHFilter && offset == cur.filterOffset)
+            {
+                console.WriteLine($"EHHandler {i}: {EHTypeName(cur.clauseType)} FILTER BEGIN");
+            }
         }
     }
 

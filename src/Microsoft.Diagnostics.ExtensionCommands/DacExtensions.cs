@@ -56,6 +56,9 @@ internal static class DacExtensions
     public static unsafe string? GetMethodTableName(this ISOSDacInterface dac, ulong methodTable) =>
         ReadDacString((count, buffer, needed) => dac.GetMethodTableName(methodTable, count, buffer, needed));
 
+    public static unsafe string? GetJitHelperFunctionName(this ISOSDacInterface dac, ClrDataAddress ip) =>
+        ComStringHelpers.ReadComUtf8String((count, buffer, needed) => dac.GetJitHelperFunctionName(ip, count, buffer, needed));
+
     public static unsafe string GetObjectTypeName(this ISOSDacInterface dac, ulong address, int pointerSize)
     {
         DacpObjectData data = default;

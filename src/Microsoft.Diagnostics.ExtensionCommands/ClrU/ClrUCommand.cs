@@ -49,6 +49,11 @@ public sealed class ClrUCommand(
     [Argument<string>(Name = "address", Help = "MethodDesc address or instruction pointer.")]
     public string? Address { get; set; }
 
+    [FilterInvoke(Message = "Disassembly is not supported on this host.")]
+    public static new bool FilterInvoke(IServiceProvider services) =>
+        SosDacCommandBase.FilterInvoke(services) &&
+        (services.GetService<INativeDebugControl>() is not null || services.GetService<INativeLldbServices>() is not null);
+
     public override unsafe void Invoke()
     {
         if (WarnIfMinidumpSafeMode())
@@ -70,7 +75,7 @@ public sealed class ClrUCommand(
         }
 
         ClrUDisassembler disassembler = new(memory, target, control, dbgEngSymbols, lldbServices);
-        ClrUInstructionAnnotator annotator = new(Dac, memory, target, disassembler);
+        ClrUInstructionAnnotator annotator = ClrUInstructionAnnotator.Create(Dac, memory, target, disassembler);
 
         bool upperCase = target.OperatingSystem == OSPlatform.Windows;
         int pointerSize = memory.PointerSize;
