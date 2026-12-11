@@ -36,7 +36,10 @@ namespace SOS.Extensions
                 {
                     for (int i = 0; i < number; i++)
                     {
-                        yield return new Thread(this, unchecked((int)threadIds[i]), threadSysIds[i]);
+                        if (threadSysIds[i] != 0)
+                        {
+                            yield return new Thread(this, unchecked((int)threadIds[i]), threadSysIds[i]);
+                        }
                     }
                 }
                 else
