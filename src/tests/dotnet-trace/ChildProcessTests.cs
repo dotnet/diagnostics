@@ -67,7 +67,7 @@ namespace Microsoft.Diagnostics.Tools.Trace
             {
                 Task<string> stderr = process.StandardError.ReadToEndAsync();
                 Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-                const int processTimeout = 15000;
+                const int processTimeout = 60000;
                 bool processExitedCleanly = process.WaitForExit(processTimeout);
                 if (!processExitedCleanly)
                 {
