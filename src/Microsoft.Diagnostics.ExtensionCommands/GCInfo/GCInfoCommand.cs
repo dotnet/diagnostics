@@ -129,6 +129,6 @@ public sealed class GCInfoCommand(
             _ => 3,
         };
 
-        LegacyGCInfoDumper.Dump(Console, target.Architecture, table, gcInfoVersion);
+        RawGCInfoDecoder.Dump(Console, target.Architecture, table.AsSpan(0, bytesRead), gcInfoVersion);
     }
 }

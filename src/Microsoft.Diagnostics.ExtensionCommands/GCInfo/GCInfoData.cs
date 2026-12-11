@@ -45,70 +45,28 @@ internal sealed class GCInfoData
             return hr;
         }
 
-        SOSCodeRange[] ranges = [];
-        uint count = 0;
-        hr = dac18.GetGCInfoInterruptibleRanges(methodIp, 0, null, &count);
+        hr = TryFetchArray<SOSCodeRange>(
+            (uint c, SOSCodeRange[]? buf, uint* f) => dac18.GetGCInfoInterruptibleRanges(methodIp, c, buf, f),
+            out SOSCodeRange[] ranges);
         if (hr < 0)
         {
             return hr;
-        }
-        if (count > 0)
-        {
-            ranges = new SOSCodeRange[count];
-            uint fetched = 0;
-            hr = dac18.GetGCInfoInterruptibleRanges(methodIp, count, ranges, &fetched);
-            if (hr != 0 || fetched > count)
-            {
-                return hr < 0 ? hr : HResult.E_FAIL;
-            }
-            if (fetched < count)
-            {
-                Array.Resize(ref ranges, (int)fetched);
-            }
         }
 
-        SOSGCSlotLifetime[] lifetimes = [];
-        count = 0;
-        hr = dac18.GetGCInfoSlotLifetimes(methodIp, 0, null, &count);
+        hr = TryFetchArray<SOSGCSlotLifetime>(
+            (uint c, SOSGCSlotLifetime[]? buf, uint* f) => dac18.GetGCInfoSlotLifetimes(methodIp, c, buf, f),
+            out SOSGCSlotLifetime[] lifetimes);
         if (hr < 0)
         {
             return hr;
-        }
-        if (count > 0)
-        {
-            lifetimes = new SOSGCSlotLifetime[count];
-            uint fetched = 0;
-            hr = dac18.GetGCInfoSlotLifetimes(methodIp, count, lifetimes, &fetched);
-            if (hr != 0 || fetched > count)
-            {
-                return hr < 0 ? hr : HResult.E_FAIL;
-            }
-            if (fetched < count)
-            {
-                Array.Resize(ref lifetimes, (int)fetched);
-            }
         }
 
-        uint[] safePoints = [];
-        count = 0;
-        hr = dac18.GetGCInfoSafePoints(methodIp, 0, null, &count);
+        hr = TryFetchArray<uint>(
+            (uint c, uint[]? buf, uint* f) => dac18.GetGCInfoSafePoints(methodIp, c, buf, f),
+            out uint[] safePoints);
         if (hr < 0)
         {
             return hr;
-        }
-        if (count > 0)
-        {
-            safePoints = new uint[count];
-            uint fetched = 0;
-            hr = dac18.GetGCInfoSafePoints(methodIp, count, safePoints, &fetched);
-            if (hr != 0 || fetched > count)
-            {
-                return hr < 0 ? hr : HResult.E_FAIL;
-            }
-            if (fetched < count)
-            {
-                Array.Resize(ref safePoints, (int)fetched);
-            }
         }
 
         bool hasX86 = false;
@@ -127,46 +85,20 @@ internal sealed class GCInfoData
                     return hr;
                 }
 
-                count = 0;
-                hr = dac19.GetGCInfoX86Epilogs(methodIp, 0, null, &count);
+                hr = TryFetchArray<uint>(
+                    (uint c, uint[]? buf, uint* f) => dac19.GetGCInfoX86Epilogs(methodIp, c, buf, f),
+                    out x86Epilogs);
                 if (hr < 0)
                 {
                     return hr;
-                }
-                if (count > 0)
-                {
-                    x86Epilogs = new uint[count];
-                    uint fetched = 0;
-                    hr = dac19.GetGCInfoX86Epilogs(methodIp, count, x86Epilogs, &fetched);
-                    if (hr != 0 || fetched > count)
-                    {
-                        return hr < 0 ? hr : HResult.E_FAIL;
-                    }
-                    if (fetched < count)
-                    {
-                        Array.Resize(ref x86Epilogs, (int)fetched);
-                    }
                 }
 
-                count = 0;
-                hr = dac19.GetGCInfoX86Transitions(methodIp, 0, null, &count);
+                hr = TryFetchArray<SOSGCInfoX86Transition>(
+                    (uint c, SOSGCInfoX86Transition[]? buf, uint* f) => dac19.GetGCInfoX86Transitions(methodIp, c, buf, f),
+                    out x86Transitions);
                 if (hr < 0)
                 {
                     return hr;
-                }
-                if (count > 0)
-                {
-                    x86Transitions = new SOSGCInfoX86Transition[count];
-                    uint fetched = 0;
-                    hr = dac19.GetGCInfoX86Transitions(methodIp, count, x86Transitions, &fetched);
-                    if (hr != 0 || fetched > count)
-                    {
-                        return hr < 0 ? hr : HResult.E_FAIL;
-                    }
-                    if (fetched < count)
-                    {
-                        Array.Resize(ref x86Transitions, (int)fetched);
-                    }
                 }
 
                 hasX86 = true;
@@ -184,6 +116,35 @@ internal sealed class GCInfoData
             X86Epilogs = x86Epilogs,
             X86Transitions = x86Transitions,
         };
+        return HResult.S_OK;
+    }
+
+    private unsafe delegate int FetchArrayCallback<T>(uint count, T[]? buffer, uint* fetched);
+
+    private static unsafe int TryFetchArray<T>(FetchArrayCallback<T> fetch, out T[] result)
+    {
+        result = [];
+        uint count = 0;
+        int hr = fetch(0, null, &count);
+        if (hr < 0)
+        {
+            return hr;
+        }
+        if (count > 0)
+        {
+            T[] buffer = new T[count];
+            uint fetched = 0;
+            hr = fetch(count, buffer, &fetched);
+            if (hr != 0 || fetched > count)
+            {
+                return hr < 0 ? hr : HResult.E_FAIL;
+            }
+            if (fetched < count)
+            {
+                Array.Resize(ref buffer, (int)fetched);
+            }
+            result = buffer;
+        }
         return HResult.S_OK;
     }
 }
