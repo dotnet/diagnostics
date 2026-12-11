@@ -21,60 +21,25 @@ namespace Microsoft.Diagnostics.ExtensionCommands;
 /// </summary>
 internal static class RawGCInfoDecoder
 {
-    public static bool TryDump(
-        IConsoleService console,
-        IMemoryService memory,
-        ITarget target,
-        IRuntime runtimeInfo,
-        DacpCodeHeaderData codeHeader,
-        out string? error,
-        bool printHeader = true)
+    public static uint GetGCInfoVersion(IRuntime runtimeInfo) => runtimeInfo.RuntimeVersion?.Major switch
     {
-        error = null;
-        ulong methodSize = codeHeader.MethodSize;
-        if (methodSize > ((ulong)int.MaxValue - 40) / 2)
-        {
-            error = "<integer overflow>";
-            return false;
-        }
+        >= 11 => 5,
+        >= 10 => 4,
+        _ => 3,
+    };
 
-        int tableSize = (int)(methodSize * 2 + 40);
-        byte[] table = new byte[tableSize];
-        ulong gcInfoTargetAddr = SOS.Hosting.Interop.ClrDataAddressHelpers.ToTargetAddress(codeHeader.GCInfo, memory.PointerSize);
-        if (!memory.ReadMemory(gcInfoTargetAddr, table, out int bytesRead) || bytesRead == 0)
-        {
-            bool upperCase = target.OperatingSystem == OSPlatform.Windows;
-            error = $"Could not read memory {DacCommandHelpers.FormatDacAddress(codeHeader.GCInfo, memory.PointerSize, upperCase)}";
-            return false;
-        }
-
-        uint gcInfoVersion = runtimeInfo.RuntimeVersion?.Major switch
-        {
-            >= 11 => 5,
-            >= 10 => 4,
-            _ => 3,
-        };
-
-        Dump(console, target.Architecture, table.AsSpan(0, bytesRead), gcInfoVersion, printHeader);
-        return true;
-    }
-
-    public static void Dump(IConsoleService console, Architecture architecture, ReadOnlySpan<byte> table, uint gcVersion, bool printHeader = true)
+    public static void Dump(IConsoleService console, IMemoryService memory, Architecture architecture, ulong gcInfoAddress, uint gcVersion, bool printHeader = true)
     {
-        if (table.IsEmpty)
-        {
-            return;
-        }
-
-        Target target = new(table.ToArray(), architecture);
+        Target target = new(memory, gcInfoAddress, architecture);
+        TargetPointer pointer = new(gcInfoAddress);
         IGCInfoDecoder? decoder = architecture switch
         {
             Architecture.X86 => null, // constructed inside try because constructor parses the x86 header
-            Architecture.X64 => new GcInfoDecoder<AMD64GCInfoTraits>(target, TargetPointer.Null, gcVersion),
-            Architecture.Arm64 => new GcInfoDecoder<ARM64GCInfoTraits>(target, TargetPointer.Null, gcVersion),
-            Architecture.Arm => new GcInfoDecoder<ARMGCInfoTraits>(target, TargetPointer.Null, gcVersion),
-            Architecture.LoongArch64 => new GcInfoDecoder<LoongArch64GCInfoTraits>(target, TargetPointer.Null, gcVersion),
-            (Architecture)9 => new GcInfoDecoder<RISCV64GCInfoTraits>(target, TargetPointer.Null, gcVersion),
+            Architecture.X64 => new GcInfoDecoder<AMD64GCInfoTraits>(target, pointer, gcVersion),
+            Architecture.Arm64 => new GcInfoDecoder<ARM64GCInfoTraits>(target, pointer, gcVersion),
+            Architecture.Arm => new GcInfoDecoder<ARMGCInfoTraits>(target, pointer, gcVersion),
+            Architecture.LoongArch64 => new GcInfoDecoder<LoongArch64GCInfoTraits>(target, pointer, gcVersion),
+            (Architecture)9 => new GcInfoDecoder<RISCV64GCInfoTraits>(target, pointer, gcVersion),
             _ => null,
         };
 
@@ -87,12 +52,14 @@ internal static class RawGCInfoDecoder
         GCInfoData data;
         try
         {
-            decoder ??= new X86GCInfo(target, TargetPointer.Null, gcVersion);
+            decoder ??= new X86GCInfo(target, pointer, gcVersion);
             data = BuildGCInfoData(decoder);
         }
-        catch (Exception ex) when (ex is TruncatedGCInfoException or IndexOutOfRangeException or ArgumentOutOfRangeException or InvalidOperationException or OverflowException)
+        catch (Exception ex) when (ex is TruncatedGCInfoException or System.IO.EndOfStreamException or BadImageFormatException or IndexOutOfRangeException or ArgumentOutOfRangeException or InvalidOperationException or OverflowException)
         {
-            console.WriteLine("<truncated GC info>");
+            console.WriteLine(!target.AnyBytesRead && gcInfoAddress != 0
+                ? $"Could not read memory {DacCommandHelpers.FormatDacAddress(gcInfoAddress, target.PointerSize, upperCase: false)}"
+                : "<truncated GC info>");
             return;
         }
 

@@ -8,6 +8,7 @@ using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Microsoft.Diagnostics.DebugServices;
 
 namespace Microsoft.Diagnostics.DataContractReader
 {
@@ -32,12 +33,16 @@ namespace Microsoft.Diagnostics.DataContractReader
 
     public sealed class Target
     {
-        private readonly byte[] _data;
+        private readonly IMemoryService _memory;
+        private readonly ulong _baseAddress;
+        private readonly int _length;
         private readonly RuntimeInfoShim _runtimeInfo;
 
-        public Target(byte[] data, Architecture architecture)
+        public Target(IMemoryService memory, ulong baseAddress, Architecture architecture, int maxBytes = 65536)
         {
-            _data = data;
+            _memory = memory;
+            _baseAddress = baseAddress;
+            _length = maxBytes;
             PointerSize = architecture is Architecture.X86 or Architecture.Arm ? 4 : 8;
             IsLittleEndian = true;
             _runtimeInfo = new RuntimeInfoShim(architecture);
@@ -46,32 +51,43 @@ namespace Microsoft.Diagnostics.DataContractReader
 
         public int PointerSize { get; }
         public bool IsLittleEndian { get; }
-        public int Length => _data.Length;
+        public int Length => _length;
+        public ulong BaseAddress => _baseAddress;
+        public bool AnyBytesRead { get; private set; }
         internal ContractRegistryShim Contracts { get; }
 
         public T Read<T>(TargetPointer address) where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
         {
-            ulong offset = address.Value;
             int size = Unsafe.SizeOf<T>();
-            if (offset > (ulong)_data.Length || (ulong)_data.Length - offset < (ulong)size)
+            if (address.Value < _baseAddress || address.Value - _baseAddress > (ulong)(_length - size))
             {
                 throw new TruncatedGCInfoException();
             }
-            return MemoryMarshal.Read<T>(_data.AsSpan((int)offset, size));
+            Span<byte> buf = stackalloc byte[size];
+            if (!_memory.ReadMemory(address.Value, buf, out int read) || read < size)
+            {
+                throw new TruncatedGCInfoException();
+            }
+            AnyBytesRead = true;
+            return MemoryMarshal.Read<T>(buf);
         }
 
         public TargetPointer ReadPointer(TargetPointer address) =>
             PointerSize == 4 ? new TargetPointer(Read<uint>(address)) : new TargetPointer(Read<ulong>(address));
 
-        internal int ReadBytes(ulong offset, Span<byte> destination)
+        internal int ReadBytes(ulong address, Span<byte> destination)
         {
-            if (offset >= (ulong)_data.Length)
+            if (address < _baseAddress || address - _baseAddress >= (ulong)_length)
             {
                 return 0;
             }
-            int available = (int)Math.Min((ulong)destination.Length, (ulong)_data.Length - offset);
-            _data.AsSpan((int)offset, available).CopyTo(destination);
-            return available;
+            int maxRead = (int)Math.Min((ulong)destination.Length, (ulong)_length - (address - _baseAddress));
+            int bytesRead = _memory.ReadMemory(address, destination[..maxRead], out int read) ? read : 0;
+            if (bytesRead > 0)
+            {
+                AnyBytesRead = true;
+            }
+            return bytesRead;
         }
 
         internal sealed class ContractRegistryShim(RuntimeInfoShim runtimeInfo)
@@ -107,9 +123,9 @@ namespace Microsoft.Diagnostics.DataContractReader
         {
             _target = target;
             _baseAddress = baseAddress.Value;
-            // Use the full buffer read from target memory rather than cDAC's arbitrary 10 KB cap.
-            _ = length;
-            _length = target.Length > (long)_baseAddress ? target.Length - (long)_baseAddress : 0;
+            ulong end = target.BaseAddress + (ulong)target.Length;
+            long remaining = _baseAddress < end ? (long)(end - _baseAddress) : 0;
+            _length = Math.Min(length, remaining);
         }
 
         public override bool CanRead => true;
