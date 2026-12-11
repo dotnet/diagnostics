@@ -428,7 +428,6 @@
     <ClInclude Include="disasm.h" />
     <ClInclude Include="ExpressionNode.h" />
     <ClInclude Include="exts.h" />
-    <ClInclude Include="ntinfo.h" />
     <ClInclude Include="platformspecific.h" />
     <ClInclude Include="platform\cordebugdatatarget.h" />
     <ClInclude Include="platform\datatarget.h" />

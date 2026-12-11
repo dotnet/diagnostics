@@ -24,6 +24,14 @@ internal static class SOSTestSkips
             "https://github.com/dotnet/diagnostics/issues/5491: concurrent dictionary data is unavailable in .NET 10 Unix dumps.");
     }
 
+    internal static void SkipNet11LegacyDacComWrappers(TestConfig config)
+    {
+        Assert.SkipWhen(
+            config.CoreVersion == CoreVersion.Net11 && config.Dac == Dac.Legacy,
+            "https://github.com/dotnet/runtime/issues/139060: .NET 11 legacy DAC ConditionalWeakTableObject::_container " +
+            "is missing DPTR, causing AV/SIGSEGV during GetObjectComWrappersData (cDAC passes).");
+    }
+
     internal static void SkipDumpGcDataPerHeapStatistics(TestConfig config)
     {
         Assert.SkipWhen(

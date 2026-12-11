@@ -233,15 +233,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             {
                 return "Ukn";
             }
-            ulong teb = thread.GetThreadTeb();
-            // TEB.ReservedForOle and SOleTlsData.dwFlags are laid out for the target pointer size.
-            ulong oleOffset = memory.PointerSize == 8 ? 0x1758UL : 0xf80UL;
-            if (teb == 0 || !memory.ReadPointer(teb + oleOffset, out ulong ole) || ole == 0 ||
-                !memory.ReadDword(ole + (uint)(2 * memory.PointerSize + sizeof(uint)), out uint flags))
-            {
-                return "Ukn";
-            }
-            return (flags & 0x80) != 0 ? "STA" : (flags & 0x100) != 0 ? "MTA" : (flags & 0x800) != 0 ? "NTA" : "Ukn";
+            return ComThreadState.Read(memory, thread.GetThreadTeb())?.Apartment ?? "Ukn";
         }
 
         private void WriteException(ulong address, bool nested, bool dml)
