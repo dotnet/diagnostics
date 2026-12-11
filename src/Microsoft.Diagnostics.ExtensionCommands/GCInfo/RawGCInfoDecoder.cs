@@ -21,22 +21,18 @@ namespace Microsoft.Diagnostics.ExtensionCommands;
 /// </summary>
 internal static class RawGCInfoDecoder
 {
-    public static void Dump(IConsoleService console, Architecture architecture, ReadOnlySpan<byte> table, uint gcVersion)
+    public static void Dump(IConsoleService console, IMemoryService memory, Architecture architecture, ulong gcInfoAddress, uint gcVersion)
     {
-        if (table.IsEmpty)
-        {
-            return;
-        }
-
-        Target target = new(table.ToArray(), architecture);
+        Target target = new(memory, gcInfoAddress, architecture);
+        TargetPointer pointer = new(gcInfoAddress);
         IGCInfoDecoder? decoder = architecture switch
         {
             Architecture.X86 => null, // constructed inside try because constructor parses the x86 header
-            Architecture.X64 => new GcInfoDecoder<AMD64GCInfoTraits>(target, TargetPointer.Null, gcVersion),
-            Architecture.Arm64 => new GcInfoDecoder<ARM64GCInfoTraits>(target, TargetPointer.Null, gcVersion),
-            Architecture.Arm => new GcInfoDecoder<ARMGCInfoTraits>(target, TargetPointer.Null, gcVersion),
-            Architecture.LoongArch64 => new GcInfoDecoder<LoongArch64GCInfoTraits>(target, TargetPointer.Null, gcVersion),
-            (Architecture)9 => new GcInfoDecoder<RISCV64GCInfoTraits>(target, TargetPointer.Null, gcVersion),
+            Architecture.X64 => new GcInfoDecoder<AMD64GCInfoTraits>(target, pointer, gcVersion),
+            Architecture.Arm64 => new GcInfoDecoder<ARM64GCInfoTraits>(target, pointer, gcVersion),
+            Architecture.Arm => new GcInfoDecoder<ARMGCInfoTraits>(target, pointer, gcVersion),
+            Architecture.LoongArch64 => new GcInfoDecoder<LoongArch64GCInfoTraits>(target, pointer, gcVersion),
+            (Architecture)9 => new GcInfoDecoder<RISCV64GCInfoTraits>(target, pointer, gcVersion),
             _ => null,
         };
 
@@ -49,12 +45,14 @@ internal static class RawGCInfoDecoder
         GCInfoData data;
         try
         {
-            decoder ??= new X86GCInfo(target, TargetPointer.Null, gcVersion);
+            decoder ??= new X86GCInfo(target, pointer, gcVersion);
             data = BuildGCInfoData(decoder);
         }
-        catch (Exception ex) when (ex is TruncatedGCInfoException or IndexOutOfRangeException or ArgumentOutOfRangeException or InvalidOperationException or OverflowException)
+        catch (Exception ex) when (ex is TruncatedGCInfoException or System.IO.EndOfStreamException or BadImageFormatException or IndexOutOfRangeException or ArgumentOutOfRangeException or InvalidOperationException or OverflowException)
         {
-            console.WriteLine("<truncated GC info>");
+            console.WriteLine(!target.AnyBytesRead && gcInfoAddress != 0
+                ? $"Could not read memory {DacCommandHelpers.FormatDacAddress(gcInfoAddress, target.PointerSize, upperCase: false)}"
+                : "<truncated GC info>");
             return;
         }
 
