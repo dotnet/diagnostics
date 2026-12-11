@@ -105,6 +105,13 @@ public abstract class LldbHostBase : IDebuggerHost, IDiagnosticHost
         psi.ArgumentList.Add("settings set interpreter.prompt-on-quit false");
         psi.ArgumentList.Add("-o");
         psi.ArgumentList.Add("settings set symbols.enable-external-lookup false");
+        if (OperatingSystem.IsLinux())
+        {
+            // Work around an upstream LLDB deadlock when loading core dumps with many modules in parallel
+            // (https://github.com/dotnet/diagnostics/issues/5837). Apple LLDB does not define this setting.
+            psi.ArgumentList.Add("-o");
+            psi.ArgumentList.Add("settings set target.parallel-module-load false");
+        }
         psi.ArgumentList.Add("-o");
         psi.ArgumentList.Add($"command script import {helper}");
 
