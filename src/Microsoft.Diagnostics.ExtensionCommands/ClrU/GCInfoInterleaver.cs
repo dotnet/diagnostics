@@ -49,10 +49,8 @@ internal sealed class GCInfoInterleaver : IDisassemblyInterleaver
             return false;
         }
 
-        if (!RawGCInfoDecoder.TryDump(buffer, memory, target, runtimeInfo, codeHeader, out _, printHeader: false))
-        {
-            return false;
-        }
+        ulong gcInfoTargetAddr = SOS.Hosting.Interop.ClrDataAddressHelpers.ToTargetAddress(codeHeader.GCInfo, memory.PointerSize);
+        RawGCInfoDecoder.Dump(buffer, memory, target.Architecture, gcInfoTargetAddr, RawGCInfoDecoder.GetGCInfoVersion(runtimeInfo), printHeader: false);
         interleaver = new GCInfoInterleaver(ParseLines(writer.ToString()));
         return true;
     }

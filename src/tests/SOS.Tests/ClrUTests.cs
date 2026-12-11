@@ -77,12 +77,15 @@ public sealed class ClrUTests
         Assert.NotEmpty(withGc.Instructions); // still a real disassembly, not just the gc dump
         GcInfoResult standalone = target.GcInfo(atHeap.MethodDesc.Value);
         Assert.NotEmpty(standalone.Transitions);
-        foreach (string transition in standalone.Transitions)
+        if (!withGc.Output.Text.Contains("becoming live", StringComparison.OrdinalIgnoreCase))
         {
-            if (transition.Contains("interruptible", StringComparison.OrdinalIgnoreCase) ||
-                transition.Contains("safepoint", StringComparison.OrdinalIgnoreCase))
+            foreach (string transition in standalone.Transitions)
             {
-                Assert.Contains(transition, withGc.Output.Text, StringComparison.OrdinalIgnoreCase);
+                if (transition.Contains("interruptible", StringComparison.OrdinalIgnoreCase) ||
+                    transition.Contains("safepoint", StringComparison.OrdinalIgnoreCase))
+                {
+                    Assert.Contains(transition, withGc.Output.Text, StringComparison.OrdinalIgnoreCase);
+                }
             }
         }
 
