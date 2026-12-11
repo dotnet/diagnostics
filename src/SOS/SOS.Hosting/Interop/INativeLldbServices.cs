@@ -15,14 +15,14 @@ namespace SOS.Hosting.Interop
         [PreserveSig] int Reserved03();
         [PreserveSig] int Reserved04();
         [PreserveSig] int Reserved05();
-        [PreserveSig] int Reserved06();
-        [PreserveSig] int Reserved07();
+        [PreserveSig] int SetExceptionCallback(IntPtr callback);
+        [PreserveSig] int ClearExceptionCallback();
         [PreserveSig] int Reserved08();
         [PreserveSig] int Reserved09();
         [PreserveSig] int Reserved10();
         [PreserveSig] int Reserved11();
         [PreserveSig] int Reserved12();
-        [PreserveSig] int Reserved13();
+        [PreserveSig] unsafe int Execute(uint outputControl, byte* command, uint flags);
         [PreserveSig] int Reserved14();
         [PreserveSig] int Disassemble(ulong offset, uint flags, IntPtr buffer, uint bufferSize, out uint disassemblySize, out ulong endOffset);
         [PreserveSig] int Reserved16();

@@ -4,6 +4,7 @@
 using System;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.FileFormats;
+using SOS.Hosting;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {
@@ -26,8 +27,28 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             registry.AddService<ManagedFileLineService>(ServiceScope.Runtime);
             registry.AddService<LiveObjectService>(ServiceScope.Runtime);
             registry.AddServiceFactory<NativeAddressHelper>(ServiceScope.Target, NativeAddressHelper.TryCreate);
+            registry.AddServiceFactory<BpmdService>(ServiceScope.Target, CreateBpmdService);
+            registry.AddService<FindRootsState>(ServiceScope.Target);
             registry.AddService<StaticVariableService>(ServiceScope.Runtime);
             registry.AddService<RootCacheService>(ServiceScope.Runtime);
+        }
+
+        private static BpmdService CreateBpmdService(IServiceProvider services)
+        {
+            if (services.GetService<ITarget>() is not ITarget target ||
+                target.IsDump ||
+                services.GetService<IClrNotificationService>() is not IClrNotificationService notifications)
+            {
+                return null;
+            }
+
+            return new BpmdService(
+                target,
+                services.GetRequiredService<IMemoryService>(),
+                services.GetRequiredService<IModuleService>(),
+                services.GetRequiredService<IConsoleService>(),
+                services.GetRequiredService<IContextService>(),
+                notifications);
         }
 
         private static void RegisterLayouts(LayoutManager layoutManager) =>
@@ -67,6 +88,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<DumpVcCommand>();
             commandService.AddCommands<DumpArrayCommand>();
             commandService.AddCommands<DumpClassCommand>();
+            commandService.AddCommands<BpmdCommand>();
             commandService.AddCommands<DumpMdCommand>();
             commandService.AddCommands<Ip2mdCommand>();
             commandService.AddCommands<EhInfoCommand>();
@@ -94,6 +116,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<FindReferencesToEphemeralCommand>();
             commandService.AddCommands<GCHandleLeaksCommand>();
             commandService.AddCommands<GCHeapStatCommand>();
+            commandService.AddCommands<FindRootsCommand>();
             commandService.AddCommands<GCRootCommand>();
             commandService.AddCommands<GCToNativeCommand>();
             commandService.AddCommands<GCWhereCommand>();
@@ -128,6 +151,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<SimulateGCHeapCorruption>();
 #endif
             commandService.AddCommands<SizeStatsCommand>();
+            commandService.AddCommands<StopOnCatchCommand>();
             commandService.AddCommands<SyncBlkCommand>();
             commandService.AddCommands<TaskStateCommand>();
             commandService.AddCommands<ThreadPoolCommand>();

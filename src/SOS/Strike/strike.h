@@ -103,7 +103,4 @@ inline size_t __cdecl _wcslen(const WCHAR* str)
 #define NT_SUCCESS(Status) (((NTSTATUS)(Status)) >= 0)
 #endif
 
-HRESULT SetNGENCompilerFlags(DWORD flags);
-
-
 #endif // __strike_h__

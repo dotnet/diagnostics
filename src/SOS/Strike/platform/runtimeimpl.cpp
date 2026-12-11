@@ -644,15 +644,6 @@ IXCLRDataProcess* Runtime::CreateClrDataProcessDirect(LPCSTR dacFilePath)
         FreeLibrary(hdac);
         return nullptr;
     }
-    // Best-effort: enable module load/unload and exception notifications so SOS flushes its caches
-    // across stop states when the cDAC/DAC is used against a live target. Ignore failures (the
-    // cDAC may not implement these yet).
-    ULONG32 notificationFlags = 0;
-    if (SUCCEEDED(clrDataProcess->GetOtherNotificationFlags(&notificationFlags)))
-    {
-        notificationFlags |= (CLRDATA_NOTIFY_ON_MODULE_LOAD | CLRDATA_NOTIFY_ON_MODULE_UNLOAD | CLRDATA_NOTIFY_ON_EXCEPTION);
-        clrDataProcess->SetOtherNotificationFlags(notificationFlags);
-    }
     return clrDataProcess;
 }
 
@@ -740,15 +731,6 @@ HRESULT Runtime::CreateClrDataProcessViaDbgShim(IXCLRDataProcess** ppClrDataProc
     }
 
     *ppClrDataProcess = (IXCLRDataProcess*)process;
-    ULONG32 notificationFlags = 0;
-    if (SUCCEEDED((*ppClrDataProcess)->GetOtherNotificationFlags(&notificationFlags)))
-    {
-        notificationFlags |=
-            CLRDATA_NOTIFY_ON_MODULE_LOAD |
-            CLRDATA_NOTIFY_ON_MODULE_UNLOAD |
-            CLRDATA_NOTIFY_ON_EXCEPTION;
-        (*ppClrDataProcess)->SetOtherNotificationFlags(notificationFlags);
-    }
     return S_OK;
 }
 
