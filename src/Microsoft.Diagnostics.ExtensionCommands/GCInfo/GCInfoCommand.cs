@@ -106,9 +106,13 @@ public sealed class GCInfoCommand(
             }
         }
 
-        if (!RawGCInfoDecoder.TryDump(Console, memory, target, runtimeInfo, codeHeader, out string? error) && error is not null)
+        uint gcInfoVersion = runtimeInfo.RuntimeVersion?.Major switch
         {
-            WriteLine(error);
-        }
+            >= 11 => 5,
+            >= 10 => 4,
+            _ => 3,
+        };
+
+        RawGCInfoDecoder.Dump(Console, memory, target.Architecture, AsTargetAddress(codeHeader.GCInfo), gcInfoVersion);
     }
 }
