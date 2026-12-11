@@ -29,7 +29,7 @@ public class GCInfoDumperTests
         ];
         StringConsoleService console = new();
 
-        RawGCInfoDecoder.Dump(console, Architecture.X86, blob, gcVersion: 4);
+        Dump(console, Architecture.X86, blob, gcVersion: 4);
 
         Assert.Contains("<truncated GC info>", console.Text, StringComparison.Ordinal);
     }
@@ -40,7 +40,7 @@ public class GCInfoDumperTests
         byte[] blob = [0x20, 0x80]; // continuation bit set with no following byte
         StringConsoleService console = new();
 
-        RawGCInfoDecoder.Dump(console, Architecture.X86, blob, gcVersion: 4);
+        Dump(console, Architecture.X86, blob, gcVersion: 4);
 
         Assert.Contains("<truncated GC info>", console.Text, StringComparison.Ordinal);
     }
@@ -52,7 +52,7 @@ public class GCInfoDumperTests
         byte[] blob = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
         StringConsoleService console = new();
 
-        RawGCInfoDecoder.Dump(console, Architecture.X64, blob, gcVersion: 4);
+        Dump(console, Architecture.X64, blob, gcVersion: 4);
 
         Assert.Contains("<truncated GC info>", console.Text, StringComparison.Ordinal);
     }
@@ -65,7 +65,7 @@ public class GCInfoDumperTests
         byte[] blob = [0x20, 0x01, 0xFF];
         StringConsoleService console = new();
 
-        RawGCInfoDecoder.Dump(console, Architecture.X86, blob, gcVersion: 4);
+        Dump(console, Architecture.X86, blob, gcVersion: 4);
 
         Assert.Contains("Code size: 20", console.Text, StringComparison.Ordinal);
         Assert.Contains("X86 epilog size: 1, count: 1", console.Text, StringComparison.Ordinal);
@@ -83,10 +83,41 @@ public class GCInfoDumperTests
         byte[] blob = [0x80, 0x00, 0x00, 0x00];
         StringConsoleService console = new();
 
-        RawGCInfoDecoder.Dump(console, Architecture.X64, blob, gcVersion: 4);
+        Dump(console, Architecture.X64, blob, gcVersion: 4);
 
         Assert.Contains("Prolog size: 0", console.Text, StringComparison.Ordinal);
         Assert.Contains("Code size: 20", console.Text, StringComparison.Ordinal);
+    }
+
+    private static void Dump(IConsoleService console, Architecture architecture, byte[] blob, uint gcVersion)
+    {
+        const ulong BaseAddress = 0x1000;
+        ByteArrayMemoryService memory = new(BaseAddress, blob, architecture is Architecture.X86 or Architecture.Arm ? 4 : 8);
+        RawGCInfoDecoder.Dump(console, memory, architecture, BaseAddress, gcVersion);
+    }
+
+    private sealed class ByteArrayMemoryService(ulong baseAddress, byte[] data, int pointerSize) : IMemoryService
+    {
+        public int PointerSize { get; } = pointerSize;
+
+        public bool ReadMemory(ulong address, Span<byte> buffer, out int bytesRead)
+        {
+            if (address < baseAddress || address - baseAddress >= (ulong)data.Length)
+            {
+                bytesRead = 0;
+                return false;
+            }
+            int offset = (int)(address - baseAddress);
+            bytesRead = Math.Min(buffer.Length, data.Length - offset);
+            data.AsSpan(offset, bytesRead).CopyTo(buffer);
+            return bytesRead > 0;
+        }
+
+        public bool WriteMemory(ulong address, Span<byte> buffer, out int bytesWritten)
+        {
+            bytesWritten = 0;
+            return false;
+        }
     }
 
     private sealed class StringConsoleService : IConsoleService
