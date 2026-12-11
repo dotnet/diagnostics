@@ -275,6 +275,7 @@ public:
 
     HRESULT STDMETHODCALLTYPE IsMinidumpSafeModeEnabled() override;
     HRESULT STDMETHODCALLTYPE IsMinidump() override;
+    HRESULT STDMETHODCALLTYPE IsKernelMode() override;
 
     //----------------------------------------------------------------------------
     // IDebugEventCallbacks

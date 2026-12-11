@@ -64,6 +64,10 @@
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>true</SupportsFramework>
     </SOSHarnessDebuggee>
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/ComWrapperTest/ComWrapperTest.csproj">
+      <SupportsSingleFile>false</SupportsSingleFile>
+      <SupportsFramework>true</SupportsFramework>
+    </SOSHarnessDebuggee>
     <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/VarargPInvokeInteropMD/VarargPInvokeInteropMD.csproj" Condition="'$(OS)' == 'Windows_NT'">
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>

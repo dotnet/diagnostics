@@ -79,6 +79,7 @@ public static class TargetCatalog
     public const string Reflection = "reflection";
     public const string TaskNestedException = "tasknestedexception";
     public const string ThreadApartment = "threadapartment";
+    public const string ComWrappers = "comwrappers";
     public const string DumpGcData = "dumpgcdata";
     public const string DualRuntimes = "dualruntimes";
     public const string DumpGen = "dumpgen";
@@ -172,6 +173,11 @@ public static class TargetCatalog
         new TargetDefinition(
             ThreadApartment,
             Project: "ThreadApartment",
+            StopPoints: new[] { new StopPoint("crash", StopKind.Crash, null) }),
+
+        new TargetDefinition(
+            ComWrappers,
+            Project: "ComWrapperTest",
             StopPoints: new[] { new StopPoint("crash", StopKind.Crash, null) }),
 
         new TargetDefinition(

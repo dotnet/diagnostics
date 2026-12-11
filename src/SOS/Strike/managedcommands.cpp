@@ -24,6 +24,50 @@ DECLARE_API(DumpStackObjects)
     return ExecuteManagedOnlyCommand("dumpstackobjects", args);
 }
 
+DECLARE_API(enummem)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("enummem", args);
+}
+
+DECLARE_API(Threads)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("clrthreads", args);
+}
+
+#ifdef FEATURE_COMINTEROP
+DECLARE_API(COMState)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("comstate", args);
+}
+
+DECLARE_API(DumpRCW)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumprcw", args);
+}
+
+DECLARE_API(DumpCCW)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("dumpccw", args);
+}
+
+DECLARE_API(RCWCleanupList)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("rcwcleanuplist", args);
+}
+#endif // FEATURE_COMINTEROP
+
+DECLARE_API(PrintException)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("printexception", args);
+}
+
 DECLARE_API(EEHeap)
 {
     INIT_API_EXT();
@@ -184,6 +228,18 @@ DECLARE_API(DumpModule)
 {
     INIT_API_EXT();
     return ExecuteManagedOnlyCommand("dumpmodule", args);
+}
+
+DECLARE_API(SaveModule)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("savemodule", args);
+}
+
+DECLARE_API(SaveAllModules)
+{
+    INIT_API_EXT();
+    return ExecuteManagedOnlyCommand("saveallmodules", args);
 }
 
 DECLARE_API(DumpObj)

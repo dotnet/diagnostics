@@ -161,7 +161,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("assemblies", "Lists the managed modules in the process.");
     g_services->AddManagedCommand("clrmodules", "Lists the managed modules in the process.");
     g_services->AddCommand("clrstack", new sosCommand("ClrStack"), "Provides a stack trace of managed code only.");
-    g_services->AddCommand("clrthreads", new sosCommand("Threads"), "Lists the managed threads running.");
+    g_services->AddManagedCommand("clrthreads", "Lists the managed threads running.");
     g_services->AddCommand("clru", new sosCommand("u"), "Displays an annotated disassembly of a managed method.");
     g_services->AddManagedCommand("crashinfo", "Displays the Native AOT crash info.");
     g_services->AddCommand("dbgout", new sosCommand("dbgout"), "Enables/disables (-off) internal SOS logging.");
@@ -169,6 +169,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("dumparray", "Displays details about a managed array.");
     g_services->AddManagedCommand("dumpasync", "Displays information about async \"stacks\" on the garbage-collected heap.");
     g_services->AddManagedCommand("dumpassembly", "Displays details about an assembly.");
+    g_services->AddManagedCommand("dumpccw", "Displays information about a COM Callable Wrapper.");
     g_services->AddManagedCommand("dumpclass", "Displays information about a EE class structure at the specified address.");
     g_services->AddManagedCommand("dumpdelegate", "Displays information about a delegate.");
     g_services->AddManagedCommand("dumpdomain", "Displays assemblies in all AppDomains or in the specified AppDomain.");
@@ -183,6 +184,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("dumpmt", "Displays information about a method table at the specified address.");
     PCSTR dumpObjAliases[] = { "do" };
     g_services->AddCommand("dumpobj", "Displays info about an object at the specified address.", dumpObjAliases, ARRAY_SIZE(dumpObjAliases));
+    g_services->AddManagedCommand("dumprcw", "Displays information about a Runtime Callable Wrapper.");
     g_services->AddManagedCommand("dumpruntimetypes", "Finds all System.RuntimeType objects in the GC heap and prints the type name and MethodTable they refer too.");
     g_services->AddManagedCommand("dumpsig", "Dumps the signature of a method or field.");
     g_services->AddManagedCommand("dumpsigelem", "Dumps a single element of a signature object.");
@@ -215,8 +217,8 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddManagedCommand("name2ee", "Displays the MethodTable structure and EEClass structure for the specified type or method in the specified module.");
     g_services->AddManagedCommand("objsize", "Displays the size of the specified object.");
     g_services->AddManagedCommand("pathto", "Displays the GC path from <root> to <target>.");
-    g_services->AddCommand("pe", new sosCommand("PrintException"), "Displays and formats fields of any object derived from the Exception class at the specified address.");
-    g_services->AddCommand("printexception", new sosCommand("PrintException"), "Displays and formats fields of any object derived from the Exception class at the specified address.");
+    g_services->AddManagedCommand("pe", "Displays and formats fields of any object derived from the Exception class at the specified address.");
+    g_services->AddManagedCommand("printexception", "Displays and formats fields of any object derived from the Exception class at the specified address.");
     g_services->AddCommand("runtimes", new sosCommand("runtimes"), "Lists the runtimes in the target or change the default runtime.");
     g_services->AddCommand("stoponcatch", new sosCommand("StopOnCatch"), "Target process will break the next time a managed exception is caught during execution.");
     g_services->AddCommand("setclrpath", new sosCommand("SetClrPath"), "Sets the path to load the runtime DAC/DBI files.");

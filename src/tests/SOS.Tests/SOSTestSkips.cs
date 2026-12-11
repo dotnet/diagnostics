@@ -34,11 +34,26 @@ internal static class SOSTestSkips
             "https://github.com/dotnet/diagnostics/issues/5491: concurrent dictionary data is unavailable in .NET 10 Unix dumps.");
     }
 
+    internal static void SkipNet11LegacyDacComWrappers(TestConfig config)
+    {
+        Assert.SkipWhen(
+            config.CoreVersion == CoreVersion.Net11 && config.Dac == Dac.Legacy,
+            "https://github.com/dotnet/runtime/issues/139060: .NET 11 legacy DAC ConditionalWeakTableObject::_container " +
+            "is missing DPTR, causing AV/SIGSEGV during GetObjectComWrappersData (cDAC passes).");
+    }
+
     internal static void SkipDumpGcDataPerHeapStatistics(TestConfig config)
     {
         Assert.SkipWhen(
             config.CoreVersion is CoreVersion.Net8 or CoreVersion.Net9,
             "https://github.com/dotnet/runtime/pull/119393: the dumpgcdata per-heap statistics regression was fixed in .NET 10.");
+    }
+
+    internal static void SkipClrThreadsSpecialTls(TestConfig config)
+    {
+        Assert.SkipWhen(
+            config.Flavor == Flavor.Framework && config.DumpKind == DumpKind.Heap,
+            "clrthreads -special cannot read the CLR thread-local storage needed to identify special threads in .NET Framework 4.8 heap dumps.");
     }
 
     internal static void SkipDumpLog(TestConfig config)

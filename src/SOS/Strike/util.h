@@ -1348,7 +1348,6 @@ ULONG DisplayILOperation(const UINT indentCount, BYTE* pBuffer, ULONG position, 
 
 bool IsRuntimeVersionAtLeast(DWORD major);
 bool IsRuntimeVersionAtLeast(VS_FIXEDFILEINFO& fileInfo, DWORD major);
-bool CheckBreakingRuntimeChange(int* pVersion = nullptr);
 #ifndef FEATURE_PAL
 BOOL GetSOSVersion(VS_FIXEDFILEINFO *pFileInfo);
 #endif
@@ -1523,7 +1522,6 @@ struct DumpArrayFlags
 HRESULT GetMTOfObject(TADDR obj, TADDR *mt);
 
 BOOL IsSameModuleName (const char *str1, const char *str2);
-BOOL IsModule (DWORD_PTR moduleAddr);
 BOOL IsMethodDesc (DWORD_PTR value);
 BOOL IsMethodTable (DWORD_PTR value);
 BOOL IsStringObject (size_t obj);
@@ -1615,13 +1613,6 @@ struct StringHolder
     ~StringHolder() { if(data) delete [] data; }
 };
 
-
-ULONG DebuggeeType();
-
-inline BOOL IsKernelDebugger ()
-{
-    return DebuggeeType() == DEBUG_CLASS_KERNEL;
-}
 
 void    ResetGlobals(void);
 HRESULT LoadClrDebugDll(void);

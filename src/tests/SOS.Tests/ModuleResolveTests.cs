@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using SOS.TestHarness;
 using Xunit;
 
@@ -17,6 +19,46 @@ namespace SOS.Tests;
 public sealed class ModuleResolveTests
 {
     public static TheoryData<TestConfig> Matrix => TestConfig.BuildMatrix([TargetCatalog.Scenarios]);
+
+    // Heap dumps can omit PE section pages that both save modes need to reconstruct the file.
+    public static TheoryData<TestConfig> SaveModuleMatrix =>
+        TestConfig.BuildMatrix([TargetCatalog.Scenarios], Flavor.Core, Host.Cdb, liveness: Liveness.Live);
+
+    [WindowsTheory]
+    [MemberData(nameof(SaveModuleMatrix))]
+    public async Task SaveModuleAndSaveAllModules_WriteTheSameImage(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToStopPoint(TargetCatalog.StopHeap);
+        using IDisposable session = target.AcquireDebuggerSession();
+
+        string moduleName = TargetCatalog.Get(TargetCatalog.Scenarios).ModuleFor(config.Flavor);
+        ModuleRef module = target.DumpDomain().FindAssemblyByPathSuffix(moduleName)!.Modules.Single();
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("sos-save-modules ");
+        try
+        {
+            string singlePath = Path.Combine(directory.FullName, "single module.dll");
+            string allPath = Path.Combine(directory.FullName, moduleName);
+            SosOutput single = target.Sos($"savemodule {module.Address:x} \"{singlePath}\"");
+            Assert.True(File.Exists(singlePath), single.Text);
+            using (PEReader reader = new(File.OpenRead(singlePath)))
+            {
+                MetadataReader metadata = reader.GetMetadataReader();
+                Assert.Equal(moduleName, metadata.GetString(metadata.GetModuleDefinition().Name));
+            }
+            target.Sos($"saveallmodules \"{directory.FullName}\"").AssertContains($"Saved module to {allPath}");
+            byte[] expected = File.ReadAllBytes(singlePath);
+            Assert.Equal(expected, File.ReadAllBytes(allPath));
+
+            File.Delete(allPath);
+            target.Sos($"savemodules -all \"{directory.FullName}\"").AssertContains($"Saved module to {allPath}");
+            Assert.Equal(expected, File.ReadAllBytes(allPath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 
     [SosTheory]
     [MemberData(nameof(Matrix))]

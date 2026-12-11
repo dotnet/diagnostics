@@ -45,9 +45,12 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
             commandService.AddCommands<AnalyzeOOMCommand>();
             commandService.AddCommands<AssembliesCommand>();
+            commandService.AddCommands<ClrThreadsCommand>();
+            commandService.AddCommands<ComStateCommand>();
             commandService.AddCommands<CrashInfoCommand>();
             commandService.AddCommands<DumpAssemblyCommand>();
             commandService.AddCommands<DumpAsyncCommand>();
+            commandService.AddCommands<DumpCcwCommand>();
             commandService.AddCommands<DumpConcurrentDictionaryCommand>();
             commandService.AddCommands<DumpConcurrentQueueCommand>();
             commandService.AddCommands<DumpDomainCommand>();
@@ -75,7 +78,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<DumpDelegateCommand>();
             commandService.AddCommands<DumpMtCommand>();
             commandService.AddCommands<DumpRequestsCommand>();
+            commandService.AddCommands<DumpRcwCommand>();
             commandService.AddCommands<DumpRuntimeTypeCommand>();
+            commandService.AddCommands<EnumMemCommand>();
             commandService.AddCommands<DumpStackObjectsCommand>();
             commandService.AddCommands<EEHeapCommand>();
             commandService.AddCommands<FinalizeQueueCommand>();
@@ -111,6 +116,9 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<ObjSizeCommand>();
             commandService.AddCommands<ParallelStacksCommand>();
             commandService.AddCommands<PathToCommand>();
+            commandService.AddCommands<PrintExceptionCommand>();
+            commandService.AddCommands<RcwCleanupListCommand>();
+            commandService.AddCommands<SaveModuleCommand>();
 #if DEBUG
             commandService.AddCommands<SimulateGCHeapCorruption>();
 #endif
