@@ -2527,7 +2527,7 @@ LLDBServices::GetThreadIdsByIndex(
     {
         return E_INVALIDARG;
     }
-    for (int index = start; index < start + count; index++)
+    for (uint32_t index = start; index < start + count; index++)
     {
         lldb::SBThread thread = process.GetThreadAtIndex(index);
         if (!thread.IsValid())
@@ -2536,14 +2536,16 @@ LLDBServices::GetThreadIdsByIndex(
         }
         if (ids != nullptr)
         {
-            ids[index] = thread.GetIndexID();
+            ids[index - start] = thread.GetIndexID();
         }
         if (sysIds != nullptr)
         {
-            HRESULT hr = GetThreadId(thread, &sysIds[index]);
+            HRESULT hr = GetThreadId(thread, &sysIds[index - start]);
             if (FAILED(hr))
             {
-                return hr;
+                // On macOS arm64 dumps without SpecialThreadInfo, individual threads can
+                // have unmappable IDs; report 0 so valid threads are still enumerated.
+                sysIds[index - start] = 0;
             }
         }
     }

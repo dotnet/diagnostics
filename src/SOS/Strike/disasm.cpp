@@ -828,224 +828,10 @@ void SOSEHInfo::FormatForDisassembly(CLRDATA_ADDRESS offSet)
 }
 
 
-//
-// Implementation shared by X86, ARM, and X64
-// Any cross platform code should resolve through g_targetMachine or should
-// use the IS_DBG_TARGET_XYZ macro.
-//
-
-void PrintNativeStack(DWORD_PTR ip, BOOL bSuppressLines)
-{
-    char filename[MAX_PATH_FNAME + 1];
-    char symbol[1024];
-    ULONG64 displacement;
-
-    HRESULT hr = g_ExtSymbols->GetNameByOffset(TO_CDADDR(ip), symbol, ARRAY_SIZE(symbol), NULL, &displacement);
-    if (SUCCEEDED(hr) && symbol[0] != '\0')
-    {
-        ExtOut("%s", symbol);
-
-        if (displacement)
-        {
-            ExtOut(" + %#x", displacement);
-        }
-
-        if (!bSuppressLines)
-        {
-            ULONG line;
-            hr = g_ExtSymbols->GetLineByOffset(TO_CDADDR(ip), &line, filename, ARRAY_SIZE(filename), NULL, NULL);
-            if (SUCCEEDED(hr))
-            {
-                ExtOut(" [%s:%d]", filename, line);
-            }
-        }
-    }
-    else
-    {
-        DMLOut(DMLIP(ip));
-    }
-}
-
-// Return TRUE if we have printed something.
-BOOL PrintCallInfo(DWORD_PTR vEBP, DWORD_PTR IP, DumpStackFlag& DSFlag, BOOL bSymbolOnly)
-{
-    ULONG64 Displacement;
-    BOOL bOutput = FALSE;
-
-    // degrade gracefully for debuggees that don't have a runtime loaded, or a DAC available
-    DWORD_PTR methodDesc = 0;
-    if (!g_bDacBroken)
-    {
-        methodDesc = FunctionType (IP);
-    }
-
-    if (methodDesc > 1)
-    {
-        bOutput = TRUE;
-        if (!bSymbolOnly)
-            DMLOut("%p %s ", SOS_PTR(vEBP), DMLIP(IP));
-        DMLOut("(MethodDesc %s ", DMLMethodDesc(methodDesc));    
-        
-        // TODO: Microsoft, more checks to make sure method is not eeimpl, etc. Add this field to MethodDesc
-        
-        DacpCodeHeaderData codeHeaderData;
-        if (codeHeaderData.Request(g_sos, TO_CDADDR(IP)) == S_OK)
-        {
-            DWORD_PTR IPBegin = (DWORD_PTR) codeHeaderData.MethodStart;        
-            methodDesc = (DWORD_PTR) codeHeaderData.MethodDescPtr;
-            Displacement = IP - IPBegin;        
-            if (IP >= IPBegin && Displacement <= codeHeaderData.MethodSize)
-                ExtOut ("+ %#x ", Displacement);    
-        }            
-        if (NameForMD_s(methodDesc, g_mdName, mdNameLen))
-        {
-            ExtOut("%S)", g_mdName);
-        }
-        else
-        {
-            ExtOut("%s)", DMLIP(IP));
-        }
-    }
-    else
-    {
-        if (!DSFlag.fEEonly)
-        {
-            bOutput = TRUE;
-            const char *name;
-            if (!bSymbolOnly)
-                DMLOut("%p %s ", SOS_PTR(vEBP), DMLIP(IP));
-
-            // if AMD64 ever becomes a cross platform target this must be resolved through
-            // virtual dispatch rather than conditional compilation
-#if defined(_TARGET_AMD64_) || defined(_TARGET_X86_)
-            // degrade gracefully for debuggees that don't have a runtime loaded, or a DAC available
-            eTargetType ett = ettUnk;
-            if (!g_bDacBroken)
-            {
-                DWORD_PTR finalMDorIP = 0;
-                ett = GetFinalTarget(IP, &finalMDorIP);
-                if (ett == ettNative || ett==ettJitHelp)
-                {
-                    methodDesc = 0;
-                    IP = finalMDorIP;
-                }
-                else
-                {
-                    methodDesc = finalMDorIP;
-                }
-            }
-#endif // _TARGET_AMD64_ || _TARGET_X86_
-            if (methodDesc == 0) 
-            {
-                PrintNativeStack(IP, DSFlag.fSuppressSrcInfo);
-            }
-            else if (g_bDacBroken)
-            {
-                // degrade gracefully for debuggees that don't have a runtime loaded, or a DAC available
-                DMLOut(DMLIP(IP));
-            }
-            else if (IsMethodDesc (IP))
-            {
-                NameForMD_s(IP, g_mdName, mdNameLen);
-                ExtOut(" (stub for %S)", g_mdName);
-            }
-            else if (IsMethodDesc(IP+5)) {
-                NameForMD_s((DWORD_PTR)(IP+5), g_mdName, mdNameLen);
-                DMLOut("%s (MethodDesc %s %S)", DMLIP(IP), DMLMethodDesc(IP+5), g_mdName);
-            }
-            else if ((name = HelperFuncName(IP)) != NULL) {
-                ExtOut(" (JitHelp: %s)", name);
-            }
-#if defined(_TARGET_AMD64_) || defined(_TARGET_X86_)
-            else if (ett == ettMD || ett == ettStub)
-            {
-                NameForMD_s(methodDesc, g_mdName,mdNameLen);                    
-                DMLOut("%s (stub for %S)", DMLIP(IP), g_mdName);
-                // fallthrough to return
-            }
-#endif // _TARGET_AMD64_ || _TARGET_X86_
-            else
-            {
-                DMLOut(DMLIP(IP));
-            }
-        }
-    }
-    return bOutput;
-}
-
-void DumpStackWorker (DumpStackFlag &DSFlag)
-{
-    DWORD_PTR eip;
-    ULONG64 Offset;
-    g_ExtRegisters->GetInstructionOffset(&Offset);
-    eip = (DWORD_PTR)Offset;
-    
-    ExtOut("Current frame: ");
-    PrintCallInfo (0, eip, DSFlag, TRUE);
-    ExtOut ("\n");
-
-    // make certain dword/qword aligned
-    DWORD_PTR ptr = DSFlag.top & (~ALIGNCONST);
-    
-    ExtOut (g_targetMachine->GetDumpStackHeading());
-    while (ptr < DSFlag.end)
-    {
-        if (IsInterrupt())
-            return;
-        TADDR retAddr;
-        TADDR whereCalled;
-        move_xp(retAddr, ptr);
-        if (g_targetMachine->GetPlatform() == IMAGE_FILE_MACHINE_ARM64)
-        {
-            // Strip PAC from the saved return address before validating or looking it up.
-            retAddr &= IsWindowsTarget() ? 0x00007FFFFFFFFFFFULL : 0x0000FFFFFFFFFFFFULL;
-        }
-        g_targetMachine->IsReturnAddress(retAddr, &whereCalled);
-        if (whereCalled)
-        {
-            BOOL bOutput = PrintCallInfo(ptr-sizeof(TADDR), retAddr, DSFlag, FALSE);
-            if (!DSFlag.fEEonly)
-            {
-                if (whereCalled != 0xFFFFFFFF)
-                {
-                    ExtOut (", calling ");
-                    PrintCallInfo (0, whereCalled, DSFlag, TRUE);
-                }
-            }
-            if (bOutput)
-                ExtOut ("\n");
-            
-            TADDR cxrAddr;
-            CROSS_PLATFORM_CONTEXT cxr;
-            TADDR exrAddr;
-            EXCEPTION_RECORD exr;
-
-            if (g_targetMachine->GetExceptionContext(ptr,retAddr,&cxrAddr,&cxr,&exrAddr,&exr))
-            {
-                TADDR sp = g_targetMachine->GetSP(cxr);
-                TADDR ip = g_targetMachine->GetIP(cxr);
-                bOutput = PrintCallInfo(sp, ip, DSFlag, FALSE);
-                if (bOutput)
-                {
-                    ExtOut(" ====> Exception ");
-                    if (exrAddr)
-                        ExtOut("Code %x ", exr.ExceptionCode);
-                    ExtOut ("cxr@%p", SOS_PTR(cxrAddr));
-                    if (exrAddr)
-                        ExtOut(" exr@%p", SOS_PTR(exrAddr));
-                    ExtOut("\n");
-                }
-            }
-        }
-        ptr += sizeof (DWORD_PTR);
-    }
-}
-
 #ifdef SOS_TARGET_X86
 ///
 /// X86Machine implementation
 ///
-LPCSTR X86Machine::s_DumpStackHeading = "ChildEBP RetAddr  Caller, Callee\n";
 LPCSTR X86Machine::s_GCRegs[7]        = {"eax", "ebx", "ecx", "edx", "esi", "edi", "ebp"};
 LPCSTR X86Machine::s_SPName           = "ESP";
 
@@ -1213,7 +999,6 @@ void X86Machine::DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, printf
 ///
 /// ARMMachine implementation
 ///
-LPCSTR ARMMachine::s_DumpStackHeading = "ChildFP  RetAddr  Caller, Callee\n";
 LPCSTR ARMMachine::s_GCRegs[14]       = {"r0", "r1", "r2",  "r3",  "r4",  "r5",  "r6",
                                          "r7", "r8", "r9",  "r10", "r11", "r12", "lr"};
 LPCSTR ARMMachine::s_SPName           = "sp";
@@ -1233,7 +1018,6 @@ LPCSTR ARMMachine::GetGCInfoRegisterName(unsigned int registerNumber) const
 ///
 /// AMD64Machine implementation
 ///
-LPCSTR AMD64Machine::s_DumpStackHeading = "Child-SP         RetAddr          Caller, Callee\n";
 LPCSTR AMD64Machine::s_GCRegs[15]       = {"rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp",
                                            "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"};
 LPCSTR AMD64Machine::s_SPName           = "RSP";
@@ -1265,7 +1049,6 @@ void AMD64Machine::DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, prin
 ///
 /// ARM64Machine implementation
 ///
-LPCSTR ARM64Machine::s_DumpStackHeading = "ChildFP          RetAddr          Caller, Callee\n";
 // excluding x18, fp & lr as these will not contain object references
 LPCSTR ARM64Machine::s_GCRegs[28]       = {"x0", "x1", "x2",  "x3",  "x4",  "x5",  "x6",
                                            "x7", "x8", "x9",  "x10", "x11", "x12", "x13",
@@ -1290,7 +1073,6 @@ LPCSTR ARM64Machine::GetGCInfoRegisterName(unsigned int registerNumber) const
 ///
 /// RISCV64Machine implementation
 ///
-LPCSTR RISCV64Machine::s_DumpStackHeading = "ChildFP          RetAddr          Caller, Callee\n";
 LPCSTR RISCV64Machine::s_GCRegs[30]       = {"r0", "ra", "gp", "tp", "t0", "t1", "t2", "s1", "a0",
                                              "a1", "a2", "a3", "a4", "a5", "a6", "a7", "s2", "s3",
                                              "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11",
@@ -1303,7 +1085,6 @@ LPCSTR RISCV64Machine::s_SPName           = "sp";
 ///
 /// LOONGARCH64Machine implementation
 ///
-LPCSTR LOONGARCH64Machine::s_DumpStackHeading = "ChildFP          RetAddr          Caller, Callee\n";
 LPCSTR LOONGARCH64Machine::s_GCRegs[30]       = {"r0", "ra", "tp", "a0", "a1", "a2", "a3", "a4", "a5",
                                                  "a6", "a7", "t0", "t1", "t2", "t3", "t4", "t5", "t6",
                                                  "t7", "t8", "x0", "s0", "s1", "s2", "s3", "s4", "s5",

@@ -9,8 +9,7 @@ namespace SOS.Tests;
 /// <summary>
 /// Stack inspection commands from the legacy <c>.script</c> suite: <c>!dumpstackobjects</c>/<c>!dso</c> and
 /// <c>!parallelstacks</c> (both hosts), and <c>!dumpstack</c>/<c>!eestack</c> (the native+managed stack
-/// walk, which needs the debugger's stack walker and so is dbgeng/cdb-only — dotnet-dump reports them
-/// unrecognized). Anchored at the args/locals stop, where <c>ArgsLocalsMethod</c> has uniquely-typed
+/// stack scan, exercised under dbgeng and LLDB). Anchored at the args/locals stop, where <c>ArgsLocalsMethod</c> has uniquely-typed
 /// argument and local objects on the stack.
 /// </summary>
 public sealed class StackInspectionTests
@@ -19,7 +18,7 @@ public sealed class StackInspectionTests
     // DumpStackObjects_ListsStackRoots runs dump AND live; the other stack commands here stay dump-only.
     public static TheoryData<TestConfig> Matrix =>
         TestMatrices.CurrentThreadCommands([TargetCatalog.Scenarios], Liveness.AllValid);
-    public static TheoryData<TestConfig> CdbMatrix => TestMatrices.FullDumpOnCoreVersions([TargetCatalog.Scenarios], CoreVersion.Net8 | CoreVersion.Net9 | CoreVersion.Net10, Flavor.AllValid, Host.Cdb);
+    public static TheoryData<TestConfig> StackScanMatrix => TestMatrices.FullDumpOnCoreVersions([TargetCatalog.Scenarios], CoreVersion.Net8 | CoreVersion.Net9 | CoreVersion.Net10, Flavor.AllValid, Host.Cdb | Host.Lldb);
     public static TheoryData<TestConfig> DotnetDumpMatrix => TestConfig.BuildMatrix([TargetCatalog.Scenarios], Flavor.AllValid, Host.DotnetDump);
 
     [SosTheory]
@@ -63,8 +62,8 @@ public sealed class StackInspectionTests
         Assert.Matches(@"\d+ threads", ps.Text); // the "==> N threads with M roots" footer
     }
 
-    [WindowsTheory]
-    [MemberData(nameof(CdbMatrix))]
+    [SosTheory]
+    [MemberData(nameof(StackScanMatrix))]
     public async Task DumpStack_WalksNativeAndManagedFrames(TestConfig config)
     {
         using Target target = await Targets.GetTargetAsync(config);
@@ -77,16 +76,26 @@ public sealed class StackInspectionTests
         SosOutput eeOnly = target.Sos("dumpstack -EE");
         eeOnly.AssertContains("SosHarnessScenarios.ArgsLocalsMethod");
         eeOnly.AssertContains("SosHarnessScenarios.Main()");
+        Assert.DoesNotContain(", calling ", eeOnly.Text, StringComparison.Ordinal);
+
+        SosOutput dml = target.Sos("dumpstack -EE /d");
+        dml.AssertContains("SosHarnessScenarios.ArgsLocalsMethod");
+        if (config.Host == Host.Lldb)
+        {
+            Assert.DoesNotContain("<exec cmd=", dml.Text, StringComparison.Ordinal);
+        }
     }
 
-    [WindowsTheory]
-    [MemberData(nameof(CdbMatrix))]
+    [SosTheory]
+    [MemberData(nameof(StackScanMatrix))]
     public async Task EeStack_WalksAllThreads(TestConfig config)
     {
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToStopPoint(TargetCatalog.StopArgsLocals);
 
-        // eestack is dumpstack across every managed thread, so the args/locals frame still appears.
-        target.Sos("eestack").AssertContains("SosHarnessScenarios.ArgsLocalsMethod");
+        SosOutput stack = target.Sos("eestack -EE");
+        stack.AssertContains("Thread ");
+        stack.AssertContains("SosHarnessScenarios.ArgsLocalsMethod");
+        Assert.Equal(stack.Text, target.Sos("dumpstack -all -EE").Text);
     }
 }

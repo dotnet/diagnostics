@@ -80,9 +80,10 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<DumpRequestsCommand>();
             commandService.AddCommands<DumpRcwCommand>();
             commandService.AddCommands<DumpRuntimeTypeCommand>();
-            commandService.AddCommands<EnumMemCommand>();
+            commandService.AddCommands<DumpStackCommand>();
             commandService.AddCommands<DumpStackObjectsCommand>();
             commandService.AddCommands<EEHeapCommand>();
+            commandService.AddCommands<EnumMemCommand>();
             commandService.AddCommands<FinalizeQueueCommand>();
             commandService.AddCommands<FindEphemeralReferencesToLOHCommand>();
             commandService.AddCommands<FindPointersInCommand>();
