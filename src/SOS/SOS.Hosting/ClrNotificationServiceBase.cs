@@ -159,20 +159,11 @@ public abstract class ClrNotificationServiceBase(IContextService context) : IClr
     protected virtual bool TryGetCurrentClrDataProcess([NotNullWhen(true)] out IXCLRDataProcess? process)
     {
         IRuntime? runtime = context.GetCurrentRuntime();
-        if (runtime is null)
+        RuntimeWrapper? wrapper = runtime?.Services.GetService<RuntimeWrapper>();
+        if (wrapper is null || wrapper.GetClrDataProcess(out IXCLRDataProcess clrDataProcess) < 0 || clrDataProcess is null)
         {
             process = null;
             return false;
-        }
-        RuntimeWrapper? wrapper = runtime.Services.GetService<RuntimeWrapper>();
-        if (wrapper is null)
-        {
-            throw new DiagnosticsException("The managed runtime has no DAC wrapper.");
-        }
-        int hr = wrapper.GetClrDataProcess(out IXCLRDataProcess clrDataProcess);
-        if (hr < 0 || clrDataProcess is null)
-        {
-            throw new DiagnosticsException($"Unable to load the CLR data process: {hr:X8}");
         }
         process = clrDataProcess;
         return true;

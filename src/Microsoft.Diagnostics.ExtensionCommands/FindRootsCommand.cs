@@ -17,11 +17,10 @@ internal sealed class FindRootsState
 }
 
 [Command(Name = "findroots", Aliases = ["FindRoots"], Help = "Finds and displays object roots across GC collections.")]
-internal sealed class FindRootsCommand(
+public sealed class FindRootsCommand(
     IServiceProvider services,
     ITarget? target = null,
-    IClrNotificationService? notifications = null,
-    FindRootsState? state = null) : CommandBase(services)
+    IClrNotificationService? notifications = null) : CommandBase(services)
 {
     private const string HandlerName = "findroots";
 
@@ -40,6 +39,7 @@ internal sealed class FindRootsCommand(
             return;
         }
 
+        FindRootsState? state = Services.GetService<FindRootsState>();
         if (Generation is not null)
         {
             if (!TryParseGeneration(Generation, out ClrGcNotificationGeneration gcGenerations))
