@@ -9,9 +9,6 @@ using System.Diagnostics.Metrics;
 
 namespace EventPipeTracee
 {
-    // The constructor overloads for Meter and Counter that take tags were added in .NET 8.0
-    // so this class is only available when built against 8.0 and later
-#if NET8_0_OR_GREATER
     internal sealed class DuplicateNameMetrics : IDisposable
     {
         private Meter _meter1;
@@ -46,5 +43,4 @@ namespace EventPipeTracee
             _meter2?.Dispose();
         }
     }
-#endif
 }

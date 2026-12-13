@@ -93,9 +93,7 @@ namespace EventPipeTracee
                 _ = Task.Run(async () => {
 
                     using CustomMetrics metrics = diagMetrics ? new CustomMetrics() : null;
-#if NET8_0_OR_GREATER
                     using DuplicateNameMetrics dupMetrics = duplicateNameMetrics ? new DuplicateNameMetrics() : null;
-#endif
                     // Recording a single value appeared to cause test flakiness due to a race
                     // condition with the timing of when dotnet-counters starts collecting and
                     // when these values are published. Publishing values repeatedly bypasses this problem.
@@ -106,9 +104,7 @@ namespace EventPipeTracee
                         metrics?.IncrementCounter();
                         metrics?.IncrementUpDownCounter();
                         metrics?.RecordHistogram(10.0f);
-#if NET8_0_OR_GREATER
                         dupMetrics?.IncrementCounter();
-#endif
                         await Task.Delay(1000).ConfigureAwait(true);
                     }
 

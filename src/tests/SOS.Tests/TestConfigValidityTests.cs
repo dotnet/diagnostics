@@ -1,7 +1,6 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
 using SOS.TestHarness;
@@ -61,34 +60,6 @@ public sealed class TestConfigValidityTests
     public void MuslExcludesOnlySingleFile(Flavor flavor, string rid, bool expected)
     {
         Assert.Equal(expected, TestConfig.IsFlavorSupportedOnRid(flavor, rid));
-    }
-
-    [Fact]
-    public void PreNet10LinuxCreatedumpPermissionFailureSkips()
-    {
-        const string error = "open(/proc/123/mem) FAILED Permission denied (13)";
-
-        HarnessSkipException exception = Assert.Throws<HarnessSkipException>(
-            () => SnapshotStore.SkipKnownCreatedumpPermissionFailure(
-                CoreVersion.Net8, Architecture.X64, isLinux: true, string.Empty, error));
-
-        Assert.Contains("github.com/dotnet/runtime/pull/120000", exception.Message);
-
-        Assert.Throws<HarnessSkipException>(
-            () => SnapshotStore.SkipKnownCreatedumpPermissionFailure(
-                CoreVersion.Net8, Architecture.Arm64, isLinux: true, error, string.Empty));
-        Assert.Throws<HarnessSkipException>(
-            () => SnapshotStore.SkipKnownCreatedumpPermissionFailure(
-                CoreVersion.Net9, Architecture.X64, isLinux: true, error, string.Empty));
-
-        SnapshotStore.SkipKnownCreatedumpPermissionFailure(
-            CoreVersion.Net10, Architecture.X64, isLinux: true, error, string.Empty);
-        SnapshotStore.SkipKnownCreatedumpPermissionFailure(
-            CoreVersion.Net8, Architecture.X86, isLinux: true, error, string.Empty);
-        SnapshotStore.SkipKnownCreatedumpPermissionFailure(
-            CoreVersion.Net8, Architecture.X64, isLinux: false, error, string.Empty);
-        SnapshotStore.SkipKnownCreatedumpPermissionFailure(
-            CoreVersion.Net8, Architecture.X64, isLinux: true, "unrelated failure", string.Empty);
     }
 
     [Theory]

@@ -57,7 +57,7 @@ public sealed class LldbLiveHost : LldbHostBase, ILiveDebuggerHost
         // The debuggee inherits the lldb process environment. Disable W^E so SOS's bpmd can patch JIT-ed
         // code (see dotnet/diagnostics#3126), matching what the legacy live lldb harness set. For a
         // framework-dependent (Core) debuggee, point its apphost at the multi-version test runtime install
-        // so it binds the runtime matching its target framework (net8 -> 8.0.x, net11 -> the preview).
+        // so it binds the runtime matching its target framework (net10 -> 10.0.x, net11 -> the preview).
         //
         // Capture the host's stdout/stderr for diagnosability, but do NOT enable crash-dump collection
         // here: the env would be inherited by the launched debuggee and dump on every intentional crash a

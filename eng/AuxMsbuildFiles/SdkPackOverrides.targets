@@ -9,12 +9,10 @@
     </ItemGroup>
 
     <PropertyGroup>
-       <RuntimeVersion80>@(RuntimeTestVersions->WithMetadataValue('TargetFramework', 'net8.0')->Metadata('Runtime'))</RuntimeVersion80>
        <RuntimeVersion10>@(RuntimeTestVersions->WithMetadataValue('TargetFramework', 'net10.0')->Metadata('Runtime'))</RuntimeVersion10>
        <RuntimeVersion11>@(RuntimeTestVersions->WithMetadataValue('TargetFramework', 'net11.0')->Metadata('Runtime'))</RuntimeVersion11>
        <RuntimeVersion12>@(RuntimeTestVersions->WithMetadataValue('TargetFramework', 'net12.0')->Metadata('Runtime'))</RuntimeVersion12>
 
-       <AspNetVersion80>@(RuntimeTestVersions->WithMetadataValue('TargetFramework', 'net8.0')->Metadata('AspNet'))</AspNetVersion80>
        <AspNetVersion10>@(RuntimeTestVersions->WithMetadataValue('TargetFramework', 'net10.0')->Metadata('AspNet'))</AspNetVersion10>
        <AspNetVersion11>@(RuntimeTestVersions->WithMetadataValue('TargetFramework', 'net11.0')->Metadata('AspNet'))</AspNetVersion11>
        <AspNetVersion12>@(RuntimeTestVersions->WithMetadataValue('TargetFramework', 'net12.0')->Metadata('AspNet'))</AspNetVersion12>
@@ -28,10 +26,6 @@
       <!--
         CrossGen2 Pack
        -->
-      <KnownCrossgen2Pack Update="Microsoft.NETCore.App.Crossgen2" Condition="'%(TargetFramework)' == 'net8.0' and '%(Identity)' == 'Microsoft.NETCore.App.Crossgen2'">
-        <Crossgen2PackVersion>$(RuntimeVersion80)</Crossgen2PackVersion>
-      </KnownCrossgen2Pack>
-
       <KnownCrossgen2Pack Update="Microsoft.NETCore.App.Crossgen2" Condition="'%(TargetFramework)' == 'net10.0' and '%(Identity)' == 'Microsoft.NETCore.App.Crossgen2'">
         <Crossgen2PackVersion>$(RuntimeVersion10)</Crossgen2PackVersion>
       </KnownCrossgen2Pack>
@@ -47,11 +41,6 @@
       <!--
         Microsoft.NETCore.App Runtimes
        -->
-      <KnownFrameworkReference Update="Microsoft.NETCore.App" Condition="'%(TargetFramework)' == 'net8.0' and '%(Identity)' == 'Microsoft.NETCore.App'">
-        <TargetingPackVersion>$(RuntimeVersion80)</TargetingPackVersion>
-        <LatestRuntimeFrameworkVersion>$(RuntimeVersion80)</LatestRuntimeFrameworkVersion>
-      </KnownFrameworkReference>
-
       <KnownFrameworkReference Update="Microsoft.NETCore.App" Condition="'%(TargetFramework)' == 'net10.0' and '%(Identity)' == 'Microsoft.NETCore.App'">
         <TargetingPackVersion>$(RuntimeVersion10)</TargetingPackVersion>
         <LatestRuntimeFrameworkVersion>$(RuntimeVersion10)</LatestRuntimeFrameworkVersion>
@@ -67,10 +56,6 @@
         <LatestRuntimeFrameworkVersion>$(RuntimeVersion12)</LatestRuntimeFrameworkVersion>
       </KnownFrameworkReference>
 
-      <KnownAppHostPack Update="Microsoft.NETCore.App" Condition="'%(TargetFramework)' == 'net8.0' and '%(Identity)' == 'Microsoft.NETCore.App'">
-        <AppHostPackVersion>$(RuntimeVersion80)</AppHostPackVersion>
-      </KnownAppHostPack>
-
       <KnownAppHostPack Update="Microsoft.NETCore.App" Condition="'%(TargetFramework)' == 'net10.0' and '%(Identity)' == 'Microsoft.NETCore.App'">
         <AppHostPackVersion>$(RuntimeVersion10)</AppHostPackVersion>
       </KnownAppHostPack>
@@ -82,10 +67,6 @@
       <KnownAppHostPack Update="Microsoft.NETCore.App" Condition="'%(TargetFramework)' == 'net12.0' and '%(Identity)' == 'Microsoft.NETCore.App'">
         <AppHostPackVersion>$(RuntimeVersion12)</AppHostPackVersion>
       </KnownAppHostPack>
-
-      <KnownRuntimePack Update="Microsoft.NETCore.App" Condition="'%(TargetFramework)' == 'net8.0' and '%(Identity)' == 'Microsoft.NETCore.App'">
-        <LatestRuntimeFrameworkVersion>$(RuntimeVersion80)</LatestRuntimeFrameworkVersion>
-      </KnownRuntimePack>
 
       <KnownRuntimePack Update="Microsoft.NETCore.App" Condition="'%(TargetFramework)' == 'net10.0' and '%(Identity)' == 'Microsoft.NETCore.App'">
         <LatestRuntimeFrameworkVersion>$(RuntimeVersion10)</LatestRuntimeFrameworkVersion>
@@ -102,11 +83,6 @@
       <!--
         Microsoft.AspNetCore.App Runtimes
        -->
-      <KnownFrameworkReference Update="Microsoft.AspNetCore.App" Condition="'%(TargetFramework)' == 'net8.0' and '%(Identity)' == 'Microsoft.AspNetCore.App'">
-        <TargetingPackVersion>$(AspNetVersion80)</TargetingPackVersion>
-        <LatestRuntimeFrameworkVersion>$(AspNetVersion80)</LatestRuntimeFrameworkVersion>
-      </KnownFrameworkReference>
-
       <KnownFrameworkReference Update="Microsoft.AspNetCore.App" Condition="'%(TargetFramework)' == 'net10.0' and '%(Identity)' == 'Microsoft.AspNetCore.App'">
         <TargetingPackVersion>$(AspNetVersion10)</TargetingPackVersion>
         <LatestRuntimeFrameworkVersion>$(AspNetVersion10)</LatestRuntimeFrameworkVersion>
@@ -122,10 +98,6 @@
         <LatestRuntimeFrameworkVersion>$(AspNetVersion12)</LatestRuntimeFrameworkVersion>
       </KnownFrameworkReference>
 
-      <KnownAppHostPack Update="Microsoft.AspNetCore.App" Condition="'%(TargetFramework)' == 'net8.0' and '%(Identity)' == 'Microsoft.AspNetCore.App'">
-        <AppHostPackVersion>$(AspNetVersion80)</AppHostPackVersion>
-      </KnownAppHostPack>
-
       <KnownAppHostPack Update="Microsoft.AspNetCore.App" Condition="'%(TargetFramework)' == 'net10.0' and '%(Identity)' == 'Microsoft.AspNetCore.App'">
         <AppHostPackVersion>$(AspNetVersion10)</AppHostPackVersion>
       </KnownAppHostPack>
@@ -137,10 +109,6 @@
       <KnownAppHostPack Update="Microsoft.AspNetCore.App" Condition="'%(TargetFramework)' == 'net12.0' and '%(Identity)' == 'Microsoft.AspNetCore.App'">
         <AppHostPackVersion>$(AspNetVersion12)</AppHostPackVersion>
       </KnownAppHostPack>
-
-      <KnownRuntimePack Update="Microsoft.AspNetCore.App" Condition="'%(TargetFramework)' == 'net8.0' and '%(Identity)' == 'Microsoft.AspNetCore.App'">
-        <LatestRuntimeFrameworkVersion>$(AspNetVersion80)</LatestRuntimeFrameworkVersion>
-      </KnownRuntimePack>
 
       <KnownRuntimePack Update="Microsoft.AspNetCore.App" Condition="'%(TargetFramework)' == 'net10.0' and '%(Identity)' == 'Microsoft.AspNetCore.App'">
         <LatestRuntimeFrameworkVersion>$(AspNetVersion10)</LatestRuntimeFrameworkVersion>
@@ -154,11 +122,6 @@
         <LatestRuntimeFrameworkVersion>$(AspNetVersion12)</LatestRuntimeFrameworkVersion>
       </KnownRuntimePack>
 
-      <KnownILCompilerPack
-        Update="Microsoft.NET.ILCompiler"
-        Condition="'%(TargetFramework)' == 'net8.0' and '%(Identity)' == 'Microsoft.NET.ILCompiler'">
-        <ILCompilerPackVersion>$(RuntimeVersion80)</ILCompilerPackVersion>
-      </KnownILCompilerPack>
       <KnownILCompilerPack
         Update="Microsoft.NET.ILCompiler"
         Condition="'%(TargetFramework)' == 'net10.0' and '%(Identity)' == 'Microsoft.NET.ILCompiler'">
@@ -175,11 +138,6 @@
         <ILCompilerPackVersion>$(RuntimeVersion12)</ILCompilerPackVersion>
       </KnownILCompilerPack>
 
-      <KnownILLinkPack
-        Update="Microsoft.NET.ILLink.Tasks"
-        Condition="'%(TargetFramework)' == 'net8.0' and '%(Identity)' == 'Microsoft.NET.ILLink.Tasks'">
-        <ILLinkPackVersion>$(RuntimeVersion80)</ILLinkPackVersion>
-      </KnownILLinkPack>
       <KnownILLinkPack
         Update="Microsoft.NET.ILLink.Tasks"
         Condition="'%(TargetFramework)' == 'net10.0' and '%(Identity)' == 'Microsoft.NET.ILLink.Tasks'">

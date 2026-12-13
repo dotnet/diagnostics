@@ -84,10 +84,10 @@ public sealed class ChildEngineClient : ILiveDebuggerHost, IStartupDiagnosticHos
 
         // The live debuggee is launched by the EngineHost (via CreateProcessAndAttach) and inherits its
         // environment. For a framework-dependent (Core) live target, point the apphost at the multi-version
-        // test runtime install so it binds the runtime matching its target framework (net8 -> 8.0.x,
-        // net9 -> 9.0.x, net11 -> the installed preview). Without this the debuggee inherits the ambient
+        // test runtime install so it binds the runtime matching its target framework (net10 -> 10.0.x,
+        // net11 -> the installed preview). Without this the debuggee inherits the ambient
         // DOTNET_ROOT (the product .dotnet, which carries only the repo's own runtime, e.g. net10), so a
-        // net9/net11 apphost fails framework resolution ("Framework 'Microsoft.NETCore.App' version 'x' not
+        // net11 apphost fails framework resolution ("Framework 'Microsoft.NETCore.App' version 'x' not
         // found") and exits at launch — before bpmd can bind — surfacing as "Process exited without hitting
         // a breakpoint". Dump mode launches nothing, and SingleFile/Framework don't use a shared runtime, so
         // this only applies to a live Core target. Mirrors LldbLiveHost and the dump-capture path

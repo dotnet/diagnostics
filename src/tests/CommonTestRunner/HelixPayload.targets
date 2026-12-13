@@ -21,7 +21,6 @@
                                          @(_CommonHelixToolDir->'%(Identity)dotnet-trace.deps.json');
                                          @(_CommonHelixToolDir->'%(Identity)dotnet-trace.runtimeconfig.json')" />
       <HelixAdditionalRuntimeVersions Include="@(RuntimeTestVersions->'%(RuntimeDownload)')" />
-      <HelixAdditionalRuntimeVersions Include="$(MicrosoftNETCoreApp80Version)" Condition="'$(HelixIncludeDotNetTrace)' == 'true'" />
     </ItemGroup>
     <Error Condition="'@(_CommonHelixDebuggeeProject)' == ''" Text="No CommonTestRunner debuggee projects were found." />
     <Error Condition="!Exists('%(_CommonHelixRequiredInput.Identity)')"

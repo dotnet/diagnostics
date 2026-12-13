@@ -5,14 +5,14 @@ namespace SOS.TestHarness;
 
 /// <summary>
 /// The .NET Core runtime version a target is built and dumped against — a test-matrix axis. The bit for a
-/// version is its major number (so <see cref="Net8"/> is bit 8, <see cref="Net10"/> bit 10, ...), which
+/// version is its major number (so <see cref="Net10"/> is bit 10, <see cref="Net11"/> bit 11, ...), which
 /// keeps the values self-describing and leaves room up to .NET 31.
 ///
 /// <para><b>Semantics: this is a DISABLE mechanism, not a positive declaration of support.</b> A test
 /// defaults to <see cref="All"/> (every bit set) and runs against every version the harness actually
 /// builds and installs (see <see cref="CoreVersions.Available"/>); bits for versions that aren't built are
 /// silently ignored. To stop a test running on a version that hits an unfixable runtime/DAC bug, mask the
-/// bit off — e.g. <c>CoreVersion.All &amp; ~CoreVersion.Net8</c> ("everything except .NET 8"). Never use it
+/// bit off — e.g. <c>CoreVersion.All &amp; ~CoreVersion.Net10</c> ("everything except .NET 10"). Never use it
 /// to positively enumerate "the versions this works on"; the built set is the source of truth for what
 /// runs, and the mask only ever removes from it.</para>
 /// </summary>
@@ -25,12 +25,6 @@ public enum CoreVersion : uint
     /// config collapses to this single value instead of fanning out one meaningless row per Core version.
     /// </summary>
     None = 0,
-
-    /// <summary>.NET 8.</summary>
-    Net8 = 1u << 8,
-
-    /// <summary>.NET 9.</summary>
-    Net9 = 1u << 9,
 
     /// <summary>.NET 10.</summary>
     Net10 = 1u << 10,

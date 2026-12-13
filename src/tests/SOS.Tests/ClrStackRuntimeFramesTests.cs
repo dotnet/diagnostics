@@ -28,7 +28,7 @@ public sealed class ClrStackRuntimeFramesTests
     public Task ClrStack_ReportsSoftwareExceptionFrame(TestConfig config)
     {
         Assert.SkipWhen(
-            config.Flavor == Flavor.Framework || config.CoreVersion is CoreVersion.Net8 or CoreVersion.Net9,
+            config.Flavor == Flavor.Framework,
             "SimpleThrow uses SoftwareExceptionFrame only on .NET 10 and later.");
 
         return AssertExceptionFrame(config, "SoftwareExceptionFrame");
