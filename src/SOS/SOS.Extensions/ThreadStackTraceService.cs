@@ -22,14 +22,7 @@ namespace SOS.Extensions
 
         public IStack GetDebuggerStackTrace(uint threadId, int maxFrames)
         {
-#if NET8_0_OR_GREATER
             ArgumentOutOfRangeException.ThrowIfNegative(maxFrames);
-#else
-            if (maxFrames < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(maxFrames));
-            }
-#endif
             if (maxFrames == 0)
             {
                 return new Stack(Array.Empty<DebuggerStackFrame>(), 0);

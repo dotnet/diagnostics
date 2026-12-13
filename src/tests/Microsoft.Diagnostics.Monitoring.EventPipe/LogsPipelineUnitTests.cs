@@ -35,7 +35,7 @@ namespace Microsoft.Diagnostics.Monitoring.EventPipe.UnitTests
         {
             // TODO: When distributed tracing support lands EventPipeTracee
             // gains the ability to start traces. When there is an active trace
-            // on .NET9+ logs should automatically receive correlation
+            // logs should automatically receive correlation
             // information (TraceId, SpanId, etc.). Expand this test to validate
             // that once the ActivitySource modifications are present in
             // EventPipeTracee.

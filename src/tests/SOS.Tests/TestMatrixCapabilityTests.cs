@@ -42,7 +42,7 @@ public sealed class TestMatrixCapabilityTests
 
         Assert.False(TestMatrices.SupportsDumpObj(config, isWindows: false));
         Assert.True(TestMatrices.SupportsDumpObj(config, isWindows: true));
-        Assert.True(TestMatrices.SupportsDumpObj(config with { CoreVersion = CoreVersion.Net8 }, isWindows: false));
+        Assert.True(TestMatrices.SupportsDumpObj(config with { CoreVersion = CoreVersion.Net11 }, isWindows: false));
         Assert.True(TestMatrices.SupportsDumpObj(config with { DumpKind = DumpKind.Full }, isWindows: false));
         Assert.True(TestMatrices.SupportsDumpObj(config with { Liveness = Liveness.Live }, isWindows: false));
         Assert.True(TestMatrices.SupportsDumpObj(config with { Flavor = Flavor.Framework }, isWindows: false));

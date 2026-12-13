@@ -3,7 +3,6 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 namespace SOS.TestHarness;
 
@@ -16,7 +15,7 @@ namespace SOS.TestHarness;
 ///
 /// Debuggee acquisition follows the repo's build model:
 /// <list type="bullet">
-///   <item><b>Core (net8.0–net11.0)</b> is the pre-built debuggee produced by the repo build
+///   <item><b>Core (net10.0–net12.0)</b> is the pre-built debuggee produced by the repo build
 ///   (<c>Debuggees.proj</c>) under <c>artifacts/bin/&lt;Name&gt;/&lt;Config&gt;/net{N}.0</c>; the harness
 ///   consumes it directly (and builds the single project on demand for local development if it isn't there
 ///   yet), launching it against the multi-version test runtime install so its apphost binds the matching
@@ -111,15 +110,6 @@ public static class SnapshotStore
 
     private static string CaptureTarget(Flavor flavor, TargetDefinition target, GcType gcType, DumpKind dumpKind, CoreVersion coreVersion)
     {
-        if (!OperatingSystem.IsWindows() &&
-            flavor == Flavor.SingleFile &&
-            (coreVersion == CoreVersion.Net8 || coreVersion == CoreVersion.Net9))
-        {
-            HarnessSkipException.Now(
-                ".NET 8 and 9 single-file runtimes leave forked createdump callback processes running on Unix. " +
-                "Fixed by https://github.com/dotnet/runtime/pull/117286.");
-        }
-
         string dumpDir = DumpDir(flavor, target.Name, gcType, dumpKind, coreVersion);
         Directory.CreateDirectory(dumpDir);
 
@@ -236,41 +226,10 @@ public static class SnapshotStore
 
         if (!File.Exists(dumpPath))
         {
-            SkipKnownCreatedumpPermissionFailure(
-                coreVersion,
-                RuntimeInformation.ProcessArchitecture,
-                OperatingSystem.IsLinux(),
-                stdout,
-                stderr);
-
             throw new InvalidOperationException(
                 $"createdump did not produce '{dumpPath}' for {target.Project} ({flavor}); exit {process.ExitCode}.\n" +
                 $"stdout:\n{stdout}\n" +
                 $"stderr:\n{stderr}");
-        }
-    }
-
-    internal static void SkipKnownCreatedumpPermissionFailure(
-        CoreVersion coreVersion,
-        Architecture architecture,
-        bool isLinux,
-        string stdout,
-        string stderr)
-    {
-        if (!isLinux ||
-            (coreVersion != CoreVersion.Net8 && coreVersion != CoreVersion.Net9) ||
-            (architecture != Architecture.Arm64 && architecture != Architecture.X64))
-        {
-            return;
-        }
-
-        string output = stdout + "\n" + stderr;
-        if (output.Contains("open(/proc/", StringComparison.Ordinal) &&
-            output.Contains("/mem) FAILED Permission denied (13)", StringComparison.Ordinal))
-        {
-            HarnessSkipException.Now(
-                ".NET 8 and 9 createdump can race while granting access to /proc/<pid>/mem on Linux. " +
-                "See https://github.com/dotnet/runtime/pull/120000.");
         }
     }
 
@@ -296,7 +255,7 @@ public static class SnapshotStore
 
     /// <summary>
     /// Point a framework-dependent (Core) debuggee at the multi-version test runtime install so its apphost
-    /// resolves the runtime matching its target framework (e.g. a net8 debuggee binds 8.0.x, net11 binds the
+    /// resolves the runtime matching its target framework (e.g. a net10 debuggee binds 10.0.x, net11 binds the
     /// installed preview). Self-contained single-file and desktop Framework debuggees carry / don't use a
     /// shared runtime, so this is a no-op for them. <c>DOTNET_MULTILEVEL_LOOKUP=0</c> keeps resolution
     /// strictly within the test install (no machine-wide fallback), so the dump's coreclr — and therefore the
@@ -386,13 +345,6 @@ public static class SnapshotStore
 
         if (process.ExitCode != 0)
         {
-            SkipKnownCreatedumpPermissionFailure(
-                coreVersion,
-                RuntimeInformation.ProcessArchitecture,
-                OperatingSystem.IsLinux(),
-                stdout,
-                stderr);
-
             throw new InvalidOperationException(
                 $"Target '{target.Project}' ({flavor}) failed ({process.ExitCode}):\n" +
                 $"stdout:\n{stdout}\n" +

@@ -49,7 +49,6 @@ public sealed class DiagnosticCommandTests
     [MemberData(nameof(GcCollectionMatrix))]
     public async Task DumpGcData_ReportsInducedCompactionAfterCollection(TestConfig config)
     {
-        SOSTestSkips.SkipDumpGcDataPerHeapStatistics(config);
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToStopPoint("beforeCollection");
         int[] before = ReadInducedCompactionCounts(target.Sos("dumpgcdata"));

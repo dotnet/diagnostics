@@ -18,7 +18,7 @@ internal sealed class BinToolLayout : IToolLayout
 
     private static ToolCommand ResolveDotNetDump()
     {
-        string baseDir = Path.Combine(RepoLayout.ArtifactsBin, "dotnet-dump", RepoLayout.ArtifactsConfiguration, "net8.0");
+        string baseDir = Path.Combine(RepoLayout.ArtifactsBin, "dotnet-dump", RepoLayout.ArtifactsConfiguration, RepoLayout.ToolTargetFramework);
         string published = Path.Combine(baseDir, "publish", "dotnet-dump.dll");
         string dll = File.Exists(published) ? published : ToolLayout.RequireFile(Path.Combine(baseDir, "dotnet-dump.dll"));
         return new(RepoLayout.DotNetExe, dll);

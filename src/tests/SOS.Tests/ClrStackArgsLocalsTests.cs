@@ -22,7 +22,7 @@ public sealed class ClrStackArgsLocalsTests
                 TargetCatalog.DivZero,
                 TargetCatalog.Scenarios,
             ],
-            CoreVersion.Net8 | CoreVersion.Net9 | CoreVersion.Net10);
+            CoreVersion.Net10);
 
     public static TheoryData<TestConfig> MiniDumpMatrix { get; } =
         TestMatrices.StackWalk(

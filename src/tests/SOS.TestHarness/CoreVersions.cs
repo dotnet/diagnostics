@@ -33,7 +33,7 @@ public static class CoreVersions
     /// <see cref="TestOutOfSupportCore"/> or explicitly named in
     /// <c>SOSHARNESS_ONLY_COREVERSIONS</c>.
     /// </summary>
-    public static CoreVersion OutOfSupport => CoreVersion.Net9;
+    public static CoreVersion OutOfSupport => CoreVersion.None;
 
     /// <summary>
     /// Whether out-of-support versions are opted into the default matrix, via

@@ -25,6 +25,13 @@ public static class RepoLayout
             .Single(a => a.Key == "SOS.TestHarness.Configuration")
             .Value!;
 
+    /// <summary>The target framework of the repo-built tools, such as dotnet-dump, embedded by MSBuild in the harness assembly.</summary>
+    public static string ToolTargetFramework { get; } =
+        typeof(RepoLayout).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(a => a.Key == "SOS.TestHarness.ToolTargetFramework")
+            .Value!;
+
     /// <summary>The target framework of the running harness, such as <c>net10.0</c>.</summary>
     public static string TestTargetFramework { get; } =
         typeof(RepoLayout).Assembly
@@ -87,7 +94,7 @@ public static class RepoLayout
         Path.Combine(Root, "src", "tests", "SOS.UnitTests", "Debuggees", name, name + ".csproj");
 
     /// <summary>The pre-built Core output directory for a debuggee and target framework (e.g.
-    /// <c>net8.0</c>/<c>net11.0</c>), as produced by Debuggees.proj.</summary>
+    /// <c>net10.0</c>/<c>net11.0</c>), as produced by Debuggees.proj.</summary>
     public static string CoreDebuggeeDir(string name, string tfm) =>
         Path.Combine(ArtifactsBin, name, ArtifactsConfiguration, tfm);
 

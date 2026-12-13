@@ -32,13 +32,6 @@ internal static class SOSTestSkips
             "is missing DPTR, causing AV/SIGSEGV during GetObjectComWrappersData (cDAC passes).");
     }
 
-    internal static void SkipDumpGcDataPerHeapStatistics(TestConfig config)
-    {
-        Assert.SkipWhen(
-            config.CoreVersion is CoreVersion.Net8 or CoreVersion.Net9,
-            "https://github.com/dotnet/runtime/pull/119393: the dumpgcdata per-heap statistics regression was fixed in .NET 10.");
-    }
-
     internal static void SkipClrThreadsSpecialTls(TestConfig config)
     {
         Assert.SkipWhen(

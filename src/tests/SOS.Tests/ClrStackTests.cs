@@ -181,7 +181,7 @@ public sealed class ClrStackTests
     // carries Pinned/Interior (defaulting to False when the flag isn't printed).
     public static TheoryData<TestConfig> GcRootsFlagMatrix { get; } = TestMatrices.StackWalkFullDumpOnCoreVersions(
         [TargetCatalog.Scenarios],
-        CoreVersion.Net8 | CoreVersion.Net9 | CoreVersion.Net10,
+        CoreVersion.Net10,
         filter: TestMatrices.SupportsGcRootEnumeration);
 
     [SosTheory]

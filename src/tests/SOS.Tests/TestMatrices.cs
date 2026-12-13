@@ -78,10 +78,9 @@ internal static class TestMatrices
     /// on the affected versions omit per-method debug info the DAC needs — JIT variable/argument info for
     /// <c>clrstack -p/-l/-a</c>; the method debug data behind <c>!ehinfo</c>, <c>!ip2md</c> source lines,
     /// <c>!clru</c> IL interleaving, gcroot pinned-root reporting, native/managed frame annotation for
-    /// <c>!dumpstack</c>/<c>!eestack</c>; or the ThreadPool state behind <c>!threadpool</c>. The runtime later
-    /// began including that info in Heap dumps (net8-net10 gaps closed by net11; the <c>!threadpool</c> gap
-    /// closed by net9), and desktop Framework already carries it. Both legacy and cDAC read the data fine once
-    /// it is present, so this is purely a capture-side (dump contents) workaround. Takes the same axes as
+    /// <c>!dumpstack</c>/<c>!eestack</c>. The runtime later began including that info in Heap dumps
+    /// (net10 gaps closed by net11), and desktop Framework already carries it. Both legacy and cDAC
+    /// read the data fine once it is present, so this is purely a capture-side (dump contents) workaround. Takes the same axes as
     /// <see cref="TestConfig.BuildMatrix"/> so it is a drop-in replacement.
     ///
     /// <para>Only applied on Windows: Linux ELF core Heap dumps already include this debug info, so those configs

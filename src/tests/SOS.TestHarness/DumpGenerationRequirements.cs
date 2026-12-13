@@ -24,7 +24,7 @@ namespace SOS.TestHarness;
 /// <c>HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\MiniDumpSettings\DisableAuxProviderSignatureCheck</c>
 /// is set to 1. The locally-built and preview (net11) test runtimes ship an <b>unsigned</b> DAC, so without
 /// that value their loader heaps are silently omitted from a reduced dump and every module/type/heap
-/// command then fails with "Unable to create a ClrHeap …". (Released runtimes such as net8–net10 have a
+/// command then fails with "Unable to create a ClrHeap …". (Released runtimes such as net10 have a
 /// signed DAC; desktop Framework and single-file/Full captures do not use this path.)</para>
 ///
 /// <para><b>Why we only check, never set.</b> That value lives under <c>HKLM</c>, so writing it requires

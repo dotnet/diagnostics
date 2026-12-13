@@ -3,7 +3,7 @@
   <PropertyGroup>
     <IsHelixTestProject>true</IsHelixTestProject>
     <!-- net10.0 only: the harness depends on Microsoft.Diagnostics.Runtime.Utilities, which ships
-         net10.0-only, so the test project must target net10.0 (overriding the repo's net8.0 default). -->
+         net10.0-only, so the test project must target net10.0. -->
     <TargetFrameworks>$(NetCoreAppTestTargetFramework)</TargetFrameworks>
     <IsPackable>false</IsPackable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -27,7 +27,6 @@ public sealed class GcInspectionTests
         Host.Cdb | Host.Lldb,
         Liveness.Live,
         GcType.AllValid,
-        coreVersion: CoreVersion.All & ~(CoreVersion.Net8 | CoreVersion.Net9),
         dac: Dac.Legacy);
 
     [SosTheory]

@@ -697,7 +697,7 @@ ClrmaManagedAnalysis::IsExceptionObj(CLRDATA_ADDRESS mtObj)
     HRESULT hr;
 
     // We want to follow back until we get the mt for System.Exception
-    while (walkMT != NULL)
+    while (walkMT != 0)
     {
         if (FAILED(hr = dmtd.Request(SosDacInterface(), walkMT)))
         {

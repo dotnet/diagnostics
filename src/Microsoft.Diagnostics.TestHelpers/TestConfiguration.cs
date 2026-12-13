@@ -714,7 +714,7 @@ namespace Microsoft.Diagnostics.TestHelpers
         }
 
         /// <summary>
-        /// The framework type/version used to build the debuggee like "net8.0" or "net10.0"
+        /// The framework type/version used to build the debuggee like "net10.0" or "net11.0"
         /// </summary>
         public string BuildProjectFramework
         {
