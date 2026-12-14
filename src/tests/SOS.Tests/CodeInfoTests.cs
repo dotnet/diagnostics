@@ -65,9 +65,9 @@ public sealed class CodeInfoTests
     {
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToStopPoint(TargetCatalog.StopHeap);
-        EEMatch atHeap = Method(target, config.Flavor, "AtHeap");
+        EEMatch lockHolder = Method(target, config.Flavor, "LockHolder");
 
-        GcInfoResult gc = target.GcInfo(atHeap.MethodDesc!.Value);
+        GcInfoResult gc = target.GcInfo(lockHolder.MethodDesc!.Value);
         Assert.NotEqual(0ul, gc.EntryPoint);
         Assert.NotEqual(0ul, gc.GcInfoAddress);
         Assert.True(gc.CodeSize > 0, "expected a positive code size");
@@ -80,7 +80,7 @@ public sealed class CodeInfoTests
         {
             Assert.DoesNotMatch(@"[+\-]\S+[0-9a-fA-F]{8} (?:not )?interruptible", transition);
         }
-        GcInfoResult legacy = target.GcInfo(atHeap.MethodDesc.Value, legacy: true);
+        GcInfoResult legacy = target.GcInfo(lockHolder.MethodDesc.Value, legacy: true);
         Assert.Equal(gc.EntryPoint, legacy.EntryPoint);
         Assert.Equal(gc.CodeSize, legacy.CodeSize);
         Assert.NotEmpty(legacy.Transitions);
@@ -88,7 +88,7 @@ public sealed class CodeInfoTests
             Assert.Contains(legacy.Transitions, t => t.Contains("becoming live", StringComparison.OrdinalIgnoreCase));
 
         // gcinfo accepts an IP and reports the same entry point and GC info address.
-        GcInfoResult byIp = target.GcInfo(atHeap.JittedCodeAddress!.Value);
+        GcInfoResult byIp = target.GcInfo(lockHolder.JittedCodeAddress!.Value);
         Assert.Equal(gc.EntryPoint, byIp.EntryPoint);
         Assert.Equal(gc.GcInfoAddress, byIp.GcInfoAddress);
 
