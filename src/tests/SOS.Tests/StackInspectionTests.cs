@@ -66,6 +66,7 @@ public sealed class StackInspectionTests
     [MemberData(nameof(StackScanMatrix))]
     public async Task DumpStack_WalksNativeAndManagedFrames(TestConfig config)
     {
+        SOSTestSkips.SkipMacOsArm64PreNet11LldbDump(config);
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToStopPoint(TargetCatalog.StopArgsLocals);
 
@@ -90,6 +91,7 @@ public sealed class StackInspectionTests
     [MemberData(nameof(StackScanMatrix))]
     public async Task EeStack_WalksAllThreads(TestConfig config)
     {
+        SOSTestSkips.SkipMacOsArm64PreNet11LldbDump(config);
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToStopPoint(TargetCatalog.StopArgsLocals);
 
