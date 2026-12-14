@@ -6,6 +6,7 @@ using System;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
+using SOS.Hosting.Interop;
 using static Microsoft.Diagnostics.DataContractReader.Legacy.CLRDataILOffsetMarker;
 
 namespace SOS.Hosting;
@@ -16,32 +17,16 @@ internal static unsafe class DacMethodLocation
     {
         module = null;
         token = ilOffset = 0;
-        if (runtime.GetClrDataProcess(out IXCLRDataProcess process) != 0)
-        {
-            return false;
-        }
+        return runtime.GetClrDataProcess(out IXCLRDataProcess process) == 0 &&
+            process.TryGetMethodInstance(ip, out IXCLRDataMethodInstance? method) &&
+            TryGetILLocation(method, ip, version, out module, out token, out ilOffset);
+    }
 
-        ulong handle = 0;
-        if (process.StartEnumMethodInstancesByAddress(ip, null, &handle) != 0)
-        {
-            return false;
-        }
-
-        DacComNullableByRef<IXCLRDataMethodInstance> methodRef = new(isNullRef: false);
-        try
-        {
-            if (process.EnumMethodInstanceByAddress(&handle, methodRef) != 0)
-            {
-                return false;
-            }
-        }
-        finally
-        {
-            process.EndEnumMethodInstancesByAddress(handle);
-        }
-
-        if (methodRef.Interface is not IXCLRDataMethodInstance method ||
-            !TryGetILOffset(method, ip, version, out ilOffset))
+    internal static bool TryGetILLocation(IXCLRDataMethodInstance method, ClrDataAddress ip, Version? version, [NotNullWhen(true)] out IXCLRDataModule? module, out uint token, out uint ilOffset)
+    {
+        module = null;
+        token = 0;
+        if (!TryGetILOffset(method, ip, version, out ilOffset))
         {
             return false;
         }
@@ -63,11 +48,10 @@ internal static unsafe class DacMethodLocation
         bool mapped = false;
         // Before .NET 5 the direct API could succeed with the wrong offset. Newer runtimes
         // prefer it because the map can be ambiguous at a sequence point boundary.
-        if ((version is null || version.Major < 5) && TryReadMap(method, out ClrDataILAddressMap[] map, out uint count))
+        if ((version is null || version.Major < 5) && method.TryGetILAddressMap(out ClrDataILAddressMap[]? map))
         {
-            for (int i = 0; i < count; i++)
+            foreach (ClrDataILAddressMap entry in map)
             {
-                ClrDataILAddressMap entry = map[i];
                 if (entry.startAddress <= ip && (ip < entry.endAddress || entry.endAddress <= entry.startAddress))
                 {
                     ilOffset = entry.ilOffset;
@@ -94,13 +78,13 @@ internal static unsafe class DacMethodLocation
             case CLRDATA_IL_OFFSET_PROLOG:
                 return true;
             case CLRDATA_IL_OFFSET_EPILOG:
-                if (!TryReadMap(method, out ClrDataILAddressMap[] epilogMap, out uint epilogMapCount))
+                if (!method.TryGetILAddressMap(out ClrDataILAddressMap[]? epilogMap))
                 {
                     return false;
                 }
-                for (int i = 0; i < epilogMapCount; i++)
+                foreach (ClrDataILAddressMap entry in epilogMap)
                 {
-                    uint candidate = epilogMap[i].ilOffset;
+                    uint candidate = entry.ilOffset;
                     if (candidate < (uint)CLRDATA_IL_OFFSET_EPILOG && candidate > offset)
                     {
                         offset = candidate;
@@ -111,30 +95,5 @@ internal static unsafe class DacMethodLocation
                 offset = ilOffset;
                 return true;
         }
-    }
-
-    private static bool TryReadMap(IXCLRDataMethodInstance method, out ClrDataILAddressMap[] map, out uint count)
-    {
-        map = new ClrDataILAddressMap[16];
-        uint needed = 0;
-        count = 0;
-        if (method.GetILAddressMap((uint)map.Length, &needed, map) != 0)
-        {
-            return false;
-        }
-        if (needed > map.Length)
-        {
-            if (needed > Array.MaxLength)
-            {
-                return false;
-            }
-            map = new ClrDataILAddressMap[needed];
-            if (method.GetILAddressMap((uint)map.Length, &needed, map) != 0 || needed > map.Length)
-            {
-                return false;
-            }
-        }
-        count = needed;
-        return true;
     }
 }

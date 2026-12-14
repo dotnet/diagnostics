@@ -267,7 +267,6 @@ EXPORTS
 
     SOSInitializeByHost
     SOSUninitializeByHost
-    SOSGetClassicSourceLine
     SOSGetVersion
     SOSGetSourceLineOptions
     InitializeHostServices

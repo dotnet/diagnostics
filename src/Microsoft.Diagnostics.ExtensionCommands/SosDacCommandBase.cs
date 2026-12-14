@@ -29,6 +29,8 @@ public abstract class SosDacCommandBase : CommandBase
     [FilterInvoke(Message = ClrRuntimeCommandBase.RuntimeNotFoundMessage)]
     public static bool FilterInvoke(IServiceProvider services) => services.GetService<RuntimeWrapper>() != null;
 
+    private protected RuntimeWrapper Runtime => _runtime;
+
     private protected ISOSDacInterface Dac => _dac ??= GetDac();
 
     private int TargetPointerSize => _pointerSize ??= Services.GetRequiredService<IMemoryService>().PointerSize;

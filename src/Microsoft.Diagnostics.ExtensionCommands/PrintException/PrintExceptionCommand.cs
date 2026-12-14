@@ -258,8 +258,12 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 {
                     continue;
                 }
-                ulong lineIp = ip != 0 && (!hardware || i != 0) ? ip - 1 : ip;
-                string source = _showLines && sourceLines.TryGetSourceLine(lineIp, out string? file, out int line) ? $" [{file} @ {line}]" : "";
+                string? file = null;
+                int line = 0;
+                bool hasSource = _showLines && ((!hardware || i != 0)
+                    ? sourceLines.TryGetSourceLineForReturnAddress(ip, out file, out line)
+                    : sourceLines.TryGetSourceLine(ip, out file, out line));
+                string source = hasSource ? $" [{file} @ {line}]" : "";
                 WriteLine($"    {Pointer(frame.StackPointer)} {Pointer(ip)} {function}{source}");
             }
             WriteLine();

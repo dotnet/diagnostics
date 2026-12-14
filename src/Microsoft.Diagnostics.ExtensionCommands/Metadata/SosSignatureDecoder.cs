@@ -31,13 +31,13 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             return _text.ToString();
         }
 
-        internal string ReadSignature()
+        internal string ReadSignature(string? memberName = null)
         {
-            AppendSignature(0, functionPointer: false);
+            AppendSignature(0, functionPointer: false, memberName);
             return _text.ToString();
         }
 
-        private void AppendSignature(int depth, bool functionPointer)
+        private void AppendSignature(int depth, bool functionPointer, string? memberName = null)
         {
             const int Generic = 0x10;
             const int HasThis = 0x20;
@@ -67,6 +67,10 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                 {
                     AppendType(depth);
                     _text.Append(' ');
+                    if (!string.IsNullOrEmpty(memberName))
+                    {
+                        _text.Append(memberName);
+                    }
                     return;
                 }
                 if ((header & HasThis) != 0)
@@ -87,7 +91,18 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             if (functionPointer || convention != Locals)
             {
                 AppendType(depth);
-                _text.Append(functionPointer ? "(" : " (");
+                if (functionPointer)
+                {
+                    _text.Append('(');
+                }
+                else if (!string.IsNullOrEmpty(memberName))
+                {
+                    _text.Append(' ').Append(memberName).Append('(');
+                }
+                else
+                {
+                    _text.Append(" (");
+                }
             }
             AppendTypes(count, depth);
             _text.Append(')');
