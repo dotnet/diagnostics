@@ -320,13 +320,6 @@ void LOONGARCH64Machine::Unassembly (
     }
 }
 
-BOOL LOONGARCH64Machine::GetExceptionContext (TADDR stack, TADDR PC, TADDR *cxrAddr, CROSS_PLATFORM_CONTEXT * cxr,
-                          TADDR * exrAddr, PEXCEPTION_RECORD exr) const
-{
-    _ASSERTE("LOONGARCH64:NYI");
-    return FALSE;
-}
-
 ///
 /// Dump LOONGARCH GCInfo table
 ///

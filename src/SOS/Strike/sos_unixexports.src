@@ -6,9 +6,7 @@ bpmd
 clrma
 ClrStack
 dbgout
-DumpStack
 SOSGetVersion
-EEStack
 FindRoots
 GCInfo
 Help

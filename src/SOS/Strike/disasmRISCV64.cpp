@@ -136,13 +136,6 @@ void RISCV64Machine::Unassembly (
     _ASSERTE("RISCV64:NYI");
 }
 
-BOOL RISCV64Machine::GetExceptionContext (TADDR stack, TADDR PC, TADDR *cxrAddr, CROSS_PLATFORM_CONTEXT * cxr,
-                          TADDR * exrAddr, PEXCEPTION_RECORD exr) const
-{
-    _ASSERTE("RISCV64:NYI");
-    return FALSE;
-}
-
 ///
 /// Dump RISCV GCInfo table
 ///

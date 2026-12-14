@@ -1,0 +1,39 @@
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
+
+namespace SOS.Hosting.Interop
+{
+    [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
+    [Guid("2E6C569A-9E14-4DA4-9DFC-CDB73A532566")]
+    public partial interface INativeLldbServices
+    {
+        // ILLDBServices slots preceding GetLineByOffset, numbered including IUnknown.
+        [PreserveSig] int Reserved03();
+        [PreserveSig] int Reserved04();
+        [PreserveSig] int Reserved05();
+        [PreserveSig] int Reserved06();
+        [PreserveSig] int Reserved07();
+        [PreserveSig] int Reserved08();
+        [PreserveSig] int Reserved09();
+        [PreserveSig] int Reserved10();
+        [PreserveSig] int Reserved11();
+        [PreserveSig] int Reserved12();
+        [PreserveSig] int Reserved13();
+        [PreserveSig] int Reserved14();
+        [PreserveSig] int Reserved15();
+        [PreserveSig] int Reserved16();
+        [PreserveSig] int Reserved17();
+        [PreserveSig] int Reserved18();
+        [PreserveSig] int Reserved19();
+        [PreserveSig] int Reserved20();
+        [PreserveSig] int Reserved21();
+        [PreserveSig] int Reserved22();
+        [PreserveSig] int Reserved23();
+        [PreserveSig] int Reserved24();
+        [PreserveSig] int Reserved25();
+        [PreserveSig] unsafe int GetLineByOffset(ulong offset, out uint line, byte* buffer, uint bufferSize, out uint size, out ulong displacement);
+    }
+}
