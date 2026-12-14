@@ -9,6 +9,18 @@ namespace SOS.Tests;
 
 internal static class SOSTestSkips
 {
+    internal static void SkipMacOsArm64PreNet11LldbDump(TestConfig config)
+    {
+        Assert.SkipWhen(
+            config.Host == Host.Lldb &&
+            config.Liveness == Liveness.Dump &&
+            OperatingSystem.IsMacOS() &&
+            RuntimeInformation.ProcessArchitecture == Architecture.Arm64 &&
+            config.CoreVersion < CoreVersion.Net11,
+            "https://github.com/dotnet/runtime/pull/131962: pre-.NET 11 createdump on macOS arm64 writes " +
+            "SpecialThreadInfo at a legacy >47-bit address that LLDB rejects, leaving LLDB unable to map OS thread IDs.");
+    }
+
     internal static void SkipFindRootsNotifications(TestConfig config)
     {
         Assert.SkipWhen(
