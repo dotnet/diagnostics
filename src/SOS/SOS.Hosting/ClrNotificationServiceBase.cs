@@ -26,8 +26,11 @@ public abstract class ClrNotificationServiceBase(IContextService context) : IClr
     private ServiceState _state;
     private CLRDataOtherNotifyFlag _appliedOtherFlags;
     private ClrGcNotificationGeneration _appliedGcGenerations;
+    private int _dispatchDepth;
+    private bool _pendingFlagSync;
 
     protected bool IsWaitingForRuntime => _state == ServiceState.WaitingForRuntime;
+    protected bool HasHandlers => _handlers.Count > 0;
 
     public bool HasHandler(string name)
     {
@@ -73,6 +76,14 @@ public abstract class ClrNotificationServiceBase(IContextService context) : IClr
         if (!_handlers.Remove(name))
         {
             return false;
+        }
+
+        // Defer flag updates and avoid tearing down native callbacks while dispatching inside
+        // a debugger event callback (DbgEng Exception / LLDB ExceptionBreakpointCallback).
+        if (_dispatchDepth > 0)
+        {
+            _pendingFlagSync = true;
+            return true;
         }
 
         try
@@ -139,9 +150,17 @@ public abstract class ClrNotificationServiceBase(IContextService context) : IClr
 
         bool shouldStop = false;
         HandlerRegistration[] snapshot = [.. _handlers.Values];
-        foreach (HandlerRegistration registration in snapshot)
+        _dispatchDepth++;
+        try
         {
-            shouldStop |= registration.Handler.OnRuntimeLoaded();
+            foreach (HandlerRegistration registration in snapshot)
+            {
+                shouldStop |= registration.Handler.OnRuntimeLoaded();
+            }
+        }
+        finally
+        {
+            EndDispatch(process);
         }
         return shouldStop;
     }
@@ -153,7 +172,28 @@ public abstract class ClrNotificationServiceBase(IContextService context) : IClr
             return false;
         }
         HandlerRegistration[] snapshot = [.. _handlers.Values];
-        return new ClrNotificationSink(new CompositeHandler(snapshot)).Translate(process, notification);
+        _dispatchDepth++;
+        try
+        {
+            return new ClrNotificationSink(new CompositeHandler(snapshot)).Translate(process, notification);
+        }
+        finally
+        {
+            EndDispatch(process);
+        }
+    }
+
+    private void EndDispatch(IXCLRDataProcess process)
+    {
+        if (--_dispatchDepth == 0 && _pendingFlagSync)
+        {
+            _pendingFlagSync = false;
+            if (_state == ServiceState.Started)
+            {
+                (CLRDataOtherNotifyFlag desiredOther, ClrGcNotificationGeneration desiredGc) = GetDesiredFlags();
+                SyncFlags(process, desiredOther, desiredGc);
+            }
+        }
     }
 
     protected virtual bool TryGetCurrentClrDataProcess([NotNullWhen(true)] out IXCLRDataProcess? process)

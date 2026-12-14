@@ -103,6 +103,15 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] int Reserved91();
         [PreserveSig] int Reserved92();
         [PreserveSig] int Reserved93();
-        [PreserveSig] int Reserved94();
+        [PreserveSig] unsafe int GetLastEventInformation(
+            out DEBUG_EVENT type,
+            out uint processId,
+            out uint threadId,
+            void* extraInformation,
+            uint extraInformationSize,
+            uint* extraInformationUsed,
+            byte* description,
+            uint descriptionSize,
+            uint* descriptionUsed);
     }
 }

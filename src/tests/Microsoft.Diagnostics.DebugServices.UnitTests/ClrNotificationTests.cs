@@ -196,6 +196,65 @@ public sealed partial class ClrNotificationTests
         Assert.Equal(0, modHandler.GcEventCount);
     }
 
+    [Fact]
+    public static void RemoveHandlerDuringDispatchDefersFlagSyncAndSkipsStop()
+    {
+        Host host = new(HostType.DbgEng);
+        host.CreateServiceContainer();
+        ContextService context = new(host);
+        FakeClrDataProcess process = new();
+        using TestNotificationServiceBase service = new(context, process);
+
+        int flagsCallsDuringCallback = -1;
+        int stopCountDuringCallback = -1;
+        SelfRemovingHandler handler = new(() =>
+        {
+            int callsBefore = process.SetOtherNotificationFlagsCallCount;
+            Assert.True(service.RemoveHandler("oneshot"));
+            Assert.False(service.HasHandler("oneshot"));
+            flagsCallsDuringCallback = process.SetOtherNotificationFlagsCallCount - callsBefore;
+            stopCountDuringCallback = service.StopCount;
+        });
+
+        service.SetHandler("oneshot", handler, CLRDataOtherNotifyFlag.CLRDATA_NOTIFY_ON_MODULE_LOAD);
+        Assert.Equal(1, service.StartCount);
+        Assert.Equal(CLRDataOtherNotifyFlag.CLRDATA_NOTIFY_ON_MODULE_LOAD, process.Flags);
+
+        Assert.False(service.DispatchModuleLoaded());
+        Assert.Equal(0, flagsCallsDuringCallback);
+        Assert.Equal(0, stopCountDuringCallback);
+        // Flags are cleared after Translate returns, while Stop() is deferred until Dispose().
+        Assert.Equal((CLRDataOtherNotifyFlag)0, process.Flags);
+        Assert.Equal(0, service.StopCount);
+
+        service.Dispose();
+        Assert.Equal(1, service.StopCount);
+    }
+
+    [Fact]
+    public static void FindRootsWithoutInterface4ChecksDbgEngLastEvent()
+    {
+        (ServiceContainer target, CaptureConsoleService console, TestClrNotificationService notifications, _, CommandService commands) =
+            CreateTestTarget(HostType.DbgEng);
+        FakeDebugControl control = Assert.IsType<FakeDebugControl>(target.GetService<INativeDebugControl>());
+
+        commands.Execute("findroots -gen 1", target);
+        Assert.True(notifications.RaiseGcEvent(new GcEvtArgs { type = GcEvtArgs.GcEvt_t.GC_MARK_END, condemnedGeneration = (int)ClrGcNotificationGeneration.Gen1 }));
+
+        // Non-CLRN last event (e.g. after continuing past the GC notification) must reject findroots <obj>.
+        control.GetLastEventInformationHr = 0;
+        control.LastEventType = DEBUG_EVENT.BREAKPOINT;
+        commands.Execute("findroots 1000", target);
+        Assert.Contains(console.OutputLines, line => line.Contains("can only be used after the debugger stopped on a CLRN GC notification", StringComparison.Ordinal));
+
+        // First-chance CLRN exception passes the still-stopped check and proceeds into GCRootCommand (which requires IMemoryService).
+        control.LastEventType = DEBUG_EVENT.EXCEPTION;
+        control.LastExceptionCode = 0xE0444143;
+        control.LastExceptionFirstChance = 1;
+        DiagnosticsException ex = Assert.Throws<DiagnosticsException>(() => commands.Execute("findroots 1000", target));
+        Assert.Contains("Memory service is unavailable", ex.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(HostType.DbgEng)]
     [InlineData(HostType.Lldb)]
@@ -495,6 +554,10 @@ public sealed partial class ClrNotificationTests
 
     private sealed unsafe class FakeDebugControl(List<string> commands) : INativeDebugControl
     {
+        public DEBUG_EVENT LastEventType { get; set; }
+        public uint LastExceptionCode { get; set; }
+        public uint LastExceptionFirstChance { get; set; }
+        public int GetLastEventInformationHr { get; set; } = HResult.E_FAIL;
         public int Execute(DEBUG_OUTCTL outputControl, byte* command, DEBUG_EXECUTE flags)
         {
             commands.Add(Marshal.PtrToStringUTF8((IntPtr)command) ?? string.Empty);
@@ -591,7 +654,41 @@ public sealed partial class ClrNotificationTests
         public int Reserved91() => throw new NotImplementedException();
         public int Reserved92() => throw new NotImplementedException();
         public int Reserved93() => throw new NotImplementedException();
-        public int Reserved94() => throw new NotImplementedException();
+        public int GetLastEventInformation(
+            out DEBUG_EVENT type,
+            out uint processId,
+            out uint threadId,
+            void* extraInformation,
+            uint extraInformationSize,
+            uint* extraInformationUsed,
+            byte* description,
+            uint descriptionSize,
+            uint* descriptionUsed)
+        {
+            type = LastEventType;
+            processId = 0;
+            threadId = 0;
+            if (GetLastEventInformationHr == 0 && extraInformation is not null && extraInformationSize >= (uint)sizeof(DEBUG_LAST_EVENT_INFO_EXCEPTION))
+            {
+                DEBUG_LAST_EVENT_INFO_EXCEPTION* info = (DEBUG_LAST_EVENT_INFO_EXCEPTION*)extraInformation;
+                *info = default;
+                info->ExceptionRecord.ExceptionCode = LastExceptionCode;
+                info->FirstChance = LastExceptionFirstChance;
+                if (extraInformationUsed is not null)
+                {
+                    *extraInformationUsed = (uint)sizeof(DEBUG_LAST_EVENT_INFO_EXCEPTION);
+                }
+            }
+            else if (extraInformationUsed is not null)
+            {
+                *extraInformationUsed = 0;
+            }
+            if (descriptionUsed is not null)
+            {
+                *descriptionUsed = 0;
+            }
+            return GetLastEventInformationHr;
+        }
     }
 
     private sealed unsafe class FakeLldbServices(List<string> commands) : INativeLldbServices
@@ -808,6 +905,15 @@ public sealed partial class ClrNotificationTests
         public IServiceProvider Services => services;
         public void Flush() => FlushCount++;
         public void Destroy() { }
+    }
+
+    private sealed class SelfRemovingHandler(Action onModuleLoad) : IClrNotificationHandler
+    {
+        public bool OnModuleLoaded(IXCLRDataModule? module)
+        {
+            onModuleLoad();
+            return false;
+        }
     }
 
     private sealed class TestNotificationHandler(bool stopOnModuleLoad, bool stopOnGcEvent = false) : IClrNotificationHandler

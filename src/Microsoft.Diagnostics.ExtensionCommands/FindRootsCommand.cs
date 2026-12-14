@@ -8,6 +8,7 @@ using System.Numerics;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting;
+using SOS.Hosting.DbgEng.Interop;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
@@ -23,6 +24,7 @@ public sealed class FindRootsCommand(
     IClrNotificationService? notifications = null) : CommandBase(services)
 {
     private const string HandlerName = "findroots";
+    private const uint ClrNotificationException = 0xE0444143;
 
     [Option(Name = "-gen", Help = "Break at the end of the mark phase of the specified GC generation (0, 1, 2, or any).")]
     public string? Generation { get; set; }
@@ -118,7 +120,31 @@ public sealed class FindRootsCommand(
             return sosDac4.GetClrNotification(arguments, arguments.Length, &needed) == 0;
         }
 
-        return true;
+        // .NET Framework DAC lacks ISOSDacInterface4; fall back to DbgEng's last-event check.
+        INativeDebugControl? control = Services.GetService<INativeDebugControl>();
+        if (control is not null)
+        {
+            DEBUG_LAST_EVENT_INFO_EXCEPTION lastException = default;
+            uint extraUsed = 0;
+            if (control.GetLastEventInformation(
+                    out DEBUG_EVENT type,
+                    out _,
+                    out _,
+                    &lastException,
+                    (uint)sizeof(DEBUG_LAST_EVENT_INFO_EXCEPTION),
+                    &extraUsed,
+                    null,
+                    0,
+                    null) == 0)
+            {
+                return type == DEBUG_EVENT.EXCEPTION
+                    && extraUsed >= (uint)sizeof(DEBUG_LAST_EVENT_INFO_EXCEPTION)
+                    && lastException.FirstChance != 0
+                    && lastException.ExceptionRecord.ExceptionCode == ClrNotificationException;
+            }
+        }
+
+        return false;
     }
 
     private static bool TryParseGeneration(string value, out ClrGcNotificationGeneration gcGenerations)

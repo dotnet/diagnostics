@@ -21,6 +21,7 @@ internal sealed partial class DbgEngClrNotificationService(
     INativeDebugControl control,
     IContextService context) : ClrNotificationServiceBase(context)
 {
+    private const uint ClrDbgNotificationException = 0x04242420;
     private static ReadOnlySpan<byte> ContinueCommand => "gh\0"u8;
 
     private DEBUG_EXCEPTION_FILTER_PARAMETERS _originalFilter;
@@ -236,7 +237,12 @@ internal sealed partial class DbgEngClrNotificationService(
 
     private unsafe DEBUG_STATUS HandleException(DbgEngExceptionRecord record, bool firstChance)
     {
-        if (!firstChance || record.ExceptionCode != ClrNotificationException)
+        if (firstChance && record.ExceptionCode == ClrDbgNotificationException && IsWaitingForRuntime)
+        {
+            return HandleRuntimeLoaded() ? DEBUG_STATUS.BREAK : DEBUG_STATUS.NO_CHANGE;
+        }
+
+        if (!firstChance || record.ExceptionCode != ClrNotificationException || !HasHandlers)
         {
             return DEBUG_STATUS.NO_CHANGE;
         }

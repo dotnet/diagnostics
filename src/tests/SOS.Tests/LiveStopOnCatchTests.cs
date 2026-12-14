@@ -27,8 +27,16 @@ public sealed class LiveStopOnCatchTests
 
         target.RunToBreakpoint();
 
-        SosOutput clrstack = target.Sos("clrstack");
-        clrstack.AssertContains("NestedExceptionTest.Program.Main");
+        SosRow topFrame = target.Clrstack().First(row => !row["InternalFrame"].AsBoolean());
+        Assert.Contains("NestedExceptionTest.Program.Main", topFrame["Function"].Value, StringComparison.Ordinal);
+
+        // Prove we stopped at the catch handler (via the one-shot breakpoint) rather than at the CLRN
+        // catch-enter event, where the managed IP would still be in the try clause.
+        ulong ip = topFrame["IP"].AsUInt64(Sos.Addr);
+        EhInfoResult eh = target.EhInfo(ip);
+        Assert.Contains(
+            eh.Clauses,
+            clause => clause.Kind.Contains("TYPED", StringComparison.Ordinal) && ip >= clause.HandlerStart && ip < clause.HandlerEnd);
 
         SosOutput pe = target.Sos("pe");
         pe.AssertContains("System.FormatException");

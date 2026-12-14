@@ -107,6 +107,10 @@ internal sealed class LldbClrNotificationService(
     {
         try
         {
+            if (!HasHandlers)
+            {
+                return HResult.S_FALSE;
+            }
             IXCLRDataProcess process = GetCurrentClrDataProcess();
             int flushHr = process.Flush();
             if (flushHr < 0)
