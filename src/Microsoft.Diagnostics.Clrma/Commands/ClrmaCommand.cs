@@ -190,7 +190,7 @@ public sealed partial class ClrmaCommand(IServiceProvider services, IHost host, 
             nint sosHandle = GetModuleHandleW("sos.dll");
             if (sosHandle != 0 && NativeLibrary.TryGetExport(sosHandle, "CLRMACreateInstance", out nint export))
             {
-                return ((delegate* unmanaged[Cdecl]<void**, int>)export)(ppClrma);
+                return ((delegate* unmanaged[Stdcall]<void**, int>)export)(ppClrma);
             }
         }
 

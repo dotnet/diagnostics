@@ -20,8 +20,8 @@ extern HMODULE g_hInstance;
 
 extern void TraceHostingError(PCSTR format, ...);
 
-typedef HRESULT (*ClrmaCreateInstanceDelegate)(void** ppCLRMA);
-typedef HRESULT (*ClrmaReleaseInstanceDelegate)();
+typedef HRESULT (__cdecl *ClrmaCreateInstanceDelegate)(void** ppCLRMA);
+typedef HRESULT (__cdecl *ClrmaReleaseInstanceDelegate)();
 
 bool g_hostingInitialized = false;
 static ExtensionsInitializeDelegate g_extensionsInitializeFunc = nullptr;
