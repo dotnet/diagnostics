@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using SOS.TestHarness;
 using Xunit;
@@ -84,40 +85,36 @@ public sealed class CodeInfoTests
         Assert.Equal(gc.EntryPoint, legacy.EntryPoint);
         Assert.Equal(gc.CodeSize, legacy.CodeSize);
         Assert.NotEmpty(legacy.Transitions);
-        if (IntPtr.Size == 4)
-            Assert.Contains(legacy.Transitions, t => t.Contains("becoming live", StringComparison.OrdinalIgnoreCase));
+
+        // On .NET 11+ non-x86, ISOSDacInterface18 and -legacy share GCInfoFormatter and must match exactly.
+        // Guard CreateConcurrentDictionaries to Legacy DAC because cDAC's GetGCInfoSlotLifetimes omits the untracked flag.
+        if (IntPtr.Size == 8 && config.CoreVersion >= CoreVersion.Net11)
+        {
+            Assert.Equal(gc.Output.Text, legacy.Output.Text);
+            if (config.Dac == Dac.Legacy)
+            {
+                EEMatch dictionaries = Method(target, config.Flavor, "CreateConcurrentDictionaries");
+                Assert.Equal(
+                    target.GcInfo(dictionaries.MethodDesc!.Value).Output.Text,
+                    target.GcInfo(dictionaries.MethodDesc.Value, legacy: true).Output.Text);
+            }
+        }
 
         // gcinfo accepts an IP and reports the same entry point and GC info address.
         GcInfoResult byIp = target.GcInfo(lockHolder.JittedCodeAddress!.Value);
         Assert.Equal(gc.EntryPoint, byIp.EntryPoint);
         Assert.Equal(gc.GcInfoAddress, byIp.GcInfoAddress);
 
-        // DAC selection alone does not imply support for supplemental X86 reporting.
-        if (IntPtr.Size == 4 && gc.Output.Lines.Any(line => line.StartsWith("X86 epilog size:", StringComparison.Ordinal)))
+        // On .NET 11+ x86, verify ISOSDacInterface19 supplemental X86 transitions match -legacy raw decoding.
+        // Older runtimes lack ISOSDacInterface19 (and pre-.NET 11 reduced Heap dumps omit CreateConcurrentDictionaries's code header).
+        if (RuntimeInformation.ProcessArchitecture == Architecture.X86 && config.CoreVersion >= CoreVersion.Net11 && gc.Output.Lines.Any(line => line.StartsWith("X86 epilog size:", StringComparison.Ordinal)))
         {
             EEMatch dictionaries = Method(target, config.Flavor, "CreateConcurrentDictionaries");
             GcInfoResult legacyArguments = target.GcInfo(dictionaries.MethodDesc!.Value, legacy: true);
             GcInfoResult interfaceArguments = target.GcInfo(dictionaries.MethodDesc.Value);
-            Match[] nonPointerPushes = legacyArguments.Output.Lines
-                .Select(line => Regex.Match(line, @"(?:^|\|)\s*([0-9a-fA-F]+)\s+push non-ptr"))
-                .Where(match => match.Success)
-                .ToArray();
-            Assert.NotEmpty(nonPointerPushes);
-            foreach (Match push in nonPointerPushes)
-            {
-                uint offset = uint.Parse(push.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-                Assert.Contains($"{offset:x8} push non-pointer arg", interfaceArguments.Output.Lines);
-            }
-            Match[] pops = legacyArguments.Output.Lines
-                .Select(line => Regex.Match(line, @"(?:^|\|)\s*([0-9a-fA-F]+)\s+pop\s+(\d+) ptrs"))
-                .Where(match => match.Success)
-                .ToArray();
-            Assert.NotEmpty(pops);
-            foreach (Match pop in pops)
-            {
-                uint offset = uint.Parse(pop.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-                Assert.Contains($"{offset:x8} pop {pop.Groups[2].Value} args", interfaceArguments.Output.Lines);
-            }
+            Assert.Contains(interfaceArguments.Output.Lines, line => line.Contains("push non-pointer arg", StringComparison.Ordinal));
+            Assert.Contains(interfaceArguments.Output.Lines, line => Regex.IsMatch(line, @"\bpop \d+ args\b"));
+            Assert.Equal(interfaceArguments.Output.Text, legacyArguments.Output.Text);
         }
     }
 

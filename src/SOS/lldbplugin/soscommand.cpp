@@ -201,7 +201,7 @@ sosCommandInitialize(lldb::SBDebugger debugger)
     g_services->AddCommand("findroots", new sosCommand("FindRoots"), "Finds and displays object roots across GC collections.");
     g_services->AddManagedCommand("gchandles", "Displays statistics about garbage collector handles in the process.");
     g_services->AddManagedCommand("gcheapstat", "Displays statistics about garbage collector.");
-    g_services->AddCommand("gcinfo", new sosCommand("GCInfo"), "Displays info JIT GC encoding for a method.");
+    g_services->AddManagedCommand("gcinfo", "Displays info JIT GC encoding for a method.");
     g_services->AddManagedCommand("gcroot", "Displays info about references (or roots) to an object at the specified address.");
     g_services->AddManagedCommand("gcwhere", "Displays the location in the GC heap of the specified address.");
     g_services->AddManagedCommand("histclear", "Releases any resources used by the family of Hist commands.");

@@ -82,6 +82,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<DumpRuntimeTypeCommand>();
             commandService.AddCommands<DumpStackCommand>();
             commandService.AddCommands<ClrStackCommand>();
+            commandService.AddCommands<GCInfoCommand>();
             commandService.AddCommands<DumpStackObjectsCommand>();
             commandService.AddCommands<EEHeapCommand>();
             commandService.AddCommands<EnumMemCommand>();
