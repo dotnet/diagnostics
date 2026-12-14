@@ -89,6 +89,38 @@ public class GCInfoDumperTests
         Assert.Contains("Code size: 20", console.Text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void X86EbpFrameWithNegativeUntrackedSlotDecodesWithoutOverflow()
+    {
+        // Real win-x86 EBP-frame GCInfo (version 5) with negative EBP-relative untracked slots,
+        // which would throw OverflowException in X86GCInfo.DecodeUntrackedSlots if compiled with CheckForOverflowUnderflow=true.
+        byte[] blob = Convert.FromHexString(
+            "881fd2d2c6c796f1c0cf011818040404" +
+            "040c0410040404040804080404040404" +
+            "0410040403f7424e060843f0804bf005" +
+            "08c8864bf00dc8864bf00dc8f0434e06" +
+            "0843f3874bf00008c8854bf00bc8854b" +
+            "f00bc8854bf00bc8834bf00bc844f381" +
+            "4bf00008c8854bf00bc8834bf00bc8f0" +
+            "434e060843b54bf00208c8b34bf00dc8" +
+            "b64bf00dc8f0434e060843b54b55f000" +
+            "0810c8b34b55f00810c844f1b74b53f0" +
+            "000810c8b3b2f0d6f0424e060843f205" +
+            "f14306bf40f057f013f14a0e00b3b3b3" +
+            "9b4b53f00810e0f3b7b3b39b4b52f008" +
+            "10e0f0434e060843f205f0b4b3b39b4b" +
+            "f00ae0f140f0814ef00008c8834ef00b" +
+            "c8834ef00bc8834ef00bc8834ef00bc8" +
+            "834ef00bc846f003ff000000");
+        StringConsoleService console = new();
+
+        Dump(console, Architecture.X86, blob, gcVersion: 5);
+
+        Assert.DoesNotContain("<truncated GC info>", console.Text, StringComparison.Ordinal);
+        Assert.Contains("Prolog size: 41", console.Text, StringComparison.Ordinal);
+        Assert.Contains("untracked", console.Text, StringComparison.Ordinal);
+    }
+
     private static void Dump(IConsoleService console, Architecture architecture, byte[] blob, uint gcVersion)
     {
         const ulong BaseAddress = 0x1000;

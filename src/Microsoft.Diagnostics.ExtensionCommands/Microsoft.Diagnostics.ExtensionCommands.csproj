@@ -3,6 +3,8 @@
   <PropertyGroup>
     <TargetFramework>$(NetCoreAppMinTargetFramework)</TargetFramework>
     <CDacSourceRoot>$(MSBuildThisFileDirectory)..\cdac\runtime\src\native\managed\cdac</CDacSourceRoot>
+    <!-- Upstream cDAC GCInfo decoders compiled below assume default unchecked arithmetic (e.g. negative EBP-relative x86 stack offsets cast to uint). -->
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>;1591;1701;CS8600;CA1845;CA2249;CS1570;CS1587;CS8632</NoWarn>
     <Description>Diagnostics extension commands</Description>
