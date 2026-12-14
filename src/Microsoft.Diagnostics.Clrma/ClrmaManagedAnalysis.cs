@@ -2,12 +2,14 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.Clrma.CrashInfo;
 using Microsoft.Diagnostics.Clrma.Dac;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices;
+using SOS.Hosting;
 using static System.HResults;
 
 namespace Microsoft.Diagnostics.Clrma;
@@ -38,6 +40,7 @@ public sealed partial class ClrmaManagedAnalysis : ICLRManagedAnalysis
     int ICLRManagedAnalysis.AssociateClient(nint pUnknown)
     {
         _activeProvider = null;
+        _host.Services.GetService<SOSHost.INativeDebugger>()?.FlushCheck();
 
         ITarget? target = _host.Services.GetService<IContextService>()?.GetCurrentTarget()
             ?? _host.EnumerateTargets().FirstOrDefault();
@@ -55,21 +58,27 @@ public sealed partial class ClrmaManagedAnalysis : ICLRManagedAnalysis
             {
                 ModuleEnumerationScheme = configuration.ModuleEnumerationScheme,
             };
-            if (crashInfoProvider.AssociateClient(pUnknown) >= 0)
+            int hr = crashInfoProvider.AssociateClient(pUnknown);
+            if (hr >= 0)
             {
+                Trace.TraceInformation("ClrmaManagedAnalysis: selected CrashInfoClrmaProvider");
                 _activeProvider = crashInfoProvider;
                 return S_OK;
             }
+            Trace.TraceInformation($"ClrmaManagedAnalysis: CrashInfoClrmaProvider.AssociateClient returned 0x{hr:x8}; falling back");
         }
 
         if (configuration.DacClrmaEnabled)
         {
             DacClrmaProvider dacProvider = new(target, services);
-            if (dacProvider.AssociateClient(pUnknown) >= 0)
+            int hr = dacProvider.AssociateClient(pUnknown);
+            if (hr >= 0)
             {
+                Trace.TraceInformation("ClrmaManagedAnalysis: selected DacClrmaProvider");
                 _activeProvider = dacProvider;
                 return S_OK;
             }
+            Trace.TraceError($"ClrmaManagedAnalysis: DacClrmaProvider.AssociateClient failed 0x{hr:x8}");
         }
 
         return E_NOINTERFACE;

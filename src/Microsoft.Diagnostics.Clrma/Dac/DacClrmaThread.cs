@@ -205,6 +205,11 @@ internal sealed partial class DacClrmaThread(DacClrmaProvider provider, uint osT
                 break;
             }
 
+            if (provider.Architecture == Architecture.Arm)
+            {
+                ip &= ~1UL;
+            }
+
             ClrDataAddress frameAddr = default;
             if (stackWalk.Request(FrameDataRequest, 0, null, (uint)sizeof(ClrDataAddress), (byte*)&frameAddr) >= 0 && frameAddr != 0)
             {

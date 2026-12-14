@@ -2,7 +2,7 @@
 
 This document summarizes what functionality is needed by Watson/!analyze to properly bucket crash dumps. The audience is the runtime devs working on the cDAC. Historically !analyze wrapped calls to SOS with an internal interface called CLRMA. This set of interfaces abstracted how !analyze obtained the crash information like managed threads, thread stack traces, managed exception and exception stack traces, etc. from SOS on a crash dump. Now the CLRMA interfaces are a public contract between SOS and !analyze. 
 
-CLRMA interface definition: https://github.com/dotnet/diagnostics/blob/main/src/SOS/inc/clrma.idl
+CLRMA interface definition: https://github.com/dotnet/diagnostics/blob/main/src/Microsoft.Diagnostics.Clrma/Interop/ICLRManagedAnalysis.cs
 
 ### CLRMA interfaces
 

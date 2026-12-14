@@ -82,7 +82,7 @@ DECLARE_API(clrmaconfig)
 
 HRESULT CLRMACreateInstance(void** ppCLRMA)
 {
-    return GetHostServices() != nullptr ? NativeAotClrmaCreateInstance(ppCLRMA) : E_NOTIMPL;
+    return (Extensions::GetInstance() != nullptr && GetHostServices() != nullptr) ? NativeAotClrmaCreateInstance(ppCLRMA) : E_NOTIMPL;
 }
 
 HRESULT CLRMAReleaseInstance()

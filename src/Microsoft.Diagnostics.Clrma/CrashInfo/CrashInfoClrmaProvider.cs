@@ -2,7 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
-using System.Runtime.InteropServices.Marshalling;
+using System.Diagnostics;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices;
 using SOS.Hosting.DbgEng.Interop;
@@ -13,8 +13,7 @@ namespace Microsoft.Diagnostics.Clrma.CrashInfo;
 /// <summary>
 /// <see cref="ICLRManagedAnalysis"/> provider backed by <see cref="ICrashInfoService"/> (NativeAOT and embedded crash-info dumps).
 /// </summary>
-[GeneratedComClass]
-public sealed partial class CrashInfoClrmaProvider : ICLRManagedAnalysis
+internal sealed class CrashInfoClrmaProvider : ICLRManagedAnalysis
 {
     private const uint DebugAnyId = uint.MaxValue;
     private const uint LastEventThreadId = uint.MaxValue;
@@ -43,7 +42,12 @@ public sealed partial class CrashInfoClrmaProvider : ICLRManagedAnalysis
     public int AssociateClient(nint pUnknown)
     {
         // If no crash info service exists, tell Watson/CLRMA to move on to the next provider.
-        return CrashInfoService is null ? E_NOINTERFACE : S_OK;
+        if (CrashInfoService is null)
+        {
+            Trace.TraceInformation("CrashInfoClrmaProvider.AssociateClient: no ICrashInfoService available");
+            return E_NOINTERFACE;
+        }
+        return S_OK;
     }
 
     public int GetThread(uint osThreadId, out ICLRMAClrThread? ppClrThread)

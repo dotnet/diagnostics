@@ -9,7 +9,6 @@ using System.Collections.Immutable;
 using System.Text;
 using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.Clrma.Commands;
-using Microsoft.Diagnostics.Clrma.CrashInfo;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.Runtime.Utilities;
@@ -40,21 +39,18 @@ public class ClrmaUnitTests
         CommandService commands = new();
         commands.AddCommands<ClrmaConfigCommand>();
 
-        commands.Execute("clrmaconfig -disable -dac -managed -logging -enumScheme 1", services);
+        commands.Execute("clrmaconfig -disable -dac -managed -enumScheme 1", services);
         Assert.False(config.DacClrmaEnabled);
         Assert.False(config.CrashInfoClrmaEnabled);
-        Assert.False(config.LoggingEnabled);
         Assert.Equal(ModuleEnumerationScheme.EntryPointModule, config.ModuleEnumerationScheme);
         Assert.Contains(console.OutputLines, line => line.Contains("CLRMA direct DAC support:") && line.Contains("disabled"));
         Assert.Contains(console.OutputLines, line => line.Contains("CLRMA crashinfo support:") && line.Contains("disabled"));
-        Assert.Contains(console.OutputLines, line => line.Contains("CLRMA logging:") && line.Contains("disabled"));
         Assert.Contains(console.OutputLines, line => line.Contains("-enumScheme 1"));
 
         console.OutputLines.Clear();
-        commands.Execute("clrmaconfig -enable -dac -managed -logging -enumScheme 3", services);
+        commands.Execute("clrmaconfig -enable -dac -managed -enumScheme 3", services);
         Assert.True(config.DacClrmaEnabled);
         Assert.True(config.CrashInfoClrmaEnabled);
-        Assert.True(config.LoggingEnabled);
         Assert.Equal(ModuleEnumerationScheme.All, config.ModuleEnumerationScheme);
         Assert.Contains(console.OutputLines, line => line.Contains("CLRMA direct DAC support:") && line.Contains("enabled"));
         Assert.Contains(console.OutputLines, line => line.Contains("CLRMA crashinfo support:") && line.Contains("enabled"));
@@ -82,6 +78,29 @@ public class ClrmaUnitTests
         Assert.Equal(E_FAIL, analysis.GetException(0x1000, out _));
         Assert.Equal(E_FAIL, analysis.GetObjectInspection(out _));
         Assert.Equal(E_NOINTERFACE, analysis.AssociateClient(0));
+    }
+
+    [Fact]
+    public void ClrmaManagedAnalysisInvokesFlushCheckOnAssociateClient()
+    {
+        Host host = new(HostType.DbgEng);
+        host.ServiceManager.RegisterModule(new ClrmaModule());
+        ServiceContainer globalServices = host.CreateServiceContainer();
+        FakeNativeDebugger nativeDebugger = new();
+        globalServices.AddService<SOS.Hosting.SOSHost.INativeDebugger>(nativeDebugger);
+
+        ICLRManagedAnalysis analysis = new ClrmaManagedAnalysis(host);
+        Assert.Equal(E_NOINTERFACE, analysis.AssociateClient(0));
+        Assert.Equal(1, nativeDebugger.FlushCheckCalls);
+        Assert.Equal(E_NOINTERFACE, analysis.AssociateClient(0));
+        Assert.Equal(2, nativeDebugger.FlushCheckCalls);
+    }
+
+    private sealed class FakeNativeDebugger : SOS.Hosting.SOSHost.INativeDebugger
+    {
+        public int FlushCheckCalls { get; private set; }
+        public IntPtr GetNativeClient() => IntPtr.Zero;
+        public void FlushCheck() => FlushCheckCalls++;
     }
 
     [Fact]
@@ -175,7 +194,7 @@ public class ClrmaUnitTests
         context.SetCurrentTarget(target);
         context.SetCurrentThread(currentThread.ThreadId);
 
-        CrashInfoClrmaProvider provider = new(target, target.Services);
+        ICLRManagedAnalysis provider = new ClrmaManagedAnalysis(host);
         Assert.Equal(S_OK, provider.GetProviderName(out string? name));
         Assert.Equal("SOSCLRMA", name);
         Assert.Equal(S_OK, provider.AssociateClient(0));
@@ -247,7 +266,8 @@ public class ClrmaUnitTests
             factory.AddServiceFactory<INativeDebugControl>(_ => debugControl);
             factory.AddServiceFactory<INativeDebugSystemObjects>(_ => debugSystem);
         });
-        CrashInfoClrmaProvider dbgEngProvider = new(dbgEngTarget, dbgEngTarget.Services);
+        context.SetCurrentTarget(dbgEngTarget);
+        ICLRManagedAnalysis dbgEngProvider = new ClrmaManagedAnalysis(host);
         Assert.Equal(S_OK, dbgEngProvider.AssociateClient(0));
         Assert.Equal(S_OK, dbgEngProvider.GetThread(uint.MaxValue, out ICLRMAClrThread? dbgEngLastEvent));
         Assert.Equal(S_OK, dbgEngLastEvent!.GetOSThreadId(out uint dbgEngTid));

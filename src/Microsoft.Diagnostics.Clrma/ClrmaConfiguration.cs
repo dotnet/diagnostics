@@ -10,8 +10,6 @@ namespace Microsoft.Diagnostics.Clrma;
 /// </summary>
 public sealed class ClrmaConfiguration
 {
-    public bool LoggingEnabled { get; set; } = true;
-
     public bool DacClrmaEnabled { get; set; } = true;
 
     public bool CrashInfoClrmaEnabled { get; set; } = true;

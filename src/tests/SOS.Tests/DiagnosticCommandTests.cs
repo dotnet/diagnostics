@@ -33,7 +33,7 @@ public sealed class DiagnosticCommandTests
         Flavor.AllValid,
         Host.Cdb | Host.DotnetDump);
     public static TheoryData<TestConfig> ClrmaExceptionMatrix =>
-        TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.AllValid, Host.DotnetDump, dumpKind: DumpKind.All);
+        TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.AllValid, Host.Cdb | Host.DotnetDump, dumpKind: DumpKind.All);
     public static TheoryData<TestConfig> WatsonBucketsMatrix =>
         TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.AllValid, Host.Cdb | Host.DotnetDump, dumpKind: DumpKind.All);
 
@@ -149,6 +149,8 @@ public sealed class DiagnosticCommandTests
         SosOutput clrma = target.Sos("clrma");
         clrma.AssertContains("Managed analysis provider");
         clrma.AssertContains("OSThreadId:");
+        clrma.AssertContains("SosHarnessScenarios.AtHeap");
+        clrma.AssertContains(TargetCatalog.Get(config.Target).ModuleFor(config.Flavor).Replace(".dll", string.Empty, StringComparison.OrdinalIgnoreCase).Replace(".exe", string.Empty, StringComparison.OrdinalIgnoreCase));
     }
 
     [SosTheory]

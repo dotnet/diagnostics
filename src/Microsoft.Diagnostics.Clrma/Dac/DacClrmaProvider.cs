@@ -2,9 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
@@ -22,8 +22,7 @@ internal readonly record struct ClrmaStackFrame(ulong IP, ulong SP, string Modul
 /// <see cref="ICLRManagedAnalysis"/> provider backed directly by <see cref="ISOSDacInterface"/> and <see cref="IXCLRDataProcess"/>
 /// (CoreCLR and .NET Framework targets).
 /// </summary>
-[GeneratedComClass]
-public sealed partial class DacClrmaProvider : ICLRManagedAnalysis
+internal sealed class DacClrmaProvider : ICLRManagedAnalysis
 {
     private const uint DebugAnyId = uint.MaxValue;
     private const uint LastEventThreadId = uint.MaxValue;
@@ -80,26 +79,24 @@ public sealed partial class DacClrmaProvider : ICLRManagedAnalysis
     {
         Reset();
 
-        IRuntimeService? runtimeService = _services.GetService<IRuntimeService>();
-        if (runtimeService is null)
-        {
-            return E_NOINTERFACE;
-        }
-
-        IRuntime? runtime = runtimeService.EnumerateRuntimes().FirstOrDefault();
+        IRuntime? runtime = _services.GetService<IContextService>()?.GetCurrentRuntime()
+            ?? _services.GetService<IRuntimeService>()?.EnumerateRuntimes().FirstOrDefault();
         if (runtime is null)
         {
+            Trace.TraceError("DacClrmaProvider.AssociateClient: no managed runtime found");
             return E_NOINTERFACE;
         }
 
         RuntimeWrapper? runtimeWrapper = runtime.Services.GetService<RuntimeWrapper>();
         if (runtimeWrapper is null)
         {
+            Trace.TraceError("DacClrmaProvider.AssociateClient: RuntimeWrapper unavailable");
             return E_NOINTERFACE;
         }
 
         if (runtimeWrapper.GetSosDac(out ISOSDacInterface? sosDac) != 0 || sosDac is null || sosDac is not IXCLRDataProcess clrData)
         {
+            Trace.TraceError("DacClrmaProvider.AssociateClient: failed to acquire ISOSDacInterface/IXCLRDataProcess");
             return E_NOINTERFACE;
         }
 
