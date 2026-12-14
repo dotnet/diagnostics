@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using SOS.TestHarness;
 using Xunit;
@@ -104,8 +105,9 @@ public sealed class CodeInfoTests
         Assert.Equal(gc.EntryPoint, byIp.EntryPoint);
         Assert.Equal(gc.GcInfoAddress, byIp.GcInfoAddress);
 
-        // DAC selection alone does not imply support for supplemental X86 reporting.
-        if (IntPtr.Size == 4 && gc.Output.Lines.Any(line => line.StartsWith("X86 epilog size:", StringComparison.Ordinal)))
+        // On .NET 11+ x86, verify ISOSDacInterface19 supplemental X86 transitions match -legacy raw decoding.
+        // Older runtimes lack ISOSDacInterface19 (and pre-.NET 11 reduced Heap dumps omit CreateConcurrentDictionaries's code header).
+        if (RuntimeInformation.ProcessArchitecture == Architecture.X86 && config.CoreVersion >= CoreVersion.Net11 && gc.Output.Lines.Any(line => line.StartsWith("X86 epilog size:", StringComparison.Ordinal)))
         {
             EEMatch dictionaries = Method(target, config.Flavor, "CreateConcurrentDictionaries");
             GcInfoResult legacyArguments = target.GcInfo(dictionaries.MethodDesc!.Value, legacy: true);
