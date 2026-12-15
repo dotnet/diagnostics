@@ -12,12 +12,13 @@ using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
+using SOS.Extensions;
 
-namespace SOS.Extensions;
+namespace SOS.Extensions.NativeAot;
 
 internal static class ClrmaExports
 {
-    [UnmanagedCallersOnly(EntryPoint = "CLRMACreateInstance", CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedCallersOnly(EntryPoint = "CLRMACreateInstance", CallConvs = [typeof(CallConvStdcall)])]
     private static unsafe int CreateInstance(void** ppClrma)
     {
         if (ppClrma is null)
@@ -45,6 +46,6 @@ internal static class ClrmaExports
         }
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "CLRMAReleaseInstance", CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedCallersOnly(EntryPoint = "CLRMAReleaseInstance", CallConvs = [typeof(CallConvStdcall)])]
     private static int ReleaseInstance() => HResult.S_OK;
 }

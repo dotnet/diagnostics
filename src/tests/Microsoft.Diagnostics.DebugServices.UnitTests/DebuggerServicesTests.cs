@@ -8,6 +8,7 @@ using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using SOS.Extensions;
+using SOS.Hosting;
 using SOS.Hosting.DbgEng.Interop;
 using Xunit;
 
@@ -168,7 +169,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 }
                 finally
                 {
-                    ((ComObject)(object)proxy).FinalRelease();
+                    ComWrapper.FinalReleaseUniqueProxy((ComObject)(object)proxy);
                 }
                 Assert.Equal(1, advanced.ReferenceCount);
             }
@@ -203,7 +204,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 }
                 finally
                 {
-                    ((ComObject)(object)proxy).FinalRelease();
+                    ComWrapper.FinalReleaseUniqueProxy((ComObject)(object)proxy);
                 }
                 Assert.Equal(1, symbols.ReferenceCount);
             }
@@ -270,7 +271,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             {
                 if ((object)Proxy is ComObject comObject)
                 {
-                    comObject.FinalRelease();
+                    ComWrapper.FinalReleaseUniqueProxy(comObject);
                 }
                 _owner.Release();
             }
