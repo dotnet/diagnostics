@@ -3,8 +3,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
+using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.ExtensionCommands;
 using SOS.Hosting;
@@ -62,6 +65,46 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             manager.RegisterCommands(combined);
             Assert.Equal(GetInventory(baseline), GetInventory(combined));
             Assert.Equal(GetFallbackInventory(baseline), GetFallbackInventory(combined));
+        }
+
+        [Fact]
+        public void DbgEngExportsDispatchOnlyRegisteredCommands()
+        {
+            CommandService commands = new();
+            new CoreModule().RegisterCommands(commands);
+            new SOSHostingModule().RegisterCommands(commands);
+            new AnalysisModule().RegisterCommands(commands);
+            new ClrmaModule().RegisterCommands(commands);
+
+            HashSet<string> registered = new(StringComparer.OrdinalIgnoreCase);
+            foreach ((string name, string _, IEnumerable<string> aliases) in commands.Commands)
+            {
+                registered.Add(name);
+                if (aliases is not null)
+                {
+                    foreach (string alias in aliases)
+                    {
+                        registered.Add(alias);
+                    }
+                }
+            }
+
+            using Stream stream = typeof(CommandRegistryTests).Assembly.GetManifestResourceStream("DbgEngExports.cs");
+            Assert.NotNull(stream);
+            using StreamReader reader = new(stream);
+            string source = reader.ReadToEnd();
+
+            MatchCollection matches = Regex.Matches(source, @"Dispatch\(""([^""]+)""\s*,");
+            Assert.NotEmpty(matches);
+
+            string[] missing = matches
+                .Select(match => match.Groups[1].Value)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(target => !registered.Contains(target))
+                .OrderBy(target => target, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            Assert.Empty(missing);
         }
 
         private static void AssertRegistration(Assembly assembly, Action<ICommandService> register)

@@ -320,13 +320,6 @@ internal static unsafe partial class DbgEngExports
     [UnmanagedCallersOnly(EntryPoint = "dgc", CallConvs = [typeof(CallConvStdcall)])]
     private static int Dgc(IntPtr client, byte* args) => Dispatch("dumpgcdata", args);
 
-    [UnmanagedCallersOnly(EntryPoint = "DumpGCConfigLog", CallConvs = [typeof(CallConvStdcall)])]
-    private static int DumpGCConfigLog(IntPtr client, byte* args) => Dispatch("dumpgcconfiglog", args);
-    [UnmanagedCallersOnly(EntryPoint = "dumpgcconfiglog", CallConvs = [typeof(CallConvStdcall)])]
-    private static int Dumpgcconfiglog(IntPtr client, byte* args) => Dispatch("dumpgcconfiglog", args);
-    [UnmanagedCallersOnly(EntryPoint = "dclog", CallConvs = [typeof(CallConvStdcall)])]
-    private static int Dclog(IntPtr client, byte* args) => Dispatch("dumpgcconfiglog", args);
-
     [UnmanagedCallersOnly(EntryPoint = "dumpgen", CallConvs = [typeof(CallConvStdcall)])]
     private static int Dumpgen(IntPtr client, byte* args) => Dispatch("dumpgen", args);
     [UnmanagedCallersOnly(EntryPoint = "dg", CallConvs = [typeof(CallConvStdcall)])]
@@ -346,11 +339,6 @@ internal static unsafe partial class DbgEngExports
     private static int DumpIL(IntPtr client, byte* args) => Dispatch("dumpil", args);
     [UnmanagedCallersOnly(EntryPoint = "dumpil", CallConvs = [typeof(CallConvStdcall)])]
     private static int Dumpil(IntPtr client, byte* args) => Dispatch("dumpil", args);
-
-    [UnmanagedCallersOnly(EntryPoint = "dumplocks", CallConvs = [typeof(CallConvStdcall)])]
-    private static int Dumplocks(IntPtr client, byte* args) => Dispatch("dumplocks", args);
-    [UnmanagedCallersOnly(EntryPoint = "DumpLocks", CallConvs = [typeof(CallConvStdcall)])]
-    private static int DumpLocks(IntPtr client, byte* args) => Dispatch("dumplocks", args);
 
     [UnmanagedCallersOnly(EntryPoint = "DumpLog", CallConvs = [typeof(CallConvStdcall)])]
     private static int DumpLog(IntPtr client, byte* args) => Dispatch("dumplog", args);
@@ -604,9 +592,6 @@ internal static unsafe partial class DbgEngExports
     [UnmanagedCallersOnly(EntryPoint = "Printexception", CallConvs = [typeof(CallConvStdcall)])]
     private static int PrintexceptionMixed(IntPtr client, byte* args) => Dispatch("printexception", args);
 
-    [UnmanagedCallersOnly(EntryPoint = "processor", CallConvs = [typeof(CallConvStdcall)])]
-    private static int Processor(IntPtr client, byte* args) => Dispatch("processor", args);
-
     [UnmanagedCallersOnly(EntryPoint = "RCWCleanupList", CallConvs = [typeof(CallConvStdcall)])]
     private static int RCWCleanupList(IntPtr client, byte* args) => Dispatch("rcwcleanuplist", args);
     [UnmanagedCallersOnly(EntryPoint = "rcwcleanuplist", CallConvs = [typeof(CallConvStdcall)])]
@@ -649,6 +634,11 @@ internal static unsafe partial class DbgEngExports
     private static int SOSStatus(IntPtr client, byte* args) => Dispatch("sosstatus", args);
     [UnmanagedCallersOnly(EntryPoint = "sosstatus", CallConvs = [typeof(CallConvStdcall)])]
     private static int Sosstatus(IntPtr client, byte* args) => Dispatch("sosstatus", args);
+
+    [UnmanagedCallersOnly(EntryPoint = "StopOnCatch", CallConvs = [typeof(CallConvStdcall)])]
+    private static int StopOnCatch(IntPtr client, byte* args) => Dispatch("stoponcatch", args);
+    [UnmanagedCallersOnly(EntryPoint = "stoponcatch", CallConvs = [typeof(CallConvStdcall)])]
+    private static int Stoponcatch(IntPtr client, byte* args) => Dispatch("stoponcatch", args);
 
     [UnmanagedCallersOnly(EntryPoint = "SyncBlk", CallConvs = [typeof(CallConvStdcall)])]
     private static int SyncBlk(IntPtr client, byte* args) => Dispatch("syncblk", args);
@@ -711,15 +701,10 @@ internal static unsafe partial class DbgEngExports
     [UnmanagedCallersOnly(EntryPoint = "vo", CallConvs = [typeof(CallConvStdcall)])]
     private static int Vo(IntPtr client, byte* args) => Dispatch("verifyobj", args);
 
-    [UnmanagedCallersOnly(EntryPoint = "VMMap", CallConvs = [typeof(CallConvStdcall)])]
-    private static int VMMap(IntPtr client, byte* args) => Dispatch("vmmap", args);
-    [UnmanagedCallersOnly(EntryPoint = "vmmap", CallConvs = [typeof(CallConvStdcall)])]
-    private static int Vmmap(IntPtr client, byte* args) => Dispatch("vmmap", args);
-
-    [UnmanagedCallersOnly(EntryPoint = "VMStat", CallConvs = [typeof(CallConvStdcall)])]
-    private static int VMStat(IntPtr client, byte* args) => Dispatch("vmstat", args);
-    [UnmanagedCallersOnly(EntryPoint = "vmstat", CallConvs = [typeof(CallConvStdcall)])]
-    private static int Vmstat(IntPtr client, byte* args) => Dispatch("vmstat", args);
+    [UnmanagedCallersOnly(EntryPoint = "WatsonBuckets", CallConvs = [typeof(CallConvStdcall)])]
+    private static int WatsonBuckets(IntPtr client, byte* args) => Dispatch("watsonbuckets", args);
+    [UnmanagedCallersOnly(EntryPoint = "watsonbuckets", CallConvs = [typeof(CallConvStdcall)])]
+    private static int Watsonbuckets(IntPtr client, byte* args) => Dispatch("watsonbuckets", args);
 
     // Additional managed-only commands for convenience in WinDbg
     [UnmanagedCallersOnly(EntryPoint = "DumpConcurrentDictionary", CallConvs = [typeof(CallConvStdcall)])]
@@ -738,17 +723,17 @@ internal static unsafe partial class DbgEngExports
     private static int Pstacks(IntPtr client, byte* args) => Dispatch("pstacks", args);
 
     [UnmanagedCallersOnly(EntryPoint = "TaskState", CallConvs = [typeof(CallConvStdcall)])]
-    private static int TaskState(IntPtr client, byte* args) => Dispatch("tstate", args);
-    [UnmanagedCallersOnly(EntryPoint = "tstate", CallConvs = [typeof(CallConvStdcall)])]
-    private static int Tstate(IntPtr client, byte* args) => Dispatch("tstate", args);
+    private static int TaskState(IntPtr client, byte* args) => Dispatch("taskstate", args);
+    [UnmanagedCallersOnly(EntryPoint = "tks", CallConvs = [typeof(CallConvStdcall)])]
+    private static int Tks(IntPtr client, byte* args) => Dispatch("taskstate", args);
 
     [UnmanagedCallersOnly(EntryPoint = "TimerInfo", CallConvs = [typeof(CallConvStdcall)])]
     private static int TimerInfo(IntPtr client, byte* args) => Dispatch("ti", args);
     [UnmanagedCallersOnly(EntryPoint = "ti", CallConvs = [typeof(CallConvStdcall)])]
     private static int Ti(IntPtr client, byte* args) => Dispatch("ti", args);
 
-    [UnmanagedCallersOnly(EntryPoint = "ThreadQueue", CallConvs = [typeof(CallConvStdcall)])]
-    private static int ThreadQueue(IntPtr client, byte* args) => Dispatch("tq", args);
-    [UnmanagedCallersOnly(EntryPoint = "tq", CallConvs = [typeof(CallConvStdcall)])]
-    private static int Tq(IntPtr client, byte* args) => Dispatch("tq", args);
+    [UnmanagedCallersOnly(EntryPoint = "ThreadPoolQueue", CallConvs = [typeof(CallConvStdcall)])]
+    private static int ThreadPoolQueue(IntPtr client, byte* args) => Dispatch("threadpoolqueue", args);
+    [UnmanagedCallersOnly(EntryPoint = "tpq", CallConvs = [typeof(CallConvStdcall)])]
+    private static int Tpq(IntPtr client, byte* args) => Dispatch("threadpoolqueue", args);
 }

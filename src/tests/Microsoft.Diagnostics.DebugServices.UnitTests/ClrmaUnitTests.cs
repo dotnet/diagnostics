@@ -446,7 +446,7 @@ public class ClrmaUnitTests
         public int Reserved37() => throw new NotImplementedException();
         public int Reserved38() => throw new NotImplementedException();
         public int Reserved39() => throw new NotImplementedException();
-        public int Reserved40() => throw new NotImplementedException();
+        public unsafe int GetSystemVersion(out uint platformId, out uint major, out uint minor, byte* servicePackString, int servicePackStringSize, uint* servicePackStringUsed, out uint servicePackNumber, byte* buildString, int buildStringSize, uint* buildStringUsed) => throw new NotImplementedException();
         public int GetPageSize(out uint size) => throw new NotImplementedException();
         public int Reserved42() => throw new NotImplementedException();
         public int Reserved43() => throw new NotImplementedException();

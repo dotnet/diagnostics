@@ -33,6 +33,7 @@ internal sealed unsafe partial class DbgEngDebuggerServices :
 {
     private const uint DEBUG_STATUS_MASK = 0x1F;
     private const uint DEBUG_STATUS_NO_CHANGE = 0;
+    private const uint VER_PLATFORM_UNIX = 10;
 
     private static readonly byte[] s_percentS = "%s\0"u8.ToArray();
     private static readonly byte[] s_getVersionInfo = "\\\0"u8.ToArray();
@@ -252,6 +253,11 @@ internal sealed unsafe partial class DbgEngDebuggerServices :
     {
         ThrowIfDisposed();
         operatingSystem = DebuggerOperatingSystem.Windows;
+        if (_control.GetSystemVersion(out uint platformId, out _, out _, null, 0, null, out _, null, 0, null) >= 0 &&
+            platformId == VER_PLATFORM_UNIX)
+        {
+            operatingSystem = DebuggerOperatingSystem.Linux;
+        }
         return HResult.S_OK;
     }
 
@@ -264,7 +270,7 @@ internal sealed unsafe partial class DbgEngDebuggerServices :
     public HResult GetProcessorType(out IMAGE_FILE_MACHINE type)
     {
         ThrowIfDisposed();
-        HResult hr = _control.GetEffectiveProcessorType(out type);
+        HResult hr = _control.GetExecutingProcessorType(out type);
         if (hr.IsOK && type == IMAGE_FILE_MACHINE.ARM64EC)
         {
             type = IMAGE_FILE_MACHINE.AMD64;
@@ -320,34 +326,44 @@ internal sealed unsafe partial class DbgEngDebuggerServices :
         ThrowIfDisposed();
         imageName = null!;
         byte[] imageNameBuffer = new byte[1024];
-        fixed (byte* imageNameBufferPtr = imageNameBuffer)
+        while (true)
         {
-            uint imageNameSize = 0;
-            HResult hr = _symbols.GetModuleNames(
-                (uint)index,
-                0,
-                imageNameBufferPtr,
-                (uint)imageNameBuffer.Length,
-                &imageNameSize,
-                null,
-                0,
-                null,
-                null,
-                0,
-                null);
-
-            if (hr >= HResult.S_OK)
+            fixed (byte* imageNameBufferPtr = imageNameBuffer)
             {
-                if (imageNameSize > 0)
+                uint imageNameSize = 0;
+                HResult hr = _symbols.GetModuleNames(
+                    (uint)index,
+                    0,
+                    imageNameBufferPtr,
+                    (uint)imageNameBuffer.Length,
+                    &imageNameSize,
+                    null,
+                    0,
+                    null,
+                    null,
+                    0,
+                    null);
+
+                if (hr == HResult.S_FALSE && imageNameSize > (uint)imageNameBuffer.Length)
                 {
-                    imageName = Encoding.ASCII.GetString(imageNameBufferPtr, (int)imageNameSize - 1);
+                    imageNameBuffer = new byte[imageNameSize];
+                    continue;
                 }
-                else
+
+                if (hr >= HResult.S_OK)
                 {
-                    hr = HResult.E_INVALIDARG;
+                    if (imageNameSize > 0)
+                    {
+                        int length = Math.Min((int)imageNameSize - 1, imageNameBuffer.Length);
+                        imageName = Encoding.ASCII.GetString(imageNameBufferPtr, length);
+                    }
+                    else
+                    {
+                        hr = HResult.E_INVALIDARG;
+                    }
                 }
+                return hr;
             }
-            return hr;
         }
     }
 
@@ -570,7 +586,51 @@ internal sealed unsafe partial class DbgEngDebuggerServices :
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(symbol);
-        byte[] symbolBytes = Encoding.ASCII.GetBytes(symbol + "\0");
+        address = 0;
+
+        byte[] moduleNameBuffer = new byte[256];
+        string moduleName;
+        while (true)
+        {
+            fixed (byte* moduleNamePtr = moduleNameBuffer)
+            {
+                uint moduleNameSize = 0;
+                HResult hr = _symbols.GetModuleNames(
+                    (uint)moduleIndex,
+                    0,
+                    null,
+                    0,
+                    null,
+                    moduleNamePtr,
+                    (uint)moduleNameBuffer.Length,
+                    &moduleNameSize,
+                    null,
+                    0,
+                    null);
+
+                if (hr == HResult.S_FALSE && moduleNameSize > (uint)moduleNameBuffer.Length)
+                {
+                    moduleNameBuffer = new byte[moduleNameSize];
+                    continue;
+                }
+
+                if (hr < HResult.S_OK)
+                {
+                    return hr;
+                }
+
+                if (moduleNameSize == 0)
+                {
+                    return HResult.E_INVALIDARG;
+                }
+
+                int length = Math.Min((int)moduleNameSize - 1, moduleNameBuffer.Length);
+                moduleName = Encoding.ASCII.GetString(moduleNamePtr, length);
+                break;
+            }
+        }
+
+        byte[] symbolBytes = Encoding.ASCII.GetBytes($"{moduleName}!{symbol}\0");
         fixed (byte* symbolPtr = symbolBytes)
         {
             return _symbols.GetOffsetByName(symbolPtr, out address);
@@ -629,8 +689,8 @@ internal sealed unsafe partial class DbgEngDebuggerServices :
     public int GetOutputWidth()
     {
         ThrowIfDisposed();
-        HResult hr = _client.GetOutputWidth(out uint width);
-        return hr.IsOK ? (int)width : 80;
+        // IDebugClient::GetOutputWidth always returns 80 under WinDbg/CDB, so match native SOS and return int.MaxValue.
+        return int.MaxValue;
     }
 
     public bool SupportsDml

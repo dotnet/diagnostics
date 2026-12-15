@@ -6,6 +6,7 @@ using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices;
+using SOS.Hosting.DbgEng.Interop;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
@@ -100,6 +101,12 @@ public sealed class SettingsCommand(
 
     private void InvokeMinidumpMode()
     {
+        if (Services.GetService<INativeDebuggerDumpService>() is null)
+        {
+            WriteLine("This command is only supported for Windows DbgEng targets");
+            return;
+        }
+
         ITarget? target = Services.GetService<ITarget>();
         if (target is not null && target.OperatingSystem != OSPlatform.Windows)
         {

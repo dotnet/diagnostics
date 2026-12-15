@@ -49,7 +49,17 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] int Reserved37();
         [PreserveSig] int Reserved38();
         [PreserveSig] int Reserved39();
-        [PreserveSig] int Reserved40();
+        [PreserveSig] int GetSystemVersion(
+            out uint platformId,
+            out uint major,
+            out uint minor,
+            byte* servicePackString,
+            int servicePackStringSize,
+            uint* servicePackStringUsed,
+            out uint servicePackNumber,
+            byte* buildString,
+            int buildStringSize,
+            uint* buildStringUsed);
         [PreserveSig] int GetPageSize(out uint size);
         [PreserveSig] int Reserved42();
         [PreserveSig] int Reserved43();

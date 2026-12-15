@@ -3290,10 +3290,13 @@ LldbDebuggerServices::ExecuteCommand(
 
     // Build all the possible arguments into a string
     std::string commandArguments;
-    for (const char* arg = *arguments; arg != nullptr; arg = *(++arguments))
+    if (arguments != nullptr)
     {
-        commandArguments.append(arg);
-        commandArguments.append(" ");
+        for (const char* arg = *arguments; arg != nullptr; arg = *(++arguments))
+        {
+            commandArguments.append(arg);
+            commandArguments.append(" ");
+        }
     }
     // Load and initialize the managed extensions and commands before we check the m_commands list.
     ILldbHostServices* hostservices = GetHostServices();
