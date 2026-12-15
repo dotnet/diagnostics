@@ -107,16 +107,18 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             new SOSHostingModule().RegisterServices(registry);
             new AnalysisModule().RegisterServices(registry);
 
-            Assert.Equal(24, registry.Services.Count);
+            Assert.Equal(27, registry.Services.Count);
             Assert.Contains((ServiceScope.Global, typeof(IHostAssetResolver)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Global, typeof(IClrDataProcessActivator)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Global, typeof(SOSLibrary)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Target, typeof(SOSHost)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Target, typeof(TargetWrapper)), registry.Services.Keys);
+            Assert.Contains((ServiceScope.Target, typeof(IClrNotificationService)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Runtime, typeof(RuntimeWrapper)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Runtime, typeof(ManagedSourceLineService)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Target, typeof(NativeAddressHelper)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Target, typeof(Reader)), registry.Services.Keys);
+            Assert.Contains(registry.Services.Keys, key => key.Scope == ServiceScope.Target && key.Type.Name == "BpmdService");
             Assert.Contains((ServiceScope.Runtime, typeof(ClrMDHelper)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Runtime, typeof(DumpHeapService)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Runtime, typeof(GCHistory)), registry.Services.Keys);

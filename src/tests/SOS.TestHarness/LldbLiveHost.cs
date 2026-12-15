@@ -75,6 +75,7 @@ public sealed class LldbLiveHost : LldbHostBase, ILiveDebuggerHost
             {
                 psi.Environment["DOTNET_ROOT"] = RepoLayout.DotnetTestRoot;
                 psi.Environment["DOTNET_ROOT(x86)"] = RepoLayout.DotnetTestRoot;
+                psi.Environment[$"DOTNET_ROOT_{RepoLayout.TargetArch.ToUpperInvariant()}"] = RepoLayout.DotnetTestRoot;
                 psi.Environment["DOTNET_MULTILEVEL_LOOKUP"] = "0";
             }
             if (environmentVariables is not null)

@@ -228,7 +228,6 @@ EXPORTS
     gchandleleaks=GCHandleLeaks
     Gchandleleaks=GCHandleLeaks
     GCHandleleaks=GCHandleLeaks
-    SOSHandleCLRN
     MinidumpMode
     minidumpmode=MinidumpMode
     Minidumpmode=MinidumpMode
@@ -246,9 +245,6 @@ EXPORTS
 // Only documented for Apollo internal usage
     Watch
     watch=Watch
-    SuppressJitOptimization
-    suppressjitoptimization=SuppressJitOptimization
-    sjo=SuppressJitOptimization
     SaveState
     savestate=SaveState
     StopOnCatch

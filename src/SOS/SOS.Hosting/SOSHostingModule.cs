@@ -3,6 +3,8 @@
 
 using System;
 using Microsoft.Diagnostics.DebugServices;
+using SOS.Hosting.DbgEng.Interop;
+using SOS.Hosting.Interop;
 
 namespace SOS.Hosting
 {
@@ -26,8 +28,34 @@ namespace SOS.Hosting
                 services.GetService<SOSLibrary.ISOSModule>()));
             registry.AddService<SOSHost>(ServiceScope.Target);
             registry.AddService<TargetWrapper>(ServiceScope.Target);
+            registry.AddServiceFactory<IClrNotificationService>(ServiceScope.Target, CreateClrNotificationService);
             registry.AddService<RuntimeWrapper>(ServiceScope.Runtime);
             registry.AddService<ManagedSourceLineService>(ServiceScope.Runtime);
+        }
+
+        private static IClrNotificationService CreateClrNotificationService(IServiceProvider services)
+        {
+            if (services.GetService<ITarget>() is not ITarget target || target.IsDump)
+            {
+                return null;
+            }
+
+            IContextService context = services.GetRequiredService<IContextService>();
+            if (target.Host.HostType == HostType.DbgEng)
+            {
+                return new DbgEngClrNotificationService(
+                    services.GetRequiredService<INativeDebugClient>(),
+                    services.GetRequiredService<INativeDebugControl>(),
+                    context);
+            }
+            if (target.Host.HostType == HostType.Lldb)
+            {
+                return new LldbClrNotificationService(
+                    services.GetRequiredService<INativeLldbServices>(),
+                    services.GetService<INativeLldbServices2>(),
+                    context);
+            }
+            return null;
         }
 
         public void RegisterCommands(ICommandService commandService)
