@@ -9,6 +9,18 @@ namespace SOS.Tests;
 
 internal static class SOSTestSkips
 {
+    internal static void SkipPreNet11WindowsHeapDumpGcInfo(TestConfig config)
+    {
+        Assert.SkipWhen(
+            OperatingSystem.IsWindows() &&
+            config.Liveness == Liveness.Dump &&
+            config.DumpKind == DumpKind.Heap &&
+            config.Flavor != Flavor.Framework &&
+            config.CoreVersion < CoreVersion.Net11,
+            "https://github.com/dotnet/runtime/pull/127321: pre-.NET 11 Windows reduced Heap dumps " +
+            "do not enumerate GCInfo in CodeHeader::EnumMemoryRegions (fixed in .NET 11 by making HEAP2 the default).");
+    }
+
     internal static void SkipMacOsArm64PreNet11LldbDump(TestConfig config)
     {
         Assert.SkipWhen(
