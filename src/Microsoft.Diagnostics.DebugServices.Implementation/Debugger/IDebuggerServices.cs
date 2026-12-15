@@ -20,9 +20,9 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
 
     internal interface IDebuggerServices : IDisposable
     {
-        INativeDebugSymbols3? DebugSymbols { get; }
+        INativeDebugSymbols3 DebugSymbols { get; }
 
-        INativeDebugAdvanced2? DebugAdvanced { get; }
+        INativeDebugAdvanced2 DebugAdvanced { get; }
 
         HResult GetOperatingSystem(out DebuggerOperatingSystem operatingSystem);
 

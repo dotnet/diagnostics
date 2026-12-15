@@ -14,12 +14,12 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
     /// </summary>
     public abstract class Target : ITarget
     {
-        private readonly string? _dumpPath;
+        private readonly string _dumpPath;
         private ServiceContainer _serviceContainer;
 
         protected readonly ServiceContainerFactory _serviceContainerFactory;
 
-        public Target(IHost host, string? dumpPath)
+        public Target(IHost host, string dumpPath)
         {
             Host = host;
             _dumpPath = dumpPath;

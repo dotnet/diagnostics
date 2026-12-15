@@ -12,7 +12,6 @@
     <IncludeSymbols>true</IncludeSymbols>
     <IsShipping>true</IsShipping>
     <IsShippingPackage>false</IsShippingPackage>
-    <Nullable>annotations</Nullable>
   </PropertyGroup>
 
   <ItemGroup>

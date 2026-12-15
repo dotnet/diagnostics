@@ -70,7 +70,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
         /// <returns>list of output lines</returns>
         public IReadOnlyList<string> ExecuteHostCommand(string commandLine) => DebuggerServices.ExecuteHostCommand(commandLine, DEBUG_OUTPUT.NORMAL | DEBUG_OUTPUT.ERROR);
 
-        protected HostServices(HostType hostType, string? extensionPath, ImmutableArray<IDiagnosticsModule> additionalModules)
+        protected HostServices(HostType hostType, string extensionPath, ImmutableArray<IDiagnosticsModule> additionalModules)
             : base(hostType)
         {
             SOSPath = extensionPath is not null ? Path.GetDirectoryName(extensionPath) : null;
@@ -122,7 +122,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
             }
         }
 
-        protected static ImmutableArray<IDiagnosticsModule> ValidateAdditionalModules(IEnumerable<IDiagnosticsModule>? additionalModules)
+        protected static ImmutableArray<IDiagnosticsModule> ValidateAdditionalModules(IEnumerable<IDiagnosticsModule> additionalModules)
         {
             if (additionalModules is null)
             {
@@ -269,7 +269,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
             }
         }
 
-        public virtual int DispatchCommand(string? commandName, string? commandArguments)
+        public virtual int DispatchCommand(string commandName, string commandArguments)
         {
             if (string.IsNullOrWhiteSpace(commandName))
             {
