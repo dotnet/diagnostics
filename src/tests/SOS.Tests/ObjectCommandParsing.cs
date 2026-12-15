@@ -12,8 +12,9 @@ namespace SOS.Tests;
 /// <c>!dumpclass</c>, <c>!dumpmd</c>, <c>!ip2md</c>, <c>!dumparray</c>, <c>!dumpvc</c>, and
 /// <c>!dumpdelegate</c>. Each wraps the command's <see cref="SosOutput"/> and exposes its fields as typed
 /// members (and tables as <see cref="SosTable"/>), so tests can round-trip addresses across commands and
-/// assert exact values rather than scraping lines. Behaviour mirrors the native implementations in
-/// <c>src/SOS/Strike/strike.cpp</c> (e.g. <c>dumpobj</c>/<c>dumpvc</c>/array-element details share one
+/// assert exact values rather than scraping lines. Behaviour mirrors the historical native implementations in
+/// https://github.com/dotnet/diagnostics/blob/6af4ee4ccef5899e38e4a0f522b38ec0c850c612/src/SOS/Strike/strike.cpp
+/// (e.g. <c>dumpobj</c>/<c>dumpvc</c>/array-element details share one
 /// "Name/MethodTable/Size/File/Fields" shape; <c>dumpmt -MD</c> appends a MethodDesc slot table).
 /// </summary>
 internal static class ObjectCommandParsing

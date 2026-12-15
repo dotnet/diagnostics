@@ -13,7 +13,9 @@ namespace SOS.Tests;
 /// itself is architecture-specific, so <see cref="ClrUResult"/> models only the stable structure (the
 /// "Normal JIT generated code" banner, method name, <c>Begin/size</c>, the instruction lines, source-line
 /// annotations, and the markers that <c>-gcinfo</c>/<c>-ehinfo</c>/<c>-il</c> interleave). Behaviour follows
-/// the native implementations in <c>src/SOS/Strike/strike.cpp</c> (<c>DECLARE_API(u/EHInfo/GCInfo/DumpIL)</c>).
+/// the historical native implementations in
+/// https://github.com/dotnet/diagnostics/blob/6af4ee4ccef5899e38e4a0f522b38ec0c850c612/src/SOS/Strike/strike.cpp
+/// (<c>DECLARE_API(u/EHInfo/GCInfo/DumpIL)</c>).
 /// <c>clru</c> needs the debugger's native disassembler, so it exists only on the dbgeng (cdb) host.
 /// </summary>
 internal static class CodeCommandParsing
