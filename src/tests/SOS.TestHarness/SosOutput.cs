@@ -27,11 +27,12 @@ namespace SOS.TestHarness;
 /// All assertions chain (return <c>this</c>) and throw <see cref="SosAssertException"/> with the
 /// full captured output on failure.
 /// </summary>
-public sealed class SosOutput
+public sealed partial class SosOutput
 {
     public string Host { get; }
     public string Command { get; }
     public string Text { get; }
+    public string RawText { get; }
 
     private readonly string[] _lines;
 
@@ -39,7 +40,8 @@ public sealed class SosOutput
     {
         Host = host;
         Command = command;
-        Text = text ?? string.Empty;
+        RawText = text ?? string.Empty;
+        Text = StripDbgEngBanners(RawText);
         _lines = Text.Replace("\r\n", "\n").Split('\n');
     }
 
@@ -417,8 +419,19 @@ public sealed class SosOutput
 
     /// <summary>
     /// Build (don't throw) a <see cref="SosAssertException"/> for <paramref name="expectation"/>,
-    /// carrying this output's host, command, and full text. The primitive every fluent assertion and
+    /// carrying this output's host, command, and full raw text. The primitive every fluent assertion and
     /// custom command parser uses to produce a rich failure: <c>throw output.Fail("a thread table")</c>.
     /// </summary>
-    public SosAssertException Fail(string expectation) => new(Host, Command, expectation, Text);
+    public SosAssertException Fail(string expectation) => new(Host, Command, expectation, RawText);
+
+    [GeneratedRegex(
+        @"\*\*\* WARNING: Unable to verify checksum[^\r\n]*\r?\n?" +
+        @"|\*{73}\r?\n(?:(?!\*{73})[\s\S])*?Either you specified an unqualified symbol(?:(?!\*{73})[\s\S])*?\*{73}\r?\n?")]
+    private static partial Regex DbgEngBannerRegex();
+
+    // DbgEng can interleave checksum warnings and unqualified-symbol boxes onto the NORMAL output
+    // channel mid-command (even mid-line). Strip them from Text/Lines for analysis while keeping
+    // RawText intact for failure logs.
+    private static string StripDbgEngBanners(string text) =>
+        text.Contains("***", StringComparison.Ordinal) ? DbgEngBannerRegex().Replace(text, string.Empty) : text;
 }
