@@ -6,7 +6,6 @@ using System.Linq;
 using System.Reflection;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using SOS.Extensions;
 using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests

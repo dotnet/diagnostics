@@ -3,7 +3,7 @@
 
 #nullable enable
 
-namespace SOS.Hosting.DbgEng.Interop;
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
 public static unsafe class NativeDebugSystemObjectsExtensions
 {

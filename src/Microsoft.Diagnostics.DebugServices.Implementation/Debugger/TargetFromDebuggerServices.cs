@@ -7,11 +7,11 @@ using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Architecture = System.Runtime.InteropServices.Architecture;
 
-namespace SOS.Extensions
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     /// <summary>
     /// ITarget implementation for the ClrMD IDataReader

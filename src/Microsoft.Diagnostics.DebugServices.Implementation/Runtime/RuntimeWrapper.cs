@@ -13,12 +13,13 @@ using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.Runtime;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.FileFormats.ELF;
-using SOS.Hosting.DbgEng.Interop;
-using SOS.Hosting.Interop;
-using SOS.Hosting.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 
-namespace SOS.Hosting
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     public sealed unsafe class RuntimeWrapper : IDisposable
     {

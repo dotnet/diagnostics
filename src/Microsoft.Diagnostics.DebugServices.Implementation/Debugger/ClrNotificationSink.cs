@@ -7,7 +7,7 @@ using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 
-namespace SOS.Hosting;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 [GeneratedComClass]
 internal sealed partial class ClrNotificationSink(IClrNotificationHandler handler) : IXCLRDataExceptionNotification5

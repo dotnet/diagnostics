@@ -10,7 +10,8 @@ using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands

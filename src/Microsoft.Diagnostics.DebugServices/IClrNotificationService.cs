@@ -6,7 +6,7 @@
 using System;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 
-namespace SOS.Hosting;
+namespace Microsoft.Diagnostics.DebugServices;
 
 [Flags]
 public enum ClrGcNotificationGeneration

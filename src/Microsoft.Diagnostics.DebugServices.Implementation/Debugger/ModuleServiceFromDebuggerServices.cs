@@ -9,9 +9,9 @@ using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
-namespace SOS.Extensions
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     /// <summary>
     /// Module service implementation for the native debugger services

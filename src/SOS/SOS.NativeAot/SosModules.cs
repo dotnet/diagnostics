@@ -8,7 +8,7 @@ using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.ExtensionCommands;
 
-namespace SOS.Extensions.NativeAot;
+namespace SOS.NativeAot;
 
 internal static partial class SosModules
 {

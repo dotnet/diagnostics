@@ -4,7 +4,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-namespace SOS.Hosting.DbgEng.Interop
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng
 {
     [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
     [Guid("6b86fe2c-2c4f-4f0c-9da2-174311acc327")]

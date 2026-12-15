@@ -9,11 +9,13 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting;
-using SOS.Hosting.DbgEng.Interop;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
-namespace SOS.Extensions;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 /// <summary>
 /// Pure managed host services implementation directly wrapping WinDbg/CDB's <see cref="INativeDebugClient"/>.

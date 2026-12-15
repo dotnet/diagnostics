@@ -11,7 +11,8 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using static Microsoft.Diagnostics.DataContractReader.Legacy.DACEHInfo.EHClauseType;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;

@@ -2,7 +2,10 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 #nullable enable
-namespace SOS.Hosting.DbgEng.Interop;
+
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+
+namespace Microsoft.Diagnostics.DebugServices;
 
 /// <summary>
 /// The fixed file version metadata supplied by the debugger for a module.

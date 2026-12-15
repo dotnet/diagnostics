@@ -8,11 +8,12 @@ using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using static System.HResults;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
-using static SOS.Hosting.Interop.ComStringHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ClrData.ClrDataAddressHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ComStringHelpers;
 
 namespace Microsoft.Diagnostics.Clrma.Dac;
 

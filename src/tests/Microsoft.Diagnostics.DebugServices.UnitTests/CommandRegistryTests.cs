@@ -10,7 +10,8 @@ using System.Text.RegularExpressions;
 using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.ExtensionCommands;
-using SOS.Hosting;
+using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests

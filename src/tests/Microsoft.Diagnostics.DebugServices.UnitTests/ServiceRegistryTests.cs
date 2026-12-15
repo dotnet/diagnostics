@@ -13,7 +13,8 @@ using Microsoft.Diagnostics.Runtime;
 using Microsoft.FileFormats;
 using Microsoft.FileFormats.ELF;
 using Microsoft.FileFormats.MachO;
-using SOS.Hosting;
+using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests

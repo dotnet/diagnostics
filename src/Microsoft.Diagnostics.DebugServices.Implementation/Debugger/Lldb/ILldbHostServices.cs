@@ -6,7 +6,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-namespace SOS.Extensions;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 /// <summary>
 /// Source-generated COM interface matching <c>ILldbHostServices</c> in <c>src/SOS/lldbplugin/lldbhostservices.h</c>.

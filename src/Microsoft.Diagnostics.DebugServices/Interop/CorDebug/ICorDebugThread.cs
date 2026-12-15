@@ -4,7 +4,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-namespace SOS.Hosting.Interop.CorDebug
+namespace Microsoft.Diagnostics.DebugServices.Interop.CorDebug
 {
     [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
     [Guid("938c6d66-7fb6-4f69-b389-425b8987329b")]

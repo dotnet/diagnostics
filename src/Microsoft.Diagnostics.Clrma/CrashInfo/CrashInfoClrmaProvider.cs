@@ -5,7 +5,7 @@ using System;
 using System.Diagnostics;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using static System.HResults;
 
 namespace Microsoft.Diagnostics.Clrma.CrashInfo;

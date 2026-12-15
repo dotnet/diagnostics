@@ -11,12 +11,13 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
 #pragma warning disable IDE0060 // DbgEng extension exports have fixed native ABI signatures
 
-namespace SOS.Extensions.NativeAot;
+namespace SOS.NativeAot;
 
 internal static partial class SosModules
 {

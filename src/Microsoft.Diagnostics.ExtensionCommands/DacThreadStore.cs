@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ClrData.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {

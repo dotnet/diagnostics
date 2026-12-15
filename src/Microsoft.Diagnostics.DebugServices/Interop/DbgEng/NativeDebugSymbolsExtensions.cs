@@ -4,10 +4,9 @@
 #nullable enable
 
 using System.Diagnostics.CodeAnalysis;
-using SOS.Hosting.Interop;
-using static SOS.Hosting.Interop.ComStringHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ComStringHelpers;
 
-namespace SOS.Hosting.DbgEng.Interop;
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
 public static unsafe class NativeDebugSymbolsExtensions
 {

@@ -5,7 +5,7 @@
 
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 
-namespace SOS.Hosting;
+namespace Microsoft.Diagnostics.DebugServices;
 
 /// <summary>
 /// Receives DAC notifications synchronously. DAC objects passed to these methods are borrowed

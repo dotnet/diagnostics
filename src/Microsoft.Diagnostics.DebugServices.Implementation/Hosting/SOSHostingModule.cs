@@ -3,10 +3,12 @@
 
 using System;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting.DbgEng.Interop;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
-namespace SOS.Hosting
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     /// <summary>
     /// Registers native SOS hosting services and commands.

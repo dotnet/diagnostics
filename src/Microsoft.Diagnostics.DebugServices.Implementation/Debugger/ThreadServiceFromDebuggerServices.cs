@@ -8,7 +8,7 @@ using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.Runtime.Utilities;
 
-namespace SOS.Extensions
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     /// <summary>
     /// Provides thread and register info and values

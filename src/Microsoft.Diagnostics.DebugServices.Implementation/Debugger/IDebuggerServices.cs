@@ -4,9 +4,9 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
-namespace SOS.Extensions
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     internal enum DebuggerOperatingSystem
     {

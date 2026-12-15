@@ -3,7 +3,7 @@
 
 using System;
 
-namespace SOS.Hosting.Interop.CorDebug
+namespace Microsoft.Diagnostics.DebugServices.Interop.CorDebug
 {
     public enum CorDebugThreadState : int
     {

@@ -7,7 +7,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-namespace SOS.Hosting.Interop.SymUnmanaged;
+namespace Microsoft.Diagnostics.DebugServices.Interop.SymUnmanaged;
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
 [Guid("00000001-0000-0000-C000-000000000046")]

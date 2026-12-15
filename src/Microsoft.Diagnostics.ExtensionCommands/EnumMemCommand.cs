@@ -8,8 +8,9 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using static Microsoft.Diagnostics.DebugServices.Interop.ClrData.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 

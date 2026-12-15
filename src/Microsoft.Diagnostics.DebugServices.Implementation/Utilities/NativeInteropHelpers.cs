@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.Runtime.Utilities;
 
-namespace SOS.Hosting
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     /// <summary>
     /// Helper methods for native library exports and COM wrappers.

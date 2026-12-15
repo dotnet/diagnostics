@@ -6,10 +6,13 @@ using System;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 using static Microsoft.Diagnostics.DataContractReader.Legacy.CLRDataILOffsetMarker;
 
-namespace SOS.Hosting;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 internal static unsafe class DacMethodLocation
 {

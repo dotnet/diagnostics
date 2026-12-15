@@ -7,7 +7,7 @@ using System;
 using System.Buffers;
 using System.Text;
 
-namespace SOS.Hosting.Interop;
+namespace Microsoft.Diagnostics.DebugServices.Interop;
 
 public static unsafe class ComStringHelpers
 {

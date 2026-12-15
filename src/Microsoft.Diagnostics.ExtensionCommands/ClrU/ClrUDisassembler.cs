@@ -9,9 +9,11 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting.DbgEng.Interop;
-using SOS.Hosting.Interop;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using static Microsoft.Diagnostics.DebugServices.Interop.ClrData.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 

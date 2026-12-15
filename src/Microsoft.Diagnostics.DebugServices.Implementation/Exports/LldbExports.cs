@@ -11,9 +11,11 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
-namespace SOS.Extensions.NativeAot
+namespace SOS.NativeAot
 {
     internal static partial class SosModules
     {

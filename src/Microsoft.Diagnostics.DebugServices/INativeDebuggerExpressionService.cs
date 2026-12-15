@@ -6,7 +6,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-namespace SOS.Hosting.Interop;
+namespace Microsoft.Diagnostics.DebugServices;
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper, StringMarshalling = StringMarshalling.Utf8)]
 [Guid("b8e9e3d1-0247-4ea6-8aa1-2dfda28d155a")]

@@ -9,7 +9,8 @@ using Microsoft.Diagnostics.Clrma.CrashInfo;
 using Microsoft.Diagnostics.Clrma.Dac;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using static System.HResults;
 
 namespace Microsoft.Diagnostics.Clrma;

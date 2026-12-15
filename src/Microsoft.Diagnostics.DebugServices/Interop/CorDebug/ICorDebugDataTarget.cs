@@ -6,7 +6,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-namespace SOS.Hosting.Interop.CorDebug;
+namespace Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 
 [GeneratedComInterface]
 [Guid("FE06DC28-49FB-4636-A4A3-E80DB4AE116C")]

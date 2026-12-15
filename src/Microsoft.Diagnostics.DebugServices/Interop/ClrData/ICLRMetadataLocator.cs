@@ -7,7 +7,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-namespace SOS.Hosting.Interop;
+namespace Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]
 [Guid("aa8fa804-bc05-4642-b2c5-c353ed22fc63")]

@@ -7,7 +7,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 
-namespace SOS.Hosting.Interop;
+namespace Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 public static unsafe class ClrDataExtensions
 {

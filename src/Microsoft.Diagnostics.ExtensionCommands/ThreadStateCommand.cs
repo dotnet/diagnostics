@@ -5,7 +5,9 @@
 
 using System;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 

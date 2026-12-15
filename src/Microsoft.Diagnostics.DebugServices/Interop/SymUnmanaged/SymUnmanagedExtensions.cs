@@ -8,9 +8,9 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
-using static SOS.Hosting.Interop.ComStringHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ComStringHelpers;
 
-namespace SOS.Hosting.Interop.SymUnmanaged;
+namespace Microsoft.Diagnostics.DebugServices.Interop.SymUnmanaged;
 
 internal static unsafe class SymUnmanagedExtensions
 {

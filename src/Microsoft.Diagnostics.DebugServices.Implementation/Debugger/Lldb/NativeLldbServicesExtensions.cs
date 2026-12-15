@@ -5,9 +5,9 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using static SOS.Hosting.Interop.ComStringHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ComStringHelpers;
 
-namespace SOS.Hosting.Interop;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 public static unsafe class NativeLldbServicesExtensions
 {

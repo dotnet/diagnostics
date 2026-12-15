@@ -9,9 +9,11 @@ using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
-namespace SOS.Hosting;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 internal sealed class LldbClrNotificationService(
     INativeLldbServices lldb,

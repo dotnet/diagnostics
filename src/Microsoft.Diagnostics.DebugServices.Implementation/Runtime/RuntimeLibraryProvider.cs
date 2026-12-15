@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.Runtime;
 using Microsoft.Diagnostics.Runtime.Utilities;
 
-namespace SOS.Hosting
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     internal sealed class RuntimeLibraryProvider : COMCallableIUnknown, IDisposable
     {

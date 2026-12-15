@@ -10,10 +10,12 @@ using System.Diagnostics;
 using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
-namespace SOS.Extensions;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 /// <summary>
 /// Host services implementation for the LLDB plugin (<c>libsosplugin</c>).

@@ -4,9 +4,9 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
-namespace SOS.Hosting.Interop
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     [StructLayout(LayoutKind.Sequential)]
     public readonly struct DebuggerStackFrame

@@ -3,7 +3,7 @@
 
 #nullable enable
 
-namespace SOS.Hosting.Interop;
+namespace Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 public static class ClrDataAddressHelpers
 {

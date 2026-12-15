@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.DataContractReader.Contracts;
 
-namespace SOS.Hosting.Interop.CorDebug
+namespace Microsoft.Diagnostics.DebugServices.Interop.CorDebug
 {
     [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
     [Guid("CC7BCAF7-8A68-11d2-983C-0000F808342D")]

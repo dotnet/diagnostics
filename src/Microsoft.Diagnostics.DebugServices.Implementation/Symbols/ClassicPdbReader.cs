@@ -14,9 +14,9 @@ using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.SymbolStore;
 using Microsoft.SymbolStore.KeyGenerators;
-using SOS.Hosting.Interop.SymUnmanaged;
+using Microsoft.Diagnostics.DebugServices.Interop.SymUnmanaged;
 
-namespace SOS.Hosting;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 /// <summary>
 /// Reads Classic Windows (MSF) PDBs on Windows via the bundled Microsoft.DiaSymReader.Native DLL,

@@ -5,9 +5,10 @@
 
 using System;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ClrData.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 

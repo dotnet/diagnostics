@@ -9,7 +9,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 
-namespace SOS.Hosting;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 public abstract class ClrNotificationServiceBase(IContextService context) : IClrNotificationService
 {

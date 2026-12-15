@@ -7,9 +7,9 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
-namespace SOS.Extensions
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     internal sealed class MemoryRegionServiceFromDebuggerServices : IMemoryRegionService
     {

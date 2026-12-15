@@ -15,11 +15,12 @@ using System.Threading;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting;
-using SOS.Hosting.DbgEng.Interop;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
-namespace SOS.Extensions;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 /// <summary>
 /// Managed wrapper around the native <see cref="INativeLldbServices"/> COM interface implemented by <c>libsosplugin</c>.

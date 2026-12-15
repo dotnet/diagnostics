@@ -12,7 +12,7 @@ using Microsoft.Diagnostics.Clrma.Commands;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests;
@@ -87,7 +87,7 @@ public class ClrmaUnitTests
         host.ServiceManager.RegisterModule(new ClrmaModule());
         ServiceContainer globalServices = host.CreateServiceContainer();
         FakeNativeDebugger nativeDebugger = new();
-        globalServices.AddService<SOS.Hosting.ISOSModule>(nativeDebugger);
+        globalServices.AddService<Microsoft.Diagnostics.DebugServices.ISOSModule>(nativeDebugger);
 
         ICLRManagedAnalysis analysis = new ClrmaManagedAnalysis(host);
         Assert.Equal(E_NOINTERFACE, analysis.AssociateClient(0));
@@ -96,7 +96,7 @@ public class ClrmaUnitTests
         Assert.Equal(2, nativeDebugger.FlushCheckCalls);
     }
 
-    private sealed class FakeNativeDebugger : SOS.Hosting.ISOSModule
+    private sealed class FakeNativeDebugger : Microsoft.Diagnostics.DebugServices.ISOSModule
     {
         public int FlushCheckCalls { get; private set; }
         public string SOSPath => string.Empty;

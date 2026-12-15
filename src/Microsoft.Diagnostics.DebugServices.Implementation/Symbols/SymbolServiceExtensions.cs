@@ -14,7 +14,7 @@ using Microsoft.FileFormats;
 using Microsoft.SymbolStore;
 using Microsoft.SymbolStore.KeyGenerators;
 
-namespace SOS.Hosting
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     public static class SymbolServiceExtensions
     {

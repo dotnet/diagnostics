@@ -11,9 +11,9 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using Microsoft.Diagnostics.DataContractReader.Contracts;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using static SOS.Hosting.Interop.ComStringHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ComStringHelpers;
 
-namespace SOS.Hosting.Interop;
+namespace Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 public static unsafe class MetaDataImportExtensions
 {

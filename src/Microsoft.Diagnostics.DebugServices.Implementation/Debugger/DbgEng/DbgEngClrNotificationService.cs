@@ -10,11 +10,11 @@ using System.Runtime.InteropServices.Marshalling;
 using System.Threading;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using DacExceptionRecord = Microsoft.Diagnostics.DataContractReader.Legacy.EXCEPTION_RECORD64;
-using DbgEngExceptionRecord = SOS.Hosting.DbgEng.Interop.EXCEPTION_RECORD64;
+using DbgEngExceptionRecord = Microsoft.Diagnostics.DebugServices.Interop.DbgEng.EXCEPTION_RECORD64;
 
-namespace SOS.Hosting;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 internal sealed partial class DbgEngClrNotificationService(
     INativeDebugClient debugger,

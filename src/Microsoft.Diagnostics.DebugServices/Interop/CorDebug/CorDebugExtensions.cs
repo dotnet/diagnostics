@@ -9,9 +9,9 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using static SOS.Hosting.Interop.ComStringHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ComStringHelpers;
 
-namespace SOS.Hosting.Interop.CorDebug;
+namespace Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 
 public static unsafe class CorDebugExtensions
 {

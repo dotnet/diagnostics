@@ -5,7 +5,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 
-namespace SOS.Hosting
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     /// <summary>
     /// A private copy of a DAC/DBI in a new random directory under the temp path. The signature is verified

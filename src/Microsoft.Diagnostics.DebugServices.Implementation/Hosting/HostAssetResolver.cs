@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Shared;
 
-namespace SOS.Hosting;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
 /// <summary>
 /// The host-registered <see cref="IHostAssetResolver"/>. Resolves assets (native binaries, the

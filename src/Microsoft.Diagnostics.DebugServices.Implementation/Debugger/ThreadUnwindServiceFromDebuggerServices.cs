@@ -4,7 +4,7 @@
 using System;
 using Microsoft.Diagnostics.DebugServices;
 
-namespace SOS.Extensions
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     internal sealed class ThreadUnwindServiceFromDebuggerServices : IThreadUnwindService
     {

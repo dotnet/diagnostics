@@ -3,7 +3,7 @@
 
 using System.Runtime.InteropServices;
 
-namespace SOS.Hosting.DbgEng.Interop
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng
 {
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct EXCEPTION_RECORD64

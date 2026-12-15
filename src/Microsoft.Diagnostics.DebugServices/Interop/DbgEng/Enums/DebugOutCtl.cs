@@ -3,7 +3,7 @@
 
 using System;
 
-namespace SOS.Hosting.DbgEng.Interop
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng
 {
     [Flags]
     public enum DEBUG_OUTCTL : uint

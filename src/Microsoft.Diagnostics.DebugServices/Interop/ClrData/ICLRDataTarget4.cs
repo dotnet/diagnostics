@@ -6,7 +6,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-namespace SOS.Hosting.Interop;
+namespace Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 /// <summary>
 /// Shared virtual-unwind data target interface (ICLRDataTarget4 / ICorDebugDataTarget4).

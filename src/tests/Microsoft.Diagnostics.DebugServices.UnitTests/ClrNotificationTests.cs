@@ -11,11 +11,13 @@ using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.ExtensionCommands;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Hosting;
-using SOS.Hosting.DbgEng.Interop;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 using Xunit;
-using DbgEngExceptionRecord = SOS.Hosting.DbgEng.Interop.EXCEPTION_RECORD64;
+using DbgEngExceptionRecord = Microsoft.Diagnostics.DebugServices.Interop.DbgEng.EXCEPTION_RECORD64;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests;
 
