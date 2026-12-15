@@ -66,10 +66,17 @@ public sealed class ClrThreadsTests
         if (config.DumpKind == DumpKind.Mini)
         {
             target.Sos("minidumpmode 1");
-            SosOutput mini = target.Sos("clrthreads -special")
-                .AssertContains("ThreadCount:")
-                .AssertContains("Special thread information is not available in mini dumps.");
-            Assert.DoesNotContain("Special thread type", mini.Text);
+            try
+            {
+                SosOutput mini = target.Sos("clrthreads -special")
+                    .AssertContains("ThreadCount:")
+                    .AssertContains("Special thread information is not available in mini dumps.");
+                Assert.DoesNotContain("Special thread type", mini.Text);
+            }
+            finally
+            {
+                target.Sos("minidumpmode 0");
+            }
             return;
         }
 
