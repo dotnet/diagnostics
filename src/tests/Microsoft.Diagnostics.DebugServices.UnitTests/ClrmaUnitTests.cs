@@ -401,20 +401,11 @@ public class ClrmaUnitTests
 
     private sealed unsafe class FakeLastEventDebugControl(uint eventThreadIndex) : INativeDebugControl
     {
-        public int GetLastEventInformation(uint* type, uint* processId, uint* threadId, void* extraInformation, uint extraInformationSize, uint* extraInformationUsed, byte* description, uint descriptionSize, uint* descriptionUsed)
+        public int GetLastEventInformation(out DEBUG_EVENT type, out uint processId, out uint threadId, void* extraInformation, uint extraInformationSize, uint* extraInformationUsed, byte* description, uint descriptionSize, uint* descriptionUsed)
         {
-            if (type != null)
-            {
-                *type = 1;
-            }
-            if (processId != null)
-            {
-                *processId = 1234;
-            }
-            if (threadId != null)
-            {
-                *threadId = eventThreadIndex;
-            }
+            type = DEBUG_EVENT.BREAKPOINT;
+            processId = 1234;
+            threadId = eventThreadIndex;
             return S_OK;
         }
 
