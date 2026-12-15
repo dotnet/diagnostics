@@ -112,7 +112,10 @@ public sealed partial class ClrmaCommand(IServiceProvider services, IHost host, 
         }
         finally
         {
-            ((object?)managedAnalysis as ComObject)?.FinalRelease();
+            if ((object?)managedAnalysis is ComObject proxy)
+            {
+                ComWrapper.FinalReleaseUniqueProxy(proxy);
+            }
             ComInterfaceMarshaller<ICLRManagedAnalysis>.Free(comPtr);
         }
     }
