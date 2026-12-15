@@ -287,7 +287,7 @@ A lot of initialization steps are happening in this macro:
 
 3. After unwinding out of all the C# intitialization ArchQuery() uses windbg interfaces to request the hardware architecture of the debuggee and returns an error if the architecture is unsupported.
 4. INIT_API_EE() initializes the g_pRuntime field. This interface encapsulates SOS's knowledge about what .NET runtime it is debugging and where to find corresponding debug binaries like mscordaccore and mscordbi for this runtime.
-5. INIT_API_DAC() initializes the g_clrData field. This interface is SOS's entrypoint into DAC APIs from which it will QI all other DAC interfaces that it uses. This step also initializes the g_sos field with a reference to DAC's ISOSDacInterface. 
+5. INIT_API_DAC() initializes the g_clrData field. This interface is SOS's entrypoint into DAC APIs from which it will QI all other DAC interfaces that it uses. This step also initializes the g_sos field with a reference to DAC's ISOSDacInterface. (Note: `SOS.Extensions` and `SOS.Hosting` in these historical call stacks have since been consolidated into `Microsoft.Diagnostics.DebugServices.Implementation`.)
 
 ```
 >	mscordaccore.dll!CLRDataCreateInstance(const _GUID & iid, ICLRDataTarget * pLegacyTarget, void * * iface) Line 7109	C++

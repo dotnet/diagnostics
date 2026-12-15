@@ -21,7 +21,7 @@ namespace SOS.NativeAot;
 
 internal static partial class SosModules
 {
-    internal static partial IEnumerable<IDiagnosticsModule> GetAdditionalModules();
+    internal static partial IEnumerable<IDiagnosticsModule> GetModules();
 }
 
 internal static unsafe partial class DbgEngExports
@@ -91,7 +91,7 @@ internal static unsafe partial class DbgEngExports
             }
 
             string? extensionPath = TryGetCurrentModulePath();
-            hr = DbgEngHostServices.Initialize(debugClient, extensionPath, SosModules.GetAdditionalModules());
+            hr = DbgEngHostServices.Initialize(debugClient, extensionPath, SosModules.GetModules());
             if (hr < 0)
             {
                 return hr;

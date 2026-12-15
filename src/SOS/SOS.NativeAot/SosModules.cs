@@ -12,6 +12,6 @@ namespace SOS.NativeAot;
 
 internal static partial class SosModules
 {
-    internal static partial IEnumerable<IDiagnosticsModule> GetAdditionalModules() =>
+    internal static partial IEnumerable<IDiagnosticsModule> GetModules() =>
         [new AnalysisModule(), new ClrmaModule()];
 }

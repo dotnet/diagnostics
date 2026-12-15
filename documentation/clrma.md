@@ -127,4 +127,4 @@ Current exception:
 
 SOS CLRMA export code: https://github.com/dotnet/diagnostics/blob/main/src/SOS/Strike/clrma/clrma.cpp.
 
-SOS CLRMA wrapper code: https://github.com/dotnet/diagnostics/blob/main/src/SOS/SOS.Extensions/Clrma/ClrmaServiceWrapper.cs. 
+SOS CLRMA managed implementation: `src/Microsoft.Diagnostics.Clrma/` (previously [ClrmaServiceWrapper.cs](https://github.com/dotnet/diagnostics/blob/6af4ee4ccef5899e38e4a0f522b38ec0c850c612/src/SOS/SOS.Extensions/Clrma/ClrmaServiceWrapper.cs)). 

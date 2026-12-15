@@ -19,7 +19,7 @@ namespace SOS.NativeAot
 {
     internal static partial class SosModules
     {
-        internal static partial IEnumerable<IDiagnosticsModule> GetAdditionalModules();
+        internal static partial IEnumerable<IDiagnosticsModule> GetModules();
     }
 
     /// <summary>
@@ -53,7 +53,7 @@ namespace SOS.NativeAot
                     return HResult.E_NOINTERFACE;
                 }
 
-                int hr = LldbHostServices.Initialize(native, path, SosModules.GetAdditionalModules());
+                int hr = LldbHostServices.Initialize(native, path, SosModules.GetModules());
                 if (hr < 0)
                 {
                     return hr;
