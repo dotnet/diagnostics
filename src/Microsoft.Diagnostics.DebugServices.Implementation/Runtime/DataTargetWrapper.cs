@@ -130,7 +130,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
         }
 
         int ICLRDataTarget.GetThreadContext(uint threadID, uint contextFlags, uint contextSize, byte* context) =>
-            GetThreadContext(threadID, contextFlags, contextSize, context);
+            GetThreadContext(threadID, contextSize, context);
 
         int ICLRDataTarget.SetThreadContext(uint threadID, uint contextSize, byte* context) => HResult.E_NOTIMPL;
 
@@ -313,7 +313,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
                 // Bare symbol names only -- '!' is reserved as the SOS module
                 // separator and is not produced by any of the mangling toolchains
                 // we target.
-                if (name.IndexOf('!') >= 0)
+                if (name.Contains('!'))
                 {
                     return HResult.E_INVALIDARG;
                 }
@@ -434,7 +434,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
             ReadVirtual(address, pBuffer, bytesRequested, pBytesRead);
 
         int ICorDebugDataTarget.GetThreadContext(uint threadId, uint contextFlags, uint contextSize, byte* pContext) =>
-            GetThreadContext(threadId, contextFlags, contextSize, pContext);
+            GetThreadContext(threadId, contextSize, pContext);
 
         int ICorDebugMutableDataTarget.WriteVirtual(ulong address, byte* pBuffer, uint bytesRequested)
         {
@@ -479,7 +479,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
             return HResult.S_OK;
         }
 
-        private int GetThreadContext(uint threadID, uint contextFlags, uint contextSize, byte* context)
+        private int GetThreadContext(uint threadID, uint contextSize, byte* context)
         {
             try
             {

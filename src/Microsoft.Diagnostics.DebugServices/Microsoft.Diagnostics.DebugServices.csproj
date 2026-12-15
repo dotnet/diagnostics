@@ -2,9 +2,8 @@
   <PropertyGroup>
     <TargetFramework>$(NetCoreAppMinTargetFramework)</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <NoWarn>$(NoWarn);1573;1591;1701;IDE0060</NoWarn>
-    <!-- Match cDAC's COM pointer warning policy for the linked declarations. -->
-    <NoWarn>$(NoWarn);SYSLIB1054;CA1416;CA2249;CS8500;CS8632;CS8969</NoWarn>
+    <!-- CS8500: linked cDAC COM declarations; CS8632: nullable annotations in linked cDAC files until Nullable=enable -->
+    <NoWarn>$(NoWarn);1591;1701;CS8500;CS8632</NoWarn>
     <Description>Diagnostics debug services</Description>
     <IsPackable>true</IsPackable>
     <PackageTags>Diagnostic</PackageTags>

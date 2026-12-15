@@ -23,6 +23,9 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
 
         public IntPtr ILibraryProvider { get; }
 
+        /// <param name="getDbiPath">Callback returning the DBI library path.</param>
+        /// <param name="getDacPath">Callback returning the DAC library path.</param>
+        /// <param name="verifySignature">Whether to verify library signatures before loading.</param>
         /// <param name="libraryCopies">
         /// Receives the verified private copies handed out so the owner can delete them once the libraries are
         /// unloaded. When null, the provider deletes them on dispose.

@@ -24,6 +24,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
         /// <summary>
         /// Set the windows symbol path converting the default "srv*" to the cached public symbol server URL.
         /// </summary>
+        /// <param name="symbolService">The symbol service instance</param>
         /// <param name="symbolPath">The windows symbol path to translate and set</param>
         /// <returns>if false, error parsing symbol path</returns>
         public static bool ParseSymbolPathFixDefault(
@@ -42,6 +43,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
         /// <summary>
         /// Metadata locator helper for the DAC.
         /// </summary>
+        /// <param name="symbolService">The symbol service instance</param>
         /// <param name="imagePath">file name and path to module</param>
         /// <param name="imageTimestamp">module timestamp</param>
         /// <param name="imageSize">module image</param>
@@ -124,6 +126,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
         /// <summary>
         /// Metadata locator helper for the DAC.
         /// </summary>
+        /// <param name="symbolService">The symbol service instance</param>
         /// <param name="imagePath">file name and path to module</param>
         /// <param name="imageTimestamp">module timestamp</param>
         /// <param name="imageSize">module image</param>
