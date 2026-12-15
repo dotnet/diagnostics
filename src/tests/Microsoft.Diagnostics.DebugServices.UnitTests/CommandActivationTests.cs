@@ -341,6 +341,22 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             Assert.Throws<CommandNotFoundException>(() => commands.Execute("timerinfo", services));
         }
 
+        [Fact]
+        public void DerivedFilterInvokeOverridesBaseFilterInvoke()
+        {
+            ServiceContainer services = CreateServices();
+            CommandService commands = new();
+            commands.AddCommands<DerivedFilteredCommand>();
+
+            Assert.Empty(commands.GetAllCommandHelp(services));
+            CommandNotFoundException ex = Assert.Throws<CommandNotFoundException>(() => commands.Execute("derived-filter", services));
+            Assert.Contains("Derived filter failed", ex.Message);
+
+            services.AddService(new OptionalDependency());
+            Assert.Single(commands.GetAllCommandHelp(services));
+            commands.Execute("derived-filter", services);
+        }
+
         private static ServiceContainer CreateServices()
         {
             ServiceContainer services = new(null);
@@ -653,6 +669,31 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
 
             [MethodImpl(MethodImplOptions.NoInlining)]
             public static void ThrowFromCommand() => throw new InvalidOperationException("Command failure");
+        }
+
+        public abstract class BaseFilteredCommand : CommandBase
+        {
+            protected BaseFilteredCommand(IServiceProvider services)
+                : base(services)
+            {
+            }
+
+            [FilterInvoke(Message = "Base filter failed")]
+            public static bool FilterInvoke(IServiceProvider services) => true;
+        }
+
+        [Command(Name = "derived-filter")]
+        public sealed class DerivedFilteredCommand : BaseFilteredCommand
+        {
+            public DerivedFilteredCommand(IServiceProvider services)
+                : base(services)
+            {
+            }
+
+            [FilterInvoke(Message = "Derived filter failed")]
+            public static new bool FilterInvoke(IServiceProvider services) => services.GetService<OptionalDependency>() != null;
+
+            public override void Invoke() { }
         }
     }
 }

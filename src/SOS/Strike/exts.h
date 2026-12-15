@@ -291,9 +291,6 @@ extern BOOL g_bDacBroken;
 
 // some needed forward declarations
 struct StackTrace_SimpleContext;
-struct GCEncodingInfo;
-struct SOSEHInfo;
-class GCDump; 
 
 ///
 /// IMachine interface
@@ -305,8 +302,6 @@ class GCDump;
 /// and since the some-word-size limitation exists across EE/DAC/SOS this is not an
 /// actual limitation.
 ///
-
-struct GCInfoData;
 
 class IMachine
 {
@@ -323,26 +318,6 @@ public:
     // Sets the context flags in the context
     virtual void SetContextFlags(BYTE* context, ULONG32 contextFlags) = 0;
 
-    // Disassembles a managed method specified by the IPBegin-IPEnd range
-    virtual void Unassembly(
-                TADDR IPBegin, 
-                TADDR IPEnd, 
-                TADDR IPAskedFor, 
-                TADDR GCStressCodeCopy, 
-                GCEncodingInfo *pGCEncodingInfo, 
-                SOSEHInfo *pEHInfo,
-                BOOL bSuppressLines,
-                BOOL bDisplayOffsets,
-                std::function<void(ULONG*, UINT*, BYTE*)> displayIL) const = 0;
-
-    // Validates whether retAddr represents a return address by unassembling backwards.
-    // If the instruction before retAddr represents a target-specific call instruction
-    // it attempts to identify the target of the call. If successful it sets *whereCalled
-    // to the call target, otherwise it sets it to 0xffffffff.
-    virtual void IsReturnAddress(
-                TADDR retAddr, 
-                TADDR* whereCalled) const = 0;
-
     // Retrieves stack pointer, frame pointer, and instruction pointer from the target context
     virtual TADDR GetSP(const CROSS_PLATFORM_CONTEXT & ctx) const = 0;
     virtual TADDR GetBP(const CROSS_PLATFORM_CONTEXT & ctx) const = 0;
@@ -354,19 +329,6 @@ public:
     // array of contexts that start at srcCtx
     virtual void  FillTargetContext(LPVOID destCtx, LPVOID srcCtx, int idx = 0) const = 0;
 
-    // Retrieve some target specific output strings
-    virtual LPCSTR GetSPName() const = 0;
-    // Retrieves the non-volatile registers reported to the GC
-    virtual void GetGCRegisters(LPCSTR** regNames, unsigned int* cntRegs) const = 0;
-
-    typedef void (*printfFtn)(const char* fmt, ...);
-    // Dumps the GCInfo
-    virtual void DumpGCInfo(GCInfoToken gcInfoToken, unsigned methodSize, printfFtn gcPrintf, bool encBytes, bool bPrintHeader) const = 0;
-    // Interface18 uses ICorDebugInfo::RegNum, not the ordering from GetGCRegisters.
-    virtual LPCSTR GetGCInfoRegisterName(unsigned int registerNumber) const = 0;
-    virtual HRESULT GetGCInfoDetails(CLRDATA_ADDRESS methodIP, GCInfoData& gcInfo) const { return S_OK; }
-    virtual void DumpGCInfoHeader(const GCInfoData& gcInfo, printfFtn gcPrintf) const {}
-    virtual void DumpGCInfoTransition(const GCInfoData& gcInfo, size_t index, printfFtn gcPrintf) const {}
     // The amount of bytes to adjust the IP for software exception throw instructions (the STACKWALK_CONTROLPC_ADJUST_OFFSET define in the runtime)
     virtual int StackWalkIPAdjustOffset() const = 0;
 

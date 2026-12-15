@@ -575,13 +575,20 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
                     FilterInvokeAttribute filterInvokeAttribute = methodInfo.GetCustomAttribute<FilterInvokeAttribute>();
                     if (filterInvokeAttribute != null)
                     {
-                        if (_methodInfoFilter != null)
-                        {
-                            throw new ArgumentException($"Multiple FilterInvokeAttribute's found in {type}");
-                        }
                         if (methodInfo.ReturnType != typeof(bool))
                         {
                             throw new ArgumentException($"FilterInvokeAttribute doesn't return bool in {type}");
+                        }
+                        if (_methodInfoFilter != null)
+                        {
+                            if (methodInfo.DeclaringType == _methodInfoFilter.DeclaringType)
+                            {
+                                throw new ArgumentException($"Multiple FilterInvokeAttribute's found in {type}");
+                            }
+                            if (!methodInfo.DeclaringType.IsSubclassOf(_methodInfoFilter.DeclaringType))
+                            {
+                                continue;
+                            }
                         }
                         _filterInvokeAttribute = filterInvokeAttribute;
                         _methodInfoFilter = methodInfo;

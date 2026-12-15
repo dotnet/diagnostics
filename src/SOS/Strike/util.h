@@ -1342,8 +1342,6 @@ BOOL IsServerBuild ();
 UINT GetMaxGeneration();
 BOOL GetGcStructuresValid();
 
-void DisassembleToken(IMetaDataImport* i, DWORD token);
-ULONG GetILSize(DWORD_PTR ilAddr); // REturns 0 if error occurs
 ULONG DisplayILOperation(const UINT indentCount, BYTE* pBuffer, ULONG position, std::function<void(DWORD)>& func);
 
 bool IsRuntimeVersionAtLeast(DWORD major);
