@@ -38,7 +38,7 @@ public sealed class DualRuntimesTests
         {
             if (config.Dac == Dac.CDac)
             {
-                target.Sos("clrstack -all").AssertContains("Failed to load data access module");
+                target.Sos("clrstack -all").AssertContains("Unable to acquire ISOSDacInterface");
                 return;
             }
 
