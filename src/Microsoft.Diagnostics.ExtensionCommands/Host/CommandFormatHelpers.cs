@@ -23,6 +23,12 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             command.Console.WriteLine("Settings:");
             command.Console.WriteLine($"-> Use cDAC: {settingsService.CDacLoadPolicy switch { CDacLoadPolicy.OnlyUseCDac => "true", CDacLoadPolicy.UseLegacyDac => "false", _ => "prefer" }}");
             command.Console.WriteLine($"-> DAC signature verification check enabled: {settingsService.DacSignatureVerificationEnabled}");
+            command.Console.WriteLine($"-> Minidump safe mode enabled: {settingsService.MinidumpSafeModeEnabled}");
+            IDiagnosticLoggingService loggingService = command.Services.GetService<IDiagnosticLoggingService>();
+            if (loggingService is not null)
+            {
+                command.Console.WriteLine($"-> Internal diagnostic logging enabled: {loggingService.IsEnabled}");
+            }
         }
 
         /// <summary>

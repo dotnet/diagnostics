@@ -5,9 +5,11 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
+using SOS.Hosting.DbgEng.Interop;
 using SOS.Hosting.Interop;
 using static SOS.Hosting.Interop.ClrDataAddressHelpers;
 
@@ -32,7 +34,11 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
         public uint Type;
     }
 
-    public bool SourceLinesEnabled => target.Host.HostType != HostType.DbgEng || services.GetRequiredService<SOSHost>().SourceLinesEnabled;
+    public bool SourceLinesEnabled =>
+        target.Host.HostType != HostType.DbgEng ||
+        (services.GetService<INativeDebugSymbols>() is INativeDebugSymbols debugSymbols &&
+            debugSymbols.GetSymbolOptions(out SYMOPT options) == 0 &&
+            (options & SYMOPT.LOAD_LINES) != 0);
 
     public void Dispose()
     {
@@ -155,9 +161,30 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
     }
 
     private ISymbolFile? OpenPortableSymbols(string modulePath, DacpGetModuleData data) =>
-        SymbolServiceWrapper.OpenModuleSymbols(symbols, memory, modulePath, data.IsFileLayout != 0,
+        OpenModuleSymbols(symbols, memory, modulePath, data.IsFileLayout != 0,
             ToTargetAddress(data.LoadedPEAddress, memory.PointerSize), (uint)data.LoadedPESize,
             ToTargetAddress(data.InMemoryPdbAddress, memory.PointerSize), (uint)data.InMemoryPdbSize);
+
+    private static ISymbolFile? OpenModuleSymbols(ISymbolService symbols, IMemoryService memory, string assemblyPath, bool isFileLayout,
+        ulong peAddress, uint peSize, ulong pdbAddress, uint pdbSize)
+    {
+        if (pdbAddress != 0)
+        {
+            Stream pdbStream = memory.CreateMemoryStream(pdbAddress, pdbSize);
+            ISymbolFile? file = symbols.OpenSymbolFile(pdbStream);
+            if (file is null)
+            {
+                pdbStream.Dispose();
+            }
+            return file;
+        }
+        if (peAddress != 0)
+        {
+            using Stream peStream = memory.CreateMemoryStream(peAddress, peSize);
+            return symbols.OpenSymbolFile(assemblyPath, isFileLayout, peStream);
+        }
+        return null;
+    }
 
     private ISymbolFile? OpenClassicSymbols(IXCLRDataModule module, string modulePath, ulong peAddress, uint peSize, bool isFileLayout) =>
         OperatingSystem.IsWindows() && module is IMetaDataImport metadata

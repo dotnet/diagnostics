@@ -5,8 +5,6 @@
 #include <string>
 #include <set>
 #include <vector>
-#include "debuggerexpressionservice.h"
-#include "debuggerthreadstacktraceservice.h"
 
 #define CACHE_SIZE  4096
 
@@ -20,7 +18,7 @@ struct SectionRange
     lldb::SBSection section;
 };
 
-class LLDBServices : public ILLDBServices, public ILLDBServices2, public IDebuggerServices, public IDebuggerThreadStackTraceService, public IDebuggerExpressionService
+class LldbDebuggerServices : public ILldbDebuggerServices
 {
 private:
     LONG m_ref;
@@ -76,11 +74,11 @@ private:
 public:
     class CurrentResultScope
     {
-        LLDBServices* m_services;
+        LldbDebuggerServices* m_services;
         lldb::SBCommandReturnObject* m_previousResult;
 
     public:
-        CurrentResultScope(LLDBServices* services, lldb::SBCommandReturnObject* result) :
+        CurrentResultScope(LldbDebuggerServices* services, lldb::SBCommandReturnObject* result) :
             m_services(services),
             m_previousResult(services->m_currentResult)
         {
@@ -96,8 +94,8 @@ public:
         CurrentResultScope& operator=(const CurrentResultScope&) = delete;
     };
 
-    LLDBServices(lldb::SBDebugger debugger);
-    ~LLDBServices();
+    LldbDebuggerServices(lldb::SBDebugger debugger);
+    ~LldbDebuggerServices();
 
     std::vector<SpecialThreadInfoEntry>& ThreadInfos() { return m_threadInfos; }
 
@@ -126,7 +124,7 @@ public:
     ULONG STDMETHODCALLTYPE Release();
 
     //----------------------------------------------------------------------------
-    // ILLDBServices
+    // ILldbDebuggerServices
     //----------------------------------------------------------------------------
 
     PCSTR STDMETHODCALLTYPE GetCoreClrDirectory();
@@ -366,7 +364,7 @@ public:
         PULONG64 offset);
 
     //----------------------------------------------------------------------------
-    // ILLDBServices2
+    // ILldbDebuggerServices
     //----------------------------------------------------------------------------
 
     HRESULT STDMETHODCALLTYPE LoadNativeSymbols(
@@ -400,7 +398,7 @@ public:
     //----------------------------------------------------------------------------
 
     HRESULT STDMETHODCALLTYPE GetOperatingSystem(
-        IDebuggerServices::OperatingSystem* operatingSystem);
+        ILldbDebuggerServices::OperatingSystem* operatingSystem);
 
     HRESULT STDMETHODCALLTYPE AddCommand(
         PCSTR command,
@@ -476,7 +474,7 @@ public:
         BOOL* dacSignatureVerificationEnabled);
 
     //----------------------------------------------------------------------------
-    // LLDBServices (internal)
+    // LldbDebuggerServices (internal)
     //----------------------------------------------------------------------------
 
     PCSTR GetPluginModuleDirectory();

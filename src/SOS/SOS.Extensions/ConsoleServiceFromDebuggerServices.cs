@@ -11,9 +11,9 @@ namespace SOS.Extensions
 {
     internal sealed class ConsoleServiceFromDebuggerServices : IConsoleService
     {
-        private readonly DebuggerServices _debuggerServices;
+        private readonly IDebuggerServices _debuggerServices;
 
-        public ConsoleServiceFromDebuggerServices(DebuggerServices debuggerServices)
+        public ConsoleServiceFromDebuggerServices(IDebuggerServices debuggerServices)
         {
             _debuggerServices = debuggerServices;
         }

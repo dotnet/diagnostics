@@ -3,8 +3,8 @@
 
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using SOS.Extensions;
@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests
 {
-    public class DebuggerServicesTests
+    public unsafe class DebuggerServicesTests
     {
         private const ulong SymbolAddress = 0x7ff000010000;
         private const string PublicName = "StablePublicName_\u03bb";
@@ -23,9 +23,9 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         [InlineData(0x35UL, 2)]
         public void PublicSymbolLookupUsesOrdinaryDisplacement(ulong offset, int nullTerminators)
         {
-            DebuggerServices.IDebugAdvancedOperations advanced = CreateAdvanced(_ => PublicName, nullTerminators);
-            DebuggerServices.IDebugSymbolsOperations symbols = CreateSymbols(SymbolAddress + offset, offset);
-            DbgEngModuleSymbols moduleSymbols = new(advanced, symbols);
+            using TestComProxy<INativeDebugAdvanced2> advanced = CreateAdvanced(_ => PublicName, nullTerminators);
+            using TestComProxy<INativeDebugSymbols3> symbols = CreateSymbols(SymbolAddress + offset, offset);
+            DbgEngModuleSymbols moduleSymbols = new(advanced.Proxy, symbols.Proxy);
 
             HResult hr = moduleSymbols.GetSymbolByOffset(SymbolAddress + offset, out string name, out ulong displacement);
 
@@ -38,16 +38,16 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         public void ExportLookupRetriesAtSymbolBase()
         {
             List<ulong> addresses = new();
-            DebuggerServices.IDebugAdvancedOperations advanced = CreateAdvanced(address => {
+            using TestComProxy<INativeDebugAdvanced2> advanced = CreateAdvanced(address => {
                 addresses.Add(address);
                 return address == SymbolAddress ? PublicName : string.Empty;
             });
             int ordinaryLookups = 0;
-            DebuggerServices.IDebugSymbolsOperations symbols = CreateSymbols(
+            using TestComProxy<INativeDebugSymbols3> symbols = CreateSymbols(
                 SymbolAddress + 0x35,
                 0x35,
                 onLookup: () => ordinaryLookups++);
-            DbgEngModuleSymbols moduleSymbols = new(advanced, symbols);
+            DbgEngModuleSymbols moduleSymbols = new(advanced.Proxy, symbols.Proxy);
 
             HResult hr = moduleSymbols.GetSymbolByOffset(SymbolAddress + 0x35, out string name, out ulong displacement);
 
@@ -64,9 +64,9 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         [InlineData(HResult.E_FAIL)]
         public void OrdinaryLookupFailureDoesNotReturnAPartialResult(int result)
         {
-            DebuggerServices.IDebugAdvancedOperations advanced = CreateAdvanced(_ => PublicName);
-            DebuggerServices.IDebugSymbolsOperations symbols = CreateSymbols(SymbolAddress + 1, 1, lookupResult: result);
-            DbgEngModuleSymbols moduleSymbols = new(advanced, symbols);
+            using TestComProxy<INativeDebugAdvanced2> advanced = CreateAdvanced(_ => PublicName);
+            using TestComProxy<INativeDebugSymbols3> symbols = CreateSymbols(SymbolAddress + 1, 1, lookupResult: result);
+            DbgEngModuleSymbols moduleSymbols = new(advanced.Proxy, symbols.Proxy);
 
             HResult hr = moduleSymbols.GetSymbolByOffset(SymbolAddress + 1, out string name, out ulong displacement);
 
@@ -78,15 +78,10 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         [Fact]
         public void PublicNameLookupFailureDoesNotPerformOrdinaryLookup()
         {
-            IDebugAdvanced2 advancedProxy = CreateProxy<IDebugAdvanced2>((_, arguments) => {
-                arguments[5] = 0;
-                arguments[8] = 0;
-                return (int)HResult.E_FAIL;
-            });
-            DebuggerServices.IDebugAdvancedOperations advanced = new DebugAdvancedOperations(advancedProxy);
-            DebuggerServices.IDebugSymbolsOperations symbols = CreateSymbols(SymbolAddress, 0,
+            using TestComProxy<INativeDebugAdvanced2> advanced = CreateAdvanced((_, _, _) => HResult.E_FAIL);
+            using TestComProxy<INativeDebugSymbols3> symbols = CreateSymbols(SymbolAddress, 0,
                 onLookup: () => throw new InvalidOperationException("Unexpected ordinary lookup."));
-            DbgEngModuleSymbols moduleSymbols = new(advanced, symbols);
+            DbgEngModuleSymbols moduleSymbols = new(advanced.Proxy, symbols.Proxy);
 
             HResult hr = moduleSymbols.GetSymbolByOffset(SymbolAddress, out string name, out ulong displacement);
 
@@ -98,9 +93,9 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         [Fact]
         public void InvalidOrdinaryDisplacementDoesNotUnderflowSymbolBase()
         {
-            DebuggerServices.IDebugAdvancedOperations advanced = CreateAdvanced(_ => string.Empty);
-            DebuggerServices.IDebugSymbolsOperations symbols = CreateSymbols(SymbolAddress, SymbolAddress + 1);
-            DbgEngModuleSymbols moduleSymbols = new(advanced, symbols);
+            using TestComProxy<INativeDebugAdvanced2> advanced = CreateAdvanced(_ => string.Empty);
+            using TestComProxy<INativeDebugSymbols3> symbols = CreateSymbols(SymbolAddress, SymbolAddress + 1);
+            DbgEngModuleSymbols moduleSymbols = new(advanced.Proxy, symbols.Proxy);
 
             HResult hr = moduleSymbols.GetSymbolByOffset(SymbolAddress, out string name, out ulong displacement);
 
@@ -112,9 +107,9 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         [Fact]
         public void EmptyPublicNameAfterExportRetryDoesNotReturnAPartialResult()
         {
-            DebuggerServices.IDebugAdvancedOperations advanced = CreateAdvanced(_ => string.Empty);
-            DebuggerServices.IDebugSymbolsOperations symbols = CreateSymbols(SymbolAddress + 0x35, 0x35);
-            DbgEngModuleSymbols moduleSymbols = new(advanced, symbols);
+            using TestComProxy<INativeDebugAdvanced2> advanced = CreateAdvanced(_ => string.Empty);
+            using TestComProxy<INativeDebugSymbols3> symbols = CreateSymbols(SymbolAddress + 0x35, 0x35);
+            DbgEngModuleSymbols moduleSymbols = new(advanced.Proxy, symbols.Proxy);
 
             HResult hr = moduleSymbols.GetSymbolByOffset(SymbolAddress + 0x35, out string name, out ulong displacement);
 
@@ -124,35 +119,44 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         }
 
         [Fact]
-        public void DebugAdvancedWrapperUsesNativeVTableAndBalancesReferences()
+        public void NativeDebugAdvanced2UsesNativeVTableAndBalancesReferences()
         {
             TestDebugAdvanced advanced = new();
             int finalReferenceCount = -1;
             try
             {
                 Assert.Equal(1, advanced.ReferenceCount);
-                // CallableCOMWrapper consumes the incoming reference after querying the requested interface.
-                Assert.Equal(2, advanced.AddRef());
-                using (DebugAdvancedWrapper wrapper = new(advanced.Interface))
+                INativeDebugAdvanced2 proxy = UniqueComInterfaceMarshaller<INativeDebugAdvanced2>.ConvertToManaged((void*)advanced.Interface);
+                try
                 {
-                    Assert.Equal(2, advanced.ReferenceCount);
-
-                    HResult hr = wrapper.GetSymbolInformation(
+                    int infoSize = 0;
+                    HResult hr = proxy.GetSymbolInformation(
                         DEBUG_SYMINFO.GET_SYMBOL_NAME_BY_OFFSET_AND_TAG_WIDE,
                         SymbolAddress,
                         10,
                         null,
-                        out int infoSize);
+                        0,
+                        &infoSize,
+                        null,
+                        0,
+                        null);
                     Assert.Equal(HResult.S_FALSE, (int)hr);
                     Assert.Equal(advanced.SymbolBytes.Length, infoSize);
 
                     byte[] buffer = new byte[infoSize];
-                    hr = wrapper.GetSymbolInformation(
-                        DEBUG_SYMINFO.GET_SYMBOL_NAME_BY_OFFSET_AND_TAG_WIDE,
-                        SymbolAddress,
-                        10,
-                        buffer,
-                        out infoSize);
+                    fixed (byte* bufferPtr = buffer)
+                    {
+                        hr = proxy.GetSymbolInformation(
+                            DEBUG_SYMINFO.GET_SYMBOL_NAME_BY_OFFSET_AND_TAG_WIDE,
+                            SymbolAddress,
+                            10,
+                            bufferPtr,
+                            buffer.Length,
+                            &infoSize,
+                            null,
+                            0,
+                            null);
+                    }
                     Assert.Equal(HResult.S_OK, (int)hr);
                     Assert.Equal(advanced.SymbolBytes.Length, infoSize);
                     Assert.Equal(advanced.SymbolBytes, buffer);
@@ -161,6 +165,10 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                     Assert.Equal(SymbolAddress, advanced.Arg64);
                     Assert.Equal(10U, advanced.Arg32);
                     Assert.True(advanced.StringBufferWasNull);
+                }
+                finally
+                {
+                    ((ComObject)(object)proxy).FinalRelease();
                 }
                 Assert.Equal(1, advanced.ReferenceCount);
             }
@@ -173,27 +181,29 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         }
 
         [Fact]
-        public void DebugSymbolsWrapperPreserves64BitDisplacementAndBalancesReferences()
+        public void NativeDebugSymbols3Preserves64BitDisplacementAndBalancesReferences()
         {
             TestDebugSymbols symbols = new();
             int finalReferenceCount = -1;
             try
             {
                 Assert.Equal(1, symbols.ReferenceCount);
-                // CallableCOMWrapper consumes the incoming reference after querying the requested interface.
-                Assert.Equal(2, symbols.AddRef());
-                using (DebugSymbolsWrapper wrapper = new(symbols.Interface))
+                INativeDebugSymbols3 proxy = UniqueComInterfaceMarshaller<INativeDebugSymbols3>.ConvertToManaged((void*)symbols.Interface);
+                try
                 {
-                    Assert.Equal(2, symbols.ReferenceCount);
-
-                    HResult hr = wrapper.GetNameByOffsetWide(SymbolAddress, out ulong displacement);
+                    ulong displacement = 0;
+                    HResult hr = proxy.GetNameByOffsetWide(SymbolAddress, null, 0, null, &displacement);
 
                     Assert.Equal(HResult.S_OK, (int)hr);
                     Assert.Equal(TestDebugSymbols.Displacement, displacement);
                     Assert.Equal(SymbolAddress, symbols.Offset);
                     Assert.True(symbols.NameBufferWasNull);
-                    Assert.Equal(0, symbols.NameBufferSize);
+                    Assert.Equal(0U, symbols.NameBufferSize);
                     Assert.True(symbols.NameSizeWasNull);
+                }
+                finally
+                {
+                    ((ComObject)(object)proxy).FinalRelease();
                 }
                 Assert.Equal(1, symbols.ReferenceCount);
             }
@@ -205,83 +215,65 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             Assert.True(symbols.Destroyed);
         }
 
-        private static DebuggerServices.IDebugAdvancedOperations CreateAdvanced(Func<ulong, string> getName, int nullTerminators = 2)
+        private static TestComProxy<INativeDebugAdvanced2> CreateAdvanced(Func<ulong, string> getName, int nullTerminators = 2)
         {
-            IDebugAdvanced2 proxy = CreateProxy<IDebugAdvanced2>((method, arguments) => {
-                Assert.Equal(nameof(IDebugAdvanced2.GetSymbolInformation), method.Name);
-                Assert.Equal(DEBUG_SYMINFO.GET_SYMBOL_NAME_BY_OFFSET_AND_TAG_WIDE, arguments[0]);
-                Assert.Equal(10U, arguments[2]);
-
-                byte[] name = Encoding.Unicode.GetBytes(getName((ulong)arguments[1]) + new string('\0', nullTerminators));
-                arguments[5] = name.Length;
-                arguments[8] = 0;
-                if (arguments[3] is byte[] buffer)
+            return CreateAdvanced((ulong address, IntPtr buffer, IntPtr infoSize) => {
+                byte[] name = Encoding.Unicode.GetBytes(getName(address) + new string('\0', nullTerminators));
+                Marshal.WriteInt32(infoSize, name.Length);
+                if (buffer != IntPtr.Zero)
                 {
-                    name.CopyTo(buffer, 0);
-                    return 0;
+                    Marshal.Copy(name, 0, buffer, name.Length);
+                    return HResult.S_OK;
                 }
-                return 1;
+                return HResult.S_FALSE;
             });
-            return new DebugAdvancedOperations(proxy);
         }
 
-        private static DebuggerServices.IDebugSymbolsOperations CreateSymbols(
+        private static TestComProxy<INativeDebugAdvanced2> CreateAdvanced(Func<ulong, IntPtr, IntPtr, int> handler)
+        {
+            TestDebugAdvanced advanced = new(handler);
+            return new TestComProxy<INativeDebugAdvanced2>(
+                advanced,
+                UniqueComInterfaceMarshaller<INativeDebugAdvanced2>.ConvertToManaged((void*)advanced.Interface));
+        }
+
+        private static TestComProxy<INativeDebugSymbols3> CreateSymbols(
             ulong expectedAddress,
             ulong displacement,
             int lookupResult = 0,
             Action onLookup = null)
         {
-            IDebugSymbols3 proxy = CreateProxy<IDebugSymbols3>((method, arguments) => {
-                Assert.Equal(nameof(IDebugSymbols3.GetNameByOffsetWide), method.Name);
-                Assert.Equal(expectedAddress, arguments[0]);
-                Assert.Null(arguments[1]);
-                Assert.Equal(0, arguments[2]);
+            TestDebugSymbols symbols = new((ulong offset, IntPtr displacementPtr) => {
+                Assert.Equal(expectedAddress, offset);
                 onLookup?.Invoke();
-                arguments[3] = 1U;
-                arguments[4] = displacement;
+                Marshal.WriteInt64(displacementPtr, unchecked((long)displacement));
                 return lookupResult;
             });
-            return new DebugSymbolsOperations(proxy);
+            return new TestComProxy<INativeDebugSymbols3>(
+                symbols,
+                UniqueComInterfaceMarshaller<INativeDebugSymbols3>.ConvertToManaged((void*)symbols.Interface));
         }
 
-        private static T CreateProxy<T>(Func<MethodInfo, object[], object> handler) where T : class
+        private sealed class TestComProxy<T> : IDisposable where T : class
         {
-            T proxy = DispatchProxy.Create<T, DbgEngProxy>();
-            ((DbgEngProxy)(object)proxy).Handler = handler;
-            return proxy;
-        }
+            private readonly TestCOMObject _owner;
 
-        public class DbgEngProxy : DispatchProxy
-        {
-            public Func<MethodInfo, object[], object> Handler { get; set; }
-
-            protected override object Invoke(MethodInfo targetMethod, object[] args) => Handler(targetMethod, args);
-        }
-
-        private sealed class DebugAdvancedOperations : DebuggerServices.IDebugAdvancedOperations
-        {
-            private readonly IDebugAdvanced2 _advanced;
-
-            public DebugAdvancedOperations(IDebugAdvanced2 advanced)
+            public TestComProxy(TestCOMObject owner, T proxy)
             {
-                _advanced = advanced;
+                _owner = owner;
+                Proxy = proxy;
             }
 
-            public HResult GetSymbolInformation(DEBUG_SYMINFO which, ulong arg64, uint arg32, byte[] buffer, out int infoSize) =>
-                _advanced.GetSymbolInformation(which, arg64, arg32, buffer, buffer?.Length ?? 0, out infoSize, null, 0, out _);
-        }
+            public T Proxy { get; }
 
-        private sealed class DebugSymbolsOperations : DebuggerServices.IDebugSymbolsOperations
-        {
-            private readonly IDebugSymbols3 _symbols;
-
-            public DebugSymbolsOperations(IDebugSymbols3 symbols)
+            public void Dispose()
             {
-                _symbols = symbols;
+                if ((object)Proxy is ComObject comObject)
+                {
+                    comObject.FinalRelease();
+                }
+                _owner.Release();
             }
-
-            public HResult GetNameByOffsetWide(ulong offset, out ulong displacement) =>
-                _symbols.GetNameByOffsetWide(offset, null, 0, out _, out displacement);
         }
 
         private abstract class TestCOMObject : COMCallableIUnknown
@@ -308,9 +300,12 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
 
         private sealed class TestDebugAdvanced : TestCOMObject
         {
-            public TestDebugAdvanced()
+            private readonly Func<ulong, IntPtr, IntPtr, int> _handler;
+
+            public TestDebugAdvanced(Func<ulong, IntPtr, IntPtr, int> handler = null)
             {
-                VTableBuilder builder = AddInterface(typeof(IDebugAdvanced2).GUID, validate: false);
+                _handler = handler;
+                VTableBuilder builder = AddInterface(typeof(INativeDebugAdvanced2).GUID, validate: false);
                 for (int i = 0; i < 5; i++)
                 {
                     builder.AddMethod(new UnusedDelegate(Unused));
@@ -345,6 +340,12 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 Arg32 = arg32;
                 BufferSizes.Add(bufferSize);
                 StringBufferWasNull = stringBuffer == IntPtr.Zero && stringBufferSize == 0 && stringSize == IntPtr.Zero;
+                if (_handler is not null)
+                {
+                    Assert.Equal(DEBUG_SYMINFO.GET_SYMBOL_NAME_BY_OFFSET_AND_TAG_WIDE, which);
+                    Assert.Equal(10U, arg32);
+                    return _handler(arg64, buffer, infoSize);
+                }
                 Marshal.WriteInt32(infoSize, SymbolBytes.Length);
                 if (buffer == IntPtr.Zero)
                 {
@@ -371,10 +372,12 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         private sealed class TestDebugSymbols : TestCOMObject
         {
             public const ulong Displacement = 0x1_0000_0035;
+            private readonly Func<ulong, IntPtr, int> _handler;
 
-            public TestDebugSymbols()
+            public TestDebugSymbols(Func<ulong, IntPtr, int> handler = null)
             {
-                VTableBuilder builder = AddInterface(typeof(IDebugSymbols5).GUID, validate: false);
+                _handler = handler;
+                VTableBuilder builder = AddInterface(typeof(INativeDebugSymbols3).GUID, validate: false);
                 for (int i = 0; i < 57; i++)
                 {
                     builder.AddMethod(new UnusedDelegate(Unused));
@@ -387,14 +390,14 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             public IntPtr Interface { get; }
             public ulong Offset { get; private set; }
             public bool NameBufferWasNull { get; private set; }
-            public int NameBufferSize { get; private set; }
+            public uint NameBufferSize { get; private set; }
             public bool NameSizeWasNull { get; private set; }
 
             private int GetNameByOffsetWide(
                 IntPtr self,
                 ulong offset,
                 IntPtr nameBuffer,
-                int nameBufferSize,
+                uint nameBufferSize,
                 IntPtr nameSize,
                 IntPtr displacement)
             {
@@ -402,6 +405,13 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 NameBufferWasNull = nameBuffer == IntPtr.Zero;
                 NameBufferSize = nameBufferSize;
                 NameSizeWasNull = nameSize == IntPtr.Zero;
+                if (_handler is not null)
+                {
+                    Assert.True(NameBufferWasNull);
+                    Assert.Equal(0U, NameBufferSize);
+                    Assert.True(NameSizeWasNull);
+                    return _handler(offset, displacement);
+                }
                 Marshal.WriteInt64(displacement, unchecked((long)Displacement));
                 return HResult.S_OK;
             }
@@ -411,7 +421,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 IntPtr self,
                 ulong offset,
                 IntPtr nameBuffer,
-                int nameBufferSize,
+                uint nameBufferSize,
                 IntPtr nameSize,
                 IntPtr displacement);
         }

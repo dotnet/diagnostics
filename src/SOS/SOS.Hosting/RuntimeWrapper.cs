@@ -14,29 +14,14 @@ using Microsoft.Diagnostics.Runtime;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.FileFormats.ELF;
 using SOS.Hosting.DbgEng.Interop;
+using SOS.Hosting.Interop;
 using SOS.Hosting.Interop.CorDebug;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 
 namespace SOS.Hosting
 {
-    public sealed unsafe class RuntimeWrapper : COMCallableIUnknown, IDisposable
+    public sealed unsafe class RuntimeWrapper : IDisposable
     {
-        /// <summary>
-        /// The runtime OS and type. Must match IRuntime::RuntimeConfiguration in runtime.h.
-        /// </summary>
-        private enum RuntimeConfiguration
-        {
-            WindowsDesktop = 0,
-            WindowsCore = 1,
-            UnixCore = 2,
-            OSXCore = 3,
-            Unknown = 4
-        }
-
-        public static Guid IID_IXCLRDataProcess = new("5c552ab6-fc09-4cb3-8e36-22fa03c798b7");
-        public static Guid IID_ICorDebugProcess = new("3d6f5f64-7538-11d3-8d5b-00104b35e7ef");
-        private static readonly Guid IID_IRuntime = new("A5F152B9-BA78-4512-9228-5091A4CB7E35");
-
         #region DAC and DBI function delegates
 
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
@@ -95,43 +80,19 @@ namespace SOS.Hosting
         private string _dacLoadPath;
         private readonly List<VerifiedLibraryCopy> _libraryCopies = [];
 
-        public IntPtr IRuntime { get; }
-
         public RuntimeWrapper(IServiceProvider services, IRuntime runtime)
         {
             Debug.Assert(services != null);
             Debug.Assert(runtime != null);
             _services = services;
             _runtime = runtime;
-
-            VTableBuilder builder = AddInterface(IID_IRuntime, validate: false);
-
-            builder.AddMethod(new GetRuntimeConfigurationDelegate(GetRuntimeConfiguration));
-            builder.AddMethod(new GetModuleAddressDelegate(GetModuleAddress));
-            builder.AddMethod(new GetModuleSizeDelegate(GetModuleSize));
-            builder.AddMethod(new SetRuntimeDirectoryDelegate(SetRuntimeDirectory));
-            builder.AddMethod(new GetRuntimeDirectoryDelegate(GetRuntimeDirectory));
-            builder.AddMethod(new GetClrDataProcessDelegate(GetClrDataProcess));
-            builder.AddMethod(new GetCorDebugInterfaceDelegate(GetCorDebugInterface));
-            builder.AddMethod(new GetEEVersionDelegate(GetEEVersion));
-            builder.AddMethod(new GetCDacLoadPolicyDelegate(GetCDacLoadPolicy));
-
-            IRuntime = builder.Complete();
-
-            AddRef();
         }
 
-        void IDisposable.Dispose()
+        public void Dispose()
         {
             Trace.TraceInformation("RuntimeWrapper.Dispose");
             ReleaseManagedCorDebug();
             ReleaseManagedDac();
-            this.ReleaseWithCheck();
-        }
-
-        protected override void Destroy()
-        {
-            Trace.TraceInformation("RuntimeWrapper.Destroy");
             if (_corDebugProcess != IntPtr.Zero)
             {
                 ComWrapper.ReleaseWithCheck(_corDebugProcess);
@@ -161,80 +122,11 @@ namespace SOS.Hosting
             _libraryCopies.Clear();
         }
 
-        #region IRuntime (native)
-
-        private RuntimeConfiguration GetRuntimeConfiguration(
-            IntPtr self)
-        {
-            switch (_runtime.RuntimeType)
-            {
-                case RuntimeType.Desktop:
-                    return RuntimeConfiguration.WindowsDesktop;
-
-                case RuntimeType.NetCore:
-                case RuntimeType.SingleFile:
-                    if (_runtime.Target.OperatingSystem == OSPlatform.Windows)
-                    {
-                        return RuntimeConfiguration.WindowsCore;
-                    }
-                    else if (_runtime.Target.OperatingSystem == OSPlatform.Linux || _runtime.Target.OperatingSystem == OSPlatform.OSX)
-                    {
-                        return RuntimeConfiguration.UnixCore;
-                    }
-                    break;
-            }
-            return RuntimeConfiguration.Unknown;
-        }
-
-        private ulong GetModuleAddress(
-            IntPtr self)
-        {
-            return _runtime.RuntimeModule.ImageBase;
-        }
-
-        private ulong GetModuleSize(
-            IntPtr self)
-        {
-            return _runtime.RuntimeModule.ImageSize;
-        }
-
-        private void SetRuntimeDirectory(
-            IntPtr self,
-            string runtimeModuleDirectory)
-        {
-            if (runtimeModuleDirectory is not null && !PathUtilities.IsSafeAbsoluteLocalPath(runtimeModuleDirectory))
-            {
-                Trace.TraceError($"Ignoring non-local runtime module directory: {runtimeModuleDirectory}");
-                return;
-            }
-            _runtime.RuntimeModuleDirectory = runtimeModuleDirectory;
-        }
-
-        private string GetRuntimeDirectory(
-            IntPtr self)
-        {
-            if (_runtime.RuntimeModuleDirectory is not null)
-            {
-                return _runtime.RuntimeModuleDirectory;
-            }
-            // Never hand native SOS a directory from the dump that is not local.
-            if (PathUtilities.IsSafeAbsoluteLocalPath(_runtime.RuntimeModule.FileName))
-            {
-                return Path.GetDirectoryName(_runtime.RuntimeModule.FileName);
-            }
-            return null;
-        }
-
         private int GetClrDataProcess(
-            IntPtr self,
             CDacLoadPolicy policy,
-            IntPtr* ppClrDataProcess)
+            out IntPtr clrDataProcess)
         {
-            if (ppClrDataProcess == null)
-            {
-                return HResult.E_INVALIDARG;
-            }
-            *ppClrDataProcess = IntPtr.Zero;
+            clrDataProcess = IntPtr.Zero;
             bool cdacOnly = policy == CDacLoadPolicy.OnlyUseCDac;
 
             int cdacActivationResult = HResult.E_NOINTERFACE;
@@ -244,7 +136,7 @@ namespace SOS.Hosting
                 {
                     Trace.TraceInformation($"Runtime #{_runtime.Id} native data-access: requesting an IXCLRDataProcess (cDAC preferred)");
                     cdacActivationResult = _runtime.GetClrDataProcessFromCDac(out IntPtr cdacDataProcess);
-                    *ppClrDataProcess = cdacDataProcess;
+                    clrDataProcess = cdacDataProcess;
                     if (cdacActivationResult >= 0 && cdacDataProcess != IntPtr.Zero)
                     {
                         Trace.TraceInformation($"Runtime #{_runtime.Id} native data-access: received an IXCLRDataProcess");
@@ -262,12 +154,12 @@ namespace SOS.Hosting
                     cdacActivationResult = ex.HResult;
                 }
             }
-            if (*ppClrDataProcess == IntPtr.Zero && cdacOnly)
+            if (clrDataProcess == IntPtr.Zero && cdacOnly)
             {
                 Trace.TraceError($"Runtime #{_runtime.Id} native data-access: cDAC was forced but could not service this runtime; not falling back to the DAC");
                 return cdacActivationResult;
             }
-            if (*ppClrDataProcess == IntPtr.Zero)
+            if (clrDataProcess == IntPtr.Zero)
             {
                 if (_clrDataProcess == IntPtr.Zero)
                 {
@@ -281,16 +173,16 @@ namespace SOS.Hosting
                         Trace.TraceError(ex.ToString());
                     }
                 }
-                *ppClrDataProcess = _clrDataProcess;
+                clrDataProcess = _clrDataProcess;
             }
-            if (*ppClrDataProcess == IntPtr.Zero)
+            if (clrDataProcess == IntPtr.Zero)
             {
                 return HResult.E_NOINTERFACE;
             }
             return HResult.S_OK;
         }
 
-        private CDacLoadPolicy GetCDacLoadPolicy(IntPtr self)
+        private CDacLoadPolicy GetCDacLoadPolicy()
         {
             return _services.GetService<ISettingsService>()?.CDacLoadPolicy ?? CDacLoadPolicy.PreferCDac;
         }
@@ -311,8 +203,7 @@ namespace SOS.Hosting
         internal int GetClrDataProcess(out IXCLRDataProcess dataProcess)
         {
             dataProcess = null;
-            IntPtr process;
-            int hr = GetClrDataProcess(IRuntime, GetCDacLoadPolicy(IRuntime), &process);
+            int hr = GetClrDataProcess(GetCDacLoadPolicy(), out IntPtr process);
             if (hr < 0 || process == IntPtr.Zero)
             {
                 return hr < 0 ? hr : HResult.E_NOINTERFACE;
@@ -346,8 +237,7 @@ namespace SOS.Hosting
         public int GetCorDebugProcess(out ICorDebugProcess corDebugProcess)
         {
             corDebugProcess = null;
-            IntPtr process;
-            int hr = GetCorDebugInterface(IRuntime, &process);
+            int hr = GetCorDebugInterface(out IntPtr process);
             if (hr < 0 || process == IntPtr.Zero)
             {
                 return hr < 0 ? hr : HResult.E_NOINTERFACE;
@@ -374,14 +264,8 @@ namespace SOS.Hosting
             _managedCorDebugProcess = IntPtr.Zero;
         }
 
-        private int GetCorDebugInterface(
-            IntPtr self,
-            IntPtr* ppCorDebugProcess)
+        private int GetCorDebugInterface(out IntPtr corDebugProcess)
         {
-            if (ppCorDebugProcess == null)
-            {
-                return HResult.E_INVALIDARG;
-            }
             int result = HResult.S_OK;
             if (_corDebugProcess == IntPtr.Zero)
             {
@@ -395,62 +279,13 @@ namespace SOS.Hosting
                     result = ex.HResult;
                 }
             }
-            *ppCorDebugProcess = _corDebugProcess;
-            if (*ppCorDebugProcess == IntPtr.Zero)
+            corDebugProcess = _corDebugProcess;
+            if (corDebugProcess == IntPtr.Zero)
             {
                 return result < 0 ? result : HResult.E_NOINTERFACE;
             }
             return HResult.S_OK;
         }
-
-        private int GetEEVersion(
-            IntPtr self,
-            VS_FIXEDFILEINFO* pFileInfo,
-            byte* fileVersionBuffer,
-            int fileVersionBufferSizeInBytes)
-        {
-            if (pFileInfo == null)
-            {
-                return HResult.E_INVALIDARG;
-            }
-            pFileInfo->dwSignature = 0;
-            pFileInfo->dwStrucVersion = 0;
-            pFileInfo->dwFileFlagsMask = 0;
-            pFileInfo->dwFileFlags = 0;
-            pFileInfo->dwFileVersionMS = 0;
-            pFileInfo->dwFileVersionLS = 0;
-
-            Version version = _runtime.RuntimeVersion;
-            if (version is not null)
-            {
-                pFileInfo->dwFileVersionMS = (uint)version.Minor & 0xffff | (uint)version.Major << 16;
-                pFileInfo->dwFileVersionLS = (uint)version.Revision & 0xffff | (uint)version.Build << 16;
-            }
-
-            // Attempt to get the FileVersion string that contains version and the "built by" and commit id info
-            if (fileVersionBuffer != null)
-            {
-                if (fileVersionBufferSizeInBytes > 0)
-                {
-                    *fileVersionBuffer = 0;
-                }
-                string versionString = _runtime.RuntimeModule.GetVersionString();
-                if (versionString != null)
-                {
-                    try
-                    {
-                        byte[] source = Encoding.ASCII.GetBytes(versionString + '\0');
-                        Marshal.Copy(source, 0, new IntPtr(fileVersionBuffer), Math.Min(source.Length, fileVersionBufferSizeInBytes));
-                    }
-                    catch (ArgumentOutOfRangeException)
-                    {
-                    }
-                }
-            }
-            return HResult.S_OK;
-        }
-
-        #endregion
 
         private IntPtr CreateClrDataProcessFromDac(IntPtr dacHandle)
         {
@@ -458,16 +293,18 @@ namespace SOS.Hosting
             {
                 return IntPtr.Zero;
             }
-            CLRDataCreateInstanceDelegate createInstance = SOSHost.GetDelegateFunction<CLRDataCreateInstanceDelegate>(dacHandle, "CLRDataCreateInstance");
+            CLRDataCreateInstanceDelegate createInstance = NativeInteropHelpers.GetDelegateFunction<CLRDataCreateInstanceDelegate>(dacHandle, "CLRDataCreateInstance");
             if (createInstance == null)
             {
                 Trace.TraceError("Failed to obtain DAC CLRDataCreateInstance");
                 return IntPtr.Zero;
             }
             DataTargetWrapper dataTarget = new(_services, _runtime);
+            void* nativeDataTarget = ComInterfaceMarshaller<ICLRDataTarget>.ConvertToUnmanaged(dataTarget);
             try
             {
-                int hr = createInstance(IID_IXCLRDataProcess, dataTarget.IDataTarget, out IntPtr unk);
+                Guid iid = typeof(IXCLRDataProcess).GUID;
+                int hr = createInstance(in iid, (IntPtr)nativeDataTarget, out IntPtr unk);
                 if (hr != 0)
                 {
                     Trace.TraceError($"CLRDataCreateInstance FAILED {hr:X8}");
@@ -477,7 +314,7 @@ namespace SOS.Hosting
             }
             finally
             {
-                dataTarget.ReleaseWithCheck();
+                ComInterfaceMarshaller<ICLRDataTarget>.Free(nativeDataTarget);
             }
         }
 
@@ -549,18 +386,19 @@ namespace SOS.Hosting
                 Build = 0,
                 Revision = 0,
             };
-            CorDebugDataTargetWrapper dataTarget = new(_services, _runtime);
+            DataTargetWrapper dataTarget = new(_services, _runtime);
+            void* nativeDataTarget = ComInterfaceMarshaller<ICorDebugDataTarget>.ConvertToUnmanaged(dataTarget);
             ulong clrInstanceId = _runtime.RuntimeModule.ImageBase;
-            Guid iid = IID_ICorDebugProcess;
+            Guid iid = typeof(ICorDebugProcess).GUID;
             try
             {
                 OpenVirtualProcessImpl2Delegate openVirtualProcessImpl2 =
-                    SOSHost.GetDelegateFunction<OpenVirtualProcessImpl2Delegate>(_dbiHandle, "OpenVirtualProcessImpl2");
+                    NativeInteropHelpers.GetDelegateFunction<OpenVirtualProcessImpl2Delegate>(_dbiHandle, "OpenVirtualProcessImpl2");
                 if (openVirtualProcessImpl2 is not null)
                 {
                     int hr = openVirtualProcessImpl2(
                         clrInstanceId,
-                        dataTarget.ICorDebugDataTarget,
+                        (IntPtr)nativeDataTarget,
                         _dacLoadPath,
                         ref maxDebuggerSupportedVersion,
                         ref iid,
@@ -570,12 +408,12 @@ namespace SOS.Hosting
                 }
 
                 OpenVirtualProcessImplDelegate openVirtualProcessImpl =
-                    SOSHost.GetDelegateFunction<OpenVirtualProcessImplDelegate>(_dbiHandle, "OpenVirtualProcessImpl");
+                    NativeInteropHelpers.GetDelegateFunction<OpenVirtualProcessImplDelegate>(_dbiHandle, "OpenVirtualProcessImpl");
                 if (openVirtualProcessImpl is not null)
                 {
                     int hr = openVirtualProcessImpl(
                         clrInstanceId,
-                        dataTarget.ICorDebugDataTarget,
+                        (IntPtr)nativeDataTarget,
                         dacHandle,
                         ref maxDebuggerSupportedVersion,
                         ref iid,
@@ -585,12 +423,12 @@ namespace SOS.Hosting
                 }
 
                 OpenVirtualProcessDelegate openVirtualProcess =
-                    SOSHost.GetDelegateFunction<OpenVirtualProcessDelegate>(_dbiHandle, "OpenVirtualProcess");
+                    NativeInteropHelpers.GetDelegateFunction<OpenVirtualProcessDelegate>(_dbiHandle, "OpenVirtualProcess");
                 if (openVirtualProcess is not null)
                 {
                     int hr = openVirtualProcess(
                         clrInstanceId,
-                        dataTarget.ICorDebugDataTarget,
+                        (IntPtr)nativeDataTarget,
                         dacHandle,
                         ref iid,
                         out IntPtr process,
@@ -602,7 +440,7 @@ namespace SOS.Hosting
             }
             finally
             {
-                dataTarget.ReleaseWithCheck();
+                ComInterfaceMarshaller<ICorDebugDataTarget>.Free(nativeDataTarget);
             }
         }
 
@@ -653,7 +491,7 @@ namespace SOS.Hosting
             }
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
-                DllMainDelegate dllmain = SOSHost.GetDelegateFunction<DllMainDelegate>(dacHandle, "DllMain");
+                DllMainDelegate dllmain = NativeInteropHelpers.GetDelegateFunction<DllMainDelegate>(dacHandle, "DllMain");
                 dllmain?.Invoke(dacHandle, 1, IntPtr.Zero);
             }
             return dacHandle;
@@ -711,53 +549,5 @@ namespace SOS.Hosting
             libraryCopy = verifiedCopy;
             return libraryHandle;
         }
-
-        #region IRuntime delegates
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        private delegate RuntimeConfiguration GetRuntimeConfigurationDelegate(
-            [In] IntPtr self);
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        private delegate ulong GetModuleAddressDelegate(
-            [In] IntPtr self);
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        private delegate ulong GetModuleSizeDelegate(
-            [In] IntPtr self);
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        private delegate void SetRuntimeDirectoryDelegate(
-            [In] IntPtr self,
-            [In, MarshalAs(UnmanagedType.LPStr)] string runtimeModuleDirectory);
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        [return: MarshalAs(UnmanagedType.LPStr)]
-        private delegate string GetRuntimeDirectoryDelegate(
-            [In] IntPtr self);
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        private delegate int GetClrDataProcessDelegate(
-            [In] IntPtr self,
-            [In] CDacLoadPolicy policy,
-            [Out] IntPtr* ppClrDataProcess);
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        private delegate int GetCorDebugInterfaceDelegate(
-            [In] IntPtr self,
-            [Out] IntPtr* ppCorDebugProcess);
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        private delegate int GetEEVersionDelegate(
-            [In] IntPtr self,
-            [Out] VS_FIXEDFILEINFO* pFileInfo,
-            [Out] byte* fileVersionBuffer,
-            [In] int fileVersionBufferSizeInBytes);
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        private delegate CDacLoadPolicy GetCDacLoadPolicyDelegate(
-            [In] IntPtr self);
-
-        #endregion
     }
 }

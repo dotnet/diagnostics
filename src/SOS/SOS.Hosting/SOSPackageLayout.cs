@@ -20,7 +20,7 @@ namespace Microsoft.Diagnostics.Shared;
 /// This file is compile-included by <c>SOS.Hosting</c> and <c>SOS.InstallHelper</c>
 /// so they agree on the managed tool package layout. Native debugger hosts such as
 /// CDB and LLDB provide the directory of the loaded SOS module through
-/// <c>SOSLibrary.ISOSModule</c> and do not use this fallback.
+/// <c>ISOSModule</c> and do not use this fallback.
 /// </summary>
 internal static class SOSPackageLayout
 {

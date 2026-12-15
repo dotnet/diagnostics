@@ -15,14 +15,14 @@ namespace SOS.Extensions
     /// </summary>
     internal sealed class MemoryServiceFromDebuggerServices : IMemoryService
     {
-        private readonly DebuggerServices _debuggerServices;
+        private readonly IDebuggerServices _debuggerServices;
 
         /// <summary>
         /// Memory service constructor
         /// </summary>
         /// <param name="target">target instance</param>
         /// <param name="debuggerServices">native debugger services</param>
-        internal MemoryServiceFromDebuggerServices(ITarget target, DebuggerServices debuggerServices)
+        internal MemoryServiceFromDebuggerServices(ITarget target, IDebuggerServices debuggerServices)
         {
             Debug.Assert(target != null);
             Debug.Assert(debuggerServices != null);

@@ -108,12 +108,9 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             new SOSHostingModule().RegisterServices(registry);
             new AnalysisModule().RegisterServices(registry);
 
-            Assert.Equal(27, registry.Services.Count);
+            Assert.Equal(24, registry.Services.Count);
             Assert.Contains((ServiceScope.Global, typeof(IHostAssetResolver)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Global, typeof(IClrDataProcessActivator)), registry.Services.Keys);
-            Assert.Contains((ServiceScope.Global, typeof(SOSLibrary)), registry.Services.Keys);
-            Assert.Contains((ServiceScope.Target, typeof(SOSHost)), registry.Services.Keys);
-            Assert.Contains((ServiceScope.Target, typeof(TargetWrapper)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Target, typeof(IClrNotificationService)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Runtime, typeof(RuntimeWrapper)), registry.Services.Keys);
             Assert.Contains((ServiceScope.Runtime, typeof(ManagedSourceLineService)), registry.Services.Keys);
@@ -167,7 +164,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             manager.RegisterModule(new SOSHostingModule());
             manager.FinalizeServices();
             ServiceContainer services = manager.CreateServiceContainer(ServiceScope.Global, null);
-            services.AddService<SOSLibrary.ISOSModule>(new TestSOSModule(sosPath));
+            services.AddService<ISOSModule>(new TestSOSModule(sosPath));
 
             IHostAssetResolver resolver = services.GetRequiredService<IHostAssetResolver>();
             Assert.Equal(string.IsNullOrEmpty(sosPath) ? fallback.NativeBinariesDirectory : sosPath, resolver.NativeBinariesDirectory);
@@ -179,24 +176,6 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 resolver.GetCDacPath());
             services.DisposeServices();
             Assert.Equal("services", Assert.Throws<ArgumentNullException>(() => new HostAssetResolver(null)).ParamName);
-        }
-
-        [Fact]
-        public void SOSLibraryInitializationFailurePropagatesAndCanBeRetriedWithHostModule()
-        {
-            Host host = new(HostType.DotnetDump);
-            host.ServiceManager.RegisterModule(new SOSHostingModule());
-            ServiceContainer services = host.CreateServiceContainer();
-            services.AddService<IHostAssetResolver>(new TestHostAssetResolver());
-
-            Assert.Throws<ArgumentNullException>(() => services.GetRequiredService<SOSLibrary>());
-
-            // A borrowed handle skips library loading and must not be freed by this service.
-            services.AddService<SOSLibrary.ISOSModule>(new TestSOSModule("host-sos-directory", new IntPtr(1)));
-            SOSLibrary library = services.GetRequiredService<SOSLibrary>();
-            Assert.Equal("host-sos-directory", library.SOSPath);
-            Assert.Same(library, services.GetRequiredService<SOSLibrary>());
-            services.DisposeServices();
         }
 
         [Fact]
@@ -658,15 +637,18 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             }
         }
 
-        private sealed class TestSOSModule : SOSLibrary.ISOSModule
+        private sealed class TestSOSModule : ISOSModule
         {
-            public TestSOSModule(string sosPath, IntPtr sosHandle = default)
+            public TestSOSModule(string sosPath)
             {
                 SOSPath = sosPath;
-                SOSHandle = sosHandle;
             }
+
             public string SOSPath { get; }
-            public IntPtr SOSHandle { get; }
+
+            public void FlushCheck()
+            {
+            }
         }
 
         private sealed class TestHostAssetResolver : IHostAssetResolver

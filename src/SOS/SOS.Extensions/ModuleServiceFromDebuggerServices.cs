@@ -162,8 +162,8 @@ namespace SOS.Extensions
 
             bool IModuleSymbols.TryGetSymbolName(ulong address, out string symbol, out ulong displacement)
             {
-                DebugAdvancedWrapper advanced = _moduleService._debuggerServices.DebugAdvanced;
-                DebugSymbolsWrapper symbols = _moduleService._debuggerServices.DebugSymbols;
+                INativeDebugAdvanced2 advanced = _moduleService._debuggerServices.DebugAdvanced;
+                INativeDebugSymbols3 symbols = _moduleService._debuggerServices.DebugSymbols;
                 if (advanced is not null && symbols is not null)
                 {
                     _dbgEngSymbols ??= new DbgEngModuleSymbols(advanced, symbols);
@@ -197,7 +197,7 @@ namespace SOS.Extensions
                 }
 
                 // GetSymbolStatus is not implemented for anything other than DbgEng for now.
-                DebugSymbolsWrapper symbols = _moduleService._debuggerServices.DebugSymbols;
+                INativeDebugSymbols3 symbols = _moduleService._debuggerServices.DebugSymbols;
                 if (symbols is null)
                 {
                     return SymbolStatus.Unknown;
@@ -214,7 +214,7 @@ namespace SOS.Extensions
 
             protected override ModuleService ModuleService => _moduleService;
 
-            private SymbolStatus GetSymbolStatusFromDbgEng(DebugSymbolsWrapper symbols)
+            private unsafe SymbolStatus GetSymbolStatusFromDbgEng(INativeDebugSymbols3 symbols)
             {
                 // First, see if the symbol is already loaded.  Note that getting the symbol type
                 // from DbgEng won't force a symbol load, it will only tell us if it's already
@@ -231,13 +231,18 @@ namespace SOS.Extensions
                 {
                     string module = Path.GetFileName(FileName);
                     module = module.Replace('+', '_'); // Reload doesn't like '+' in module names
-                    HResult hr = symbols.Reload(module);
+                    byte[] moduleBytes = System.Text.Encoding.UTF8.GetBytes(module + "\0");
+                    HResult hr;
+                    fixed (byte* modulePtr = moduleBytes)
+                    {
+                        hr = symbols.Reload(modulePtr);
+                    }
                     if (!hr)
                     {
                         // Ugh, Reload might not like the module name that GetModuleName gives us.
                         // Instead, force DbgEng to look up the base address as a symbol which will
                         // force symbol load as well.
-                        symbols.GetNameByOffset(ImageBase);
+                        symbols.GetNameByOffset(ImageBase, null, 0, out _, out _);
                     }
                 }
 
@@ -261,18 +266,19 @@ namespace SOS.Extensions
                 };
             }
 
-            private static DEBUG_SYMTYPE GetSymType(DebugSymbolsWrapper symbols, ulong imageBase)
+            private static unsafe DEBUG_SYMTYPE GetSymType(INativeDebugSymbols3 symbols, ulong imageBase)
             {
-                HResult hr = symbols.GetModuleParameters(imageBase, out DEBUG_MODULE_PARAMETERS moduleParams);
+                DEBUG_MODULE_PARAMETERS moduleParams = default;
+                HResult hr = symbols.GetModuleParameters(1, &imageBase, 0, &moduleParams);
 
                 DEBUG_SYMTYPE symType = hr ? moduleParams.SymbolType : DEBUG_SYMTYPE.NONE;
                 return symType;
             }
         }
 
-        private readonly DebuggerServices _debuggerServices;
+        private readonly IDebuggerServices _debuggerServices;
 
-        internal ModuleServiceFromDebuggerServices(IServiceProvider services, DebuggerServices debuggerServices)
+        internal ModuleServiceFromDebuggerServices(IServiceProvider services, IDebuggerServices debuggerServices)
             : base(services)
         {
             Debug.Assert(debuggerServices != null);

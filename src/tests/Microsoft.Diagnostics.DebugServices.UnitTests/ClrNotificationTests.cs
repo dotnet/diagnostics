@@ -372,10 +372,8 @@ public sealed partial class ClrNotificationTests
         ContextService context = new(host);
         List<string> commands = [];
         FakeLldbServices lldb = new(commands);
-        FakeLldbServices2 lldb2 = new();
         global.AddService<IContextService>(context);
         global.AddService<INativeLldbServices>(lldb);
-        global.AddService<INativeLldbServices2>(lldb2);
 
         ServiceContainer target = host.ServiceManager.CreateServiceContainer(ServiceScope.Target, global);
         target.AddService<ITarget>(new FakeLiveTarget(host, target));
@@ -384,11 +382,11 @@ public sealed partial class ClrNotificationTests
         RecordingHandler handler = new();
 
         service.SetHandler("bpmd", handler, CLRDataOtherNotifyFlag.CLRDATA_NOTIFY_ON_MODULE_LOAD);
-        Assert.NotEqual(IntPtr.Zero, lldb2.RuntimeLoadedCallback);
+        Assert.NotEqual(IntPtr.Zero, lldb.RuntimeLoadedCallback);
         Assert.True(service.RemoveHandler("bpmd"));
 
         // Invoking the native callback after removal should return S_OK (continue) without crashing.
-        int hr = lldb2.InvokeRuntimeLoadedCallback();
+        int hr = lldb.InvokeRuntimeLoadedCallback();
         Assert.Equal(0, hr);
         Assert.Equal(0, handler.RuntimeLoadedCount);
     }
@@ -576,9 +574,9 @@ public sealed partial class ClrNotificationTests
         public int Reserved12() => throw new NotImplementedException();
         public int Reserved13() => throw new NotImplementedException();
         public int Reserved14() => throw new NotImplementedException();
-        public int Reserved15() => throw new NotImplementedException();
+        public int OutputVaList(DEBUG_OUTPUT mask, byte* format, IntPtr args) => throw new NotImplementedException();
         public int Reserved16() => throw new NotImplementedException();
-        public int Reserved17() => throw new NotImplementedException();
+        public int ControlledOutputVaList(DEBUG_OUTCTL outputControl, DEBUG_OUTPUT mask, byte* format, IntPtr args) => throw new NotImplementedException();
         public int Reserved18() => throw new NotImplementedException();
         public int Reserved19() => throw new NotImplementedException();
         public int Reserved20() => throw new NotImplementedException();
@@ -592,12 +590,12 @@ public sealed partial class ClrNotificationTests
         public int Reserved28() => throw new NotImplementedException();
         public int Reserved29() => throw new NotImplementedException();
         public int Reserved30() => throw new NotImplementedException();
-        public int Reserved31() => throw new NotImplementedException();
+        public int GetStackTrace(ulong frameOffset, ulong stackOffset, ulong instructionOffset, DEBUG_STACK_FRAME* frames, uint framesSize, uint* framesFilled) => throw new NotImplementedException();
         public int Reserved32() => throw new NotImplementedException();
         public int Reserved33() => throw new NotImplementedException();
-        public int Reserved34() => throw new NotImplementedException();
+        public int GetDebuggeeType(out DEBUG_CLASS debugClass, out DEBUG_CLASS_QUALIFIER qualifier) => throw new NotImplementedException();
         public int Reserved35() => throw new NotImplementedException();
-        public int Reserved36() => throw new NotImplementedException();
+        public int GetExecutingProcessorType(out IMAGE_FILE_MACHINE type) => throw new NotImplementedException();
         public int Reserved37() => throw new NotImplementedException();
         public int Reserved38() => throw new NotImplementedException();
         public int Reserved39() => throw new NotImplementedException();
@@ -608,13 +606,13 @@ public sealed partial class ClrNotificationTests
         public int Reserved44() => throw new NotImplementedException();
         public int Reserved45() => throw new NotImplementedException();
         public int Reserved46() => throw new NotImplementedException();
-        public int Reserved47() => throw new NotImplementedException();
+        public int GetEffectiveProcessorType(out IMAGE_FILE_MACHINE type) => throw new NotImplementedException();
         public int Reserved48() => throw new NotImplementedException();
-        public int Reserved49() => throw new NotImplementedException();
-        public int Reserved50() => throw new NotImplementedException();
+        public int GetExecutionStatus(out DEBUG_STATUS status) => throw new NotImplementedException();
+        public int SetExecutionStatus(DEBUG_STATUS status) => throw new NotImplementedException();
         public int Reserved51() => throw new NotImplementedException();
         public int Reserved52() => throw new NotImplementedException();
-        public int Reserved53() => throw new NotImplementedException();
+        public int GetEngineOptions(out DEBUG_ENGOPT options) => throw new NotImplementedException();
         public int Reserved54() => throw new NotImplementedException();
         public int Reserved55() => throw new NotImplementedException();
         public int Reserved56() => throw new NotImplementedException();
@@ -624,7 +622,7 @@ public sealed partial class ClrNotificationTests
         public int Reserved60() => throw new NotImplementedException();
         public int Reserved61() => throw new NotImplementedException();
         public int Reserved62() => throw new NotImplementedException();
-        public int Reserved63() => throw new NotImplementedException();
+        public int Evaluate(byte* expression, DEBUG_VALUE_TYPE desiredType, out DEBUG_VALUE value, out uint remainderIndex) => throw new NotImplementedException();
         public int Reserved64() => throw new NotImplementedException();
         public int Reserved65() => throw new NotImplementedException();
         public int Reserved67() => throw new NotImplementedException();
@@ -653,7 +651,7 @@ public sealed partial class ClrNotificationTests
         public int SetExceptionFilterParameters(uint count, DEBUG_EXCEPTION_FILTER_PARAMETERS* parameters) => throw new NotImplementedException();
         public int Reserved91() => throw new NotImplementedException();
         public int Reserved92() => throw new NotImplementedException();
-        public int Reserved93() => throw new NotImplementedException();
+        public int WaitForEvent(DEBUG_WAIT flags, uint timeout) => throw new NotImplementedException();
         public int GetLastEventInformation(
             out DEBUG_EVENT type,
             out uint processId,
@@ -693,34 +691,67 @@ public sealed partial class ClrNotificationTests
 
     private sealed unsafe class FakeLldbServices(List<string> commands) : INativeLldbServices
     {
+        public IntPtr RuntimeLoadedCallback { get; private set; }
+
         public int Execute(uint outputControl, byte* command, uint flags)
         {
             commands.Add(Marshal.PtrToStringUTF8((IntPtr)command) ?? string.Empty);
             return 0;
         }
 
-        public int Reserved03() => throw new NotImplementedException();
-        public int Reserved04() => throw new NotImplementedException();
-        public int Reserved05() => throw new NotImplementedException();
+        public int SetRuntimeLoadedCallback(IntPtr callback)
+        {
+            RuntimeLoadedCallback = callback;
+            return 0;
+        }
+
+        public int InvokeRuntimeLoadedCallback()
+        {
+            delegate* unmanaged[Cdecl]<IntPtr, int> fn = (delegate* unmanaged[Cdecl]<IntPtr, int>)RuntimeLoadedCallback;
+            return fn(IntPtr.Zero);
+        }
+
+        public int GetOperatingSystem(out int operatingSystem) => throw new NotImplementedException();
+        public int GetDebuggeeType(out DEBUG_CLASS debugClass, out DEBUG_CLASS_QUALIFIER qualifier) => throw new NotImplementedException();
+        public int GetProcessorType(out IMAGE_FILE_MACHINE type) => throw new NotImplementedException();
+        public int AddCommand(byte* command, byte* help, IntPtr* aliases, int numberOfAliases) => throw new NotImplementedException();
+        public void OutputString(DEBUG_OUTPUT mask, byte* message) => throw new NotImplementedException();
+        public int ReadVirtual(ulong offset, byte* buffer, uint bufferSize, out int bytesRead) => throw new NotImplementedException();
+        public int WriteVirtual(ulong offset, byte* buffer, uint bufferSize, out int bytesWritten) => throw new NotImplementedException();
+        public int GetNumberModules(out uint loaded, out uint unloaded) => throw new NotImplementedException();
+        public int GetModuleByIndex(uint index, out ulong baseAddress) => throw new NotImplementedException();
+        public int GetModuleNames(uint index, ulong baseAddress, byte* imageNameBuffer, uint imageNameBufferSize, out uint imageNameSize, byte* moduleNameBuffer, uint moduleNameBufferSize, uint* moduleNameSize, byte* loadedImageNameBuffer, uint loadedImageNameBufferSize, uint* loadedImageNameSize) => throw new NotImplementedException();
+        public int GetModuleInfo(uint index, out ulong moduleBase, out ulong moduleSize, out uint timestamp, out uint checksum) => throw new NotImplementedException();
+        public int GetModuleVersionInformation(uint index, ulong baseAddress, byte* item, byte* buffer, uint bufferSize, uint* versionInfoSize) => throw new NotImplementedException();
+        public int GetModuleByModuleName(byte* name, uint startIndex, out uint index, out ulong baseAddress) => throw new NotImplementedException();
+        public int GetNumberThreads(out uint number) => throw new NotImplementedException();
+        public int GetThreadIdsByIndex(uint start, uint count, uint* ids, uint* sysIds) => throw new NotImplementedException();
+        public int GetThreadContextBySystemId(uint sysId, uint contextFlags, uint contextSize, byte* context) => throw new NotImplementedException();
+        public int GetCurrentProcessSystemId(out uint sysId) => throw new NotImplementedException();
+        public int GetCurrentThreadSystemId(out uint sysId) => throw new NotImplementedException();
+        public int SetCurrentThreadSystemId(uint sysId) => throw new NotImplementedException();
+        public int GetThreadTeb(uint sysId, out ulong teb) => throw new NotImplementedException();
+        public int VirtualUnwind(uint threadId, int contextSize, byte* context) => throw new NotImplementedException();
+        public int GetSymbolPath(byte* buffer, uint bufferSize, out uint pathSize) => throw new NotImplementedException();
+        public int GetSymbolByOffset(int moduleIndex, ulong offset, byte* nameBuffer, int nameBufferSize, out uint nameSize, out ulong displacement) => throw new NotImplementedException();
+        public int GetOffsetBySymbol(int moduleIndex, byte* name, out ulong offset) => throw new NotImplementedException();
+        public int GetTypeId(int moduleIndex, byte* typeName, out ulong typeId) => throw new NotImplementedException();
+        public int GetFieldOffset(int moduleIndex, byte* typeName, ulong typeId, byte* fieldName, out uint offset) => throw new NotImplementedException();
+        public uint GetOutputWidth() => throw new NotImplementedException();
+        public int SupportsDml(uint* supported) => throw new NotImplementedException();
+        public void OutputDmlString(DEBUG_OUTPUT mask, byte* message) => throw new NotImplementedException();
+        public int AddModuleSymbol(IntPtr param, byte* symbolFileName) => throw new NotImplementedException();
+        public int GetLastEventInformation(out uint type, out uint processId, out int threadId, void* extraInformation, int extraInformationSize, uint* extraInformationUsed, byte* description, int descriptionSize, uint* descriptionUsed) => throw new NotImplementedException();
+        public void FlushCheck() => throw new NotImplementedException();
+        public int ExecuteHostCommand(byte* commandLine, IntPtr callback) => throw new NotImplementedException();
+        public int GetDacSignatureVerificationSettings(int* dacSignatureVerificationEnabled) => throw new NotImplementedException();
+        public int GetDebuggerStackTrace(uint threadId, DebuggerStackFrame* frames, int maxFrames, out uint framesFilled) => throw new NotImplementedException();
+        public int EvaluateExpression(byte* expression, out ulong value) => throw new NotImplementedException();
         public int SetExceptionCallback(IntPtr callback) => throw new NotImplementedException();
         public int ClearExceptionCallback() => throw new NotImplementedException();
-        public int Reserved08() => throw new NotImplementedException();
-        public int Reserved09() => throw new NotImplementedException();
-        public int Reserved10() => throw new NotImplementedException();
-        public int Reserved11() => throw new NotImplementedException();
-        public int Reserved12() => throw new NotImplementedException();
-        public int Reserved14() => throw new NotImplementedException();
         public int Disassemble(ulong offset, uint flags, IntPtr buffer, uint bufferSize, out uint disassemblySize, out ulong endOffset) => throw new NotImplementedException();
-        public int Reserved16() => throw new NotImplementedException();
-        public int Reserved17() => throw new NotImplementedException();
-        public int Reserved18() => throw new NotImplementedException();
         public int GetSymbolOptions(out uint options) => throw new NotImplementedException();
         public int GetNameByOffset(ulong offset, byte* nameBuffer, uint nameBufferSize, out uint nameSize, out ulong displacement) => throw new NotImplementedException();
-        public int Reserved21() => throw new NotImplementedException();
-        public int Reserved22() => throw new NotImplementedException();
-        public int Reserved23() => throw new NotImplementedException();
-        public int Reserved24() => throw new NotImplementedException();
-        public int Reserved25() => throw new NotImplementedException();
         public int GetLineByOffset(ulong offset, out uint line, byte* buffer, uint bufferSize, out uint size, out ulong displacement) => throw new NotImplementedException();
         public int GetSourceFileLineOffsets(byte* file, ulong* buffer, uint bufferLines, out uint fileLines) => throw new NotImplementedException();
         public int FindSourceFile(uint startElement, byte* file, uint flags, out uint foundElement, byte* buffer, uint bufferSize, out uint foundSize) => throw new NotImplementedException();
@@ -941,28 +972,6 @@ public sealed partial class ClrNotificationTests
         {
             RuntimeLoadedCount++;
             return false;
-        }
-    }
-
-    private sealed unsafe class FakeLldbServices2 : INativeLldbServices2
-    {
-        public IntPtr RuntimeLoadedCallback { get; private set; }
-
-        public int Reserved03() => throw new NotImplementedException();
-        public int Reserved04() => throw new NotImplementedException();
-        public int Reserved05() => throw new NotImplementedException();
-        public int Reserved06() => throw new NotImplementedException();
-
-        public int SetRuntimeLoadedCallback(IntPtr callback)
-        {
-            RuntimeLoadedCallback = callback;
-            return 0;
-        }
-
-        public int InvokeRuntimeLoadedCallback()
-        {
-            delegate* unmanaged[Cdecl]<IntPtr, int> fn = (delegate* unmanaged[Cdecl]<IntPtr, int>)RuntimeLoadedCallback;
-            return fn(IntPtr.Zero);
         }
     }
 

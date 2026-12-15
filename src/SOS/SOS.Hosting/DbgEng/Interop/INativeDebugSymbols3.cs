@@ -8,53 +8,10 @@ namespace SOS.Hosting.DbgEng.Interop
 {
     [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
     [Guid("f02fbecc-50ac-4f36-9ad9-c975e8f32ff8")]
-    public unsafe partial interface INativeDebugSymbols3 : INativeDebugSymbols
+    public unsafe partial interface INativeDebugSymbols3 : INativeDebugSymbols2
     {
+        [PreserveSig] int GetNameByOffsetWide(ulong offset, char* nameBuffer, uint nameBufferSize, uint* nameSize, ulong* displacement);
         // Reserved methods preserve the dbgeng.h vtable layout. Do not call them.
-        [PreserveSig] int Reserved17();
-        [PreserveSig] int Reserved18();
-        [PreserveSig] int Reserved19();
-        [PreserveSig] int Reserved20();
-        [PreserveSig] int Reserved21();
-        [PreserveSig] int Reserved22();
-        [PreserveSig] int Reserved23();
-        [PreserveSig] int Reserved24();
-        [PreserveSig] int Reserved25();
-        [PreserveSig] int Reserved26();
-        [PreserveSig] int Reserved27();
-        [PreserveSig] int Reserved28();
-        [PreserveSig] int Reserved29();
-        [PreserveSig] int Reserved30();
-        [PreserveSig] int Reserved31();
-        [PreserveSig] int Reserved32();
-        [PreserveSig] int Reserved33();
-        [PreserveSig] int Reserved34();
-        [PreserveSig] int Reserved35();
-        [PreserveSig] int Reserved36();
-        [PreserveSig] int Reserved37();
-        [PreserveSig] int Reserved38();
-        [PreserveSig] int Reserved39();
-        [PreserveSig] int Reserved40();
-        [PreserveSig] int Reserved41();
-        [PreserveSig] int Reserved42();
-        [PreserveSig] int Reserved43();
-        [PreserveSig] int Reserved44();
-        [PreserveSig] int Reserved45();
-        [PreserveSig] int Reserved46();
-        [PreserveSig] int Reserved47();
-        [PreserveSig] int Reserved48();
-        [PreserveSig] int Reserved49();
-        [PreserveSig] int Reserved50();
-        [PreserveSig] int Reserved51();
-        [PreserveSig] int Reserved52();
-        [PreserveSig] int Reserved53();
-        [PreserveSig] int Reserved54();
-        [PreserveSig] int Reserved55();
-        [PreserveSig] int Reserved56();
-        [PreserveSig] int Reserved57();
-        [PreserveSig] int Reserved58();
-        [PreserveSig] int Reserved59();
-        [PreserveSig] int Reserved60();
         [PreserveSig] int Reserved61();
         [PreserveSig] int Reserved62();
         [PreserveSig] int Reserved63();

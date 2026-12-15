@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
@@ -15,7 +16,7 @@ using SOS.Hosting.DbgEng.Interop;
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
 [Command(Name = "eeversion", Aliases = new[] { "EEVersion" }, Help = "Displays information about the runtime and SOS versions.")]
-public sealed class EeVersionCommand(IServiceProvider services, SOSLibrary sos) : CommandBase(services)
+public sealed class EeVersionCommand(IServiceProvider services) : CommandBase(services)
 {
     public override void Invoke()
     {
@@ -71,7 +72,7 @@ public sealed class EeVersionCommand(IServiceProvider services, SOSLibrary sos) 
             WriteGcMode(dac);
         }
 
-        string sosVersion = sos.GetVersionDisplayText();
+        string? sosVersion = GetSosVersionDisplayText();
         if (sosVersion is not null)
         {
             WriteLine($"SOS Version: {sosVersion}");
@@ -80,6 +81,26 @@ public sealed class EeVersionCommand(IServiceProvider services, SOSLibrary sos) 
         {
             throw new DiagnosticsException(string.Empty);
         }
+    }
+
+    private static string? GetSosVersionDisplayText()
+    {
+        Assembly assembly = typeof(EeVersionCommand).Assembly;
+        if (OperatingSystem.IsWindows())
+        {
+            string? fileVersion = assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
+            if (!string.IsNullOrEmpty(fileVersion))
+            {
+#if DEBUG
+                const string build = "debug";
+#else
+                const string build = "retail";
+#endif
+                return $"{fileVersion} {build} build";
+            }
+        }
+        return assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
     }
 
     private static string GetRuntimeBuild(IModule module)

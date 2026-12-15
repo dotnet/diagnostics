@@ -15,9 +15,9 @@ namespace SOS.Extensions
     /// </summary>
     internal sealed class ThreadServiceFromDebuggerServices : ThreadService
     {
-        private readonly DebuggerServices _debuggerServices;
+        private readonly IDebuggerServices _debuggerServices;
 
-        internal ThreadServiceFromDebuggerServices(IServiceProvider services, DebuggerServices debuggerServices)
+        internal ThreadServiceFromDebuggerServices(IServiceProvider services, IDebuggerServices debuggerServices)
             : base(services)
         {
             Debug.Assert(debuggerServices != null);

@@ -8,15 +8,19 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.TestHelpers;
 using SOS.Hosting;
+using SOS.Hosting.Interop;
+using SOS.Hosting.Interop.CorDebug;
 using Xunit;
 
 // Newer SDKs flag MemberData(nameof(Configurations)) with this error
@@ -563,7 +567,7 @@ namespace Microsoft.Diagnostics
                 IRuntimeService runtimeService = target.Services.GetService<IRuntimeService>();
                 IRuntime runtime = runtimeService.EnumerateRuntimes().Single();
 
-                CorDebugDataTargetWrapper dataTarget = new(target.Services, runtime);
+                DataTargetWrapper dataTarget = new(target.Services, runtime);
                 LibraryProviderWrapper libraryProvider = new(target.OperatingSystem, runtime.RuntimeModule.BuildId, runtime.GetDbiFilePath(), runtime.GetDacFilePath(out bool verifySignature));
                 ClrDebuggingVersion maxDebuggerSupportedVersion = new()
                 {
@@ -573,15 +577,28 @@ namespace Microsoft.Diagnostics
                     Build = 0,
                     Revision = 0,
                 };
-                HResult hr = clrDebugging.OpenVirtualProcess(
-                    runtime.RuntimeModule.ImageBase,
-                    dataTarget.ICorDebugDataTarget,
-                    libraryProvider.ILibraryProvider,
-                    maxDebuggerSupportedVersion,
-                    in RuntimeWrapper.IID_ICorDebugProcess,
-                    out IntPtr corDebugProcess,
-                    out ClrDebuggingVersion version,
-                    out ClrDebuggingProcessFlags flags);
+                HResult hr;
+                IntPtr corDebugProcess;
+                unsafe
+                {
+                    void* nativeDataTarget = ComInterfaceMarshaller<ICorDebugDataTarget>.ConvertToUnmanaged(dataTarget);
+                    try
+                    {
+                        hr = clrDebugging.OpenVirtualProcess(
+                            runtime.RuntimeModule.ImageBase,
+                            (IntPtr)nativeDataTarget,
+                            libraryProvider.ILibraryProvider,
+                            maxDebuggerSupportedVersion,
+                            typeof(ICorDebugProcess).GUID,
+                            out corDebugProcess,
+                            out ClrDebuggingVersion version,
+                            out ClrDebuggingProcessFlags flags);
+                    }
+                    finally
+                    {
+                        ComInterfaceMarshaller<ICorDebugDataTarget>.Free(nativeDataTarget);
+                    }
+                }
 
                 AssertResult(hr);
                 Assert.NotEqual(IntPtr.Zero, corDebugProcess);
@@ -629,15 +646,28 @@ namespace Microsoft.Diagnostics
                     Build = 0,
                     Revision = 0,
                 };
-                HResult hr = clrDebugging.OpenVirtualProcess(
-                    runtime.RuntimeModule.ImageBase,
-                    dataTarget.IDataTarget,
-                    libraryProvider.ILibraryProvider,
-                    maxDebuggerSupportedVersion,
-                    in RuntimeWrapper.IID_IXCLRDataProcess,
-                    out IntPtr dataProcess,
-                    out _,
-                    out _);
+                HResult hr;
+                IntPtr dataProcess;
+                unsafe
+                {
+                    void* nativeDataTarget = ComInterfaceMarshaller<ICLRDataTarget>.ConvertToUnmanaged(dataTarget);
+                    try
+                    {
+                        hr = clrDebugging.OpenVirtualProcess(
+                            runtime.RuntimeModule.ImageBase,
+                            (IntPtr)nativeDataTarget,
+                            libraryProvider.ILibraryProvider,
+                            maxDebuggerSupportedVersion,
+                            typeof(IXCLRDataProcess).GUID,
+                            out dataProcess,
+                            out _,
+                            out _);
+                    }
+                    finally
+                    {
+                        ComInterfaceMarshaller<ICLRDataTarget>.Free(nativeDataTarget);
+                    }
+                }
 
                 AssertResult(hr);
                 Assert.NotEqual(IntPtr.Zero, dataProcess);
@@ -691,14 +721,10 @@ namespace Microsoft.Diagnostics
             ITarget target = testDump.Target;
             IRuntimeService runtimeService = target.Services.GetService<IRuntimeService>();
             IRuntime runtime = runtimeService.EnumerateRuntimes().Single();
-            DataTargetWrapper clrDataTarget = new(target.Services, runtime);
-            CorDebugDataTargetWrapper corDebugDataTarget = new(target.Services, runtime);
-            IntPtr dataTarget = route == DataAccessRoute
-                ? clrDataTarget.IDataTarget
-                : corDebugDataTarget.ICorDebugDataTarget;
+            DataTargetWrapper dataTargetWrapper = new(target.Services, runtime);
             Guid requestedInterface = route == DataAccessRoute
-                ? RuntimeWrapper.IID_IXCLRDataProcess
-                : RuntimeWrapper.IID_ICorDebugProcess;
+                ? typeof(IXCLRDataProcess).GUID
+                : typeof(ICorDebugProcess).GUID;
             ClrDebuggingVersion maxDebuggerSupportedVersion = new()
             {
                 StructVersion = 0,
@@ -731,15 +757,37 @@ namespace Microsoft.Diagnostics
                     runtime.RuntimeModule.BuildId,
                     runtime.GetDbiFilePath(),
                     runtime.GetDacFilePath(out _));
-                HResult hr = clrDebugging.OpenVirtualProcess(
-                    runtime.RuntimeModule.ImageBase,
-                    dataTarget,
-                    libraryProvider.ILibraryProvider,
-                    maxDebuggerSupportedVersion,
-                    in requestedInterface,
-                    out IntPtr process,
-                    out _,
-                    out _);
+                HResult hr;
+                IntPtr process;
+                unsafe
+                {
+                    void* nativeDataTarget = route == DataAccessRoute
+                        ? ComInterfaceMarshaller<ICLRDataTarget>.ConvertToUnmanaged(dataTargetWrapper)
+                        : ComInterfaceMarshaller<ICorDebugDataTarget>.ConvertToUnmanaged(dataTargetWrapper);
+                    try
+                    {
+                        hr = clrDebugging.OpenVirtualProcess(
+                            runtime.RuntimeModule.ImageBase,
+                            (IntPtr)nativeDataTarget,
+                            libraryProvider.ILibraryProvider,
+                            maxDebuggerSupportedVersion,
+                            in requestedInterface,
+                            out process,
+                            out _,
+                            out _);
+                    }
+                    finally
+                    {
+                        if (route == DataAccessRoute)
+                        {
+                            ComInterfaceMarshaller<ICLRDataTarget>.Free(nativeDataTarget);
+                        }
+                        else
+                        {
+                            ComInterfaceMarshaller<ICorDebugDataTarget>.Free(nativeDataTarget);
+                        }
+                    }
+                }
 
                 if (successExpected)
                 {
@@ -1157,8 +1205,6 @@ namespace Microsoft.Diagnostics
             Trace.TraceInformation("TestCreateDebuggingInterfaceSideBySide pid {0} DONE", debuggeeInfo.ProcessId);
         }
 
-        private static readonly Guid IID_ICorDebugProcess = new("3D6F5F64-7538-11D3-8D5B-00104B35E7EF");
-
         private static void TestICorDebug(DebuggeeInfo debuggeeInfo, ICorDebug corDebug)
         {
             Assert.NotNull(corDebug);
@@ -1168,7 +1214,7 @@ namespace Microsoft.Diagnostics
             Trace.TraceInformation("TestICorDebug pid before DebugActiveProcess {0}", debuggeeInfo.ProcessId);
             AssertResult(corDebug.DebugActiveProcess(debuggeeInfo.ProcessId, out IntPtr process));
             Trace.TraceInformation("TestICorDebug pid after DebugActiveProcess {0}", debuggeeInfo.ProcessId);
-            AssertResult(COMHelper.QueryInterface(process, IID_ICorDebugProcess, out IntPtr icdp));
+            AssertResult(COMHelper.QueryInterface(process, typeof(ICorDebugProcess).GUID, out IntPtr icdp));
             Assert.True(icdp != IntPtr.Zero);
             COMHelper.Release(icdp);
         }

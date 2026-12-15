@@ -23,7 +23,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         [Fact]
         public void HostingCommandsRegisterEveryCommandType()
         {
-            AssertRegistration(typeof(SOSHost).Assembly, new SOSHostingModule().RegisterCommands);
+            AssertRegistration(typeof(SOSHostingModule).Assembly, new SOSHostingModule().RegisterCommands);
         }
 
         [Fact]

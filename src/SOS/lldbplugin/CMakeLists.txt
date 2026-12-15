@@ -112,16 +112,16 @@ message(STATUS "LLDB_LIB: ${LLDB_LIB}")
 add_compile_options(-Wno-delete-non-virtual-dtor)
 
 include_directories(${ROOT_DIR}/src/SOS/inc)
-include_directories(${ROOT_DIR}/src/SOS/extensions)
 set(SOURCES
     sosplugin.cpp
     soscommand.cpp
     setsostidcommand.cpp
     services.cpp
+    extensions.cpp
+    hostnativeaot.cpp
 )
 
 set(LIBRARIES
-    extensions
     sos_lldb_dependencies
 )
 

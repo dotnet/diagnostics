@@ -187,17 +187,6 @@ public sealed partial class ClrmaCommand(IServiceProvider services, IHost host, 
 
     private unsafe int CreateClrmaComInstance(void** ppClrma)
     {
-        // When hosted under sos.dll on Windows, invoke the exact hosting sos.dll!CLRMACreateInstance export
-        // so !clrma exercises the full native export forwarding chain used by WinDbg !analyze and Watson.
-        SOSLibrary.ISOSModule? sosModule = Services.GetService<SOSLibrary.ISOSModule>();
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) &&
-            sosModule is not null &&
-            sosModule.SOSHandle != IntPtr.Zero &&
-            NativeLibrary.TryGetExport(sosModule.SOSHandle, "CLRMACreateInstance", out nint export))
-        {
-            return ((delegate* unmanaged[Stdcall]<void**, int>)export)(ppClrma);
-        }
-
         ClrmaManagedAnalysis instance = new(host);
         *ppClrma = ComInterfaceMarshaller<ICLRManagedAnalysis>.ConvertToUnmanaged(instance);
         return *ppClrma is not null ? 0 : unchecked((int)0x80004005);

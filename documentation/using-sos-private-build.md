@@ -21,7 +21,7 @@ In the attach scenario, we need to do things differently. We couldn't stop WinDB
 
 This will ensure you are using your own sos.dll, of course you might have a different full path to `sos.dll`.
 
-When deploying a private build, copy `SOS.Extensions.NativeAot.dll` alongside `sos.dll`. The native SOS extension loads this self-contained NativeAOT library directly and does not require an installed .NET runtime.
+`sos.dll` is a self-contained NativeAOT library and does not require an installed .NET runtime.
 
 ## Linux
 

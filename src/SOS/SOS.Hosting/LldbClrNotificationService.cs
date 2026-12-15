@@ -15,7 +15,6 @@ namespace SOS.Hosting;
 
 internal sealed class LldbClrNotificationService(
     INativeLldbServices lldb,
-    INativeLldbServices2? lldb2,
     IContextService context) : ClrNotificationServiceBase(context)
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -51,15 +50,10 @@ internal sealed class LldbClrNotificationService(
 
     protected override void StartWaitingForRuntime()
     {
-        if (lldb2 is null)
-        {
-            throw new DiagnosticsException("A loaded managed runtime is required for CLR notifications.");
-        }
-
         if (_runtimeLoadedCallback is null)
         {
             _runtimeLoadedCallback = HandleLldbRuntimeLoaded;
-            int hr = lldb2.SetRuntimeLoadedCallback(Marshal.GetFunctionPointerForDelegate(_runtimeLoadedCallback));
+            int hr = lldb.SetRuntimeLoadedCallback(Marshal.GetFunctionPointerForDelegate(_runtimeLoadedCallback));
             if (hr < 0)
             {
                 _runtimeLoadedCallback = null;

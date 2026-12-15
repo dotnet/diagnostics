@@ -6,20 +6,15 @@
 #include <lldb/API/LLDB.h>
 #include "mstypes.h"
 #define DEFINE_EXCEPTION_RECORD
-#include "lldbservices.h"
+#include "lldbdebuggerservices.h"
 #include "extensions.h"
 #include "dbgtargetcontext.h"
 #include "specialdiaginfo.h"
 #include "specialthreadinfo.h"
 #include "services.h"
 
-#define SOSInitialize "SOSInitializeByHost"
-
-typedef HRESULT (*CommandFunc)(ILLDBServices* services, const char* args);
-typedef HRESULT (*InitializeFunc)(IUnknown* punk, IDebuggerServices* debuggerServices);
-
 extern char *g_coreclrDirectory;
-extern LLDBServices* g_services;
+extern LldbDebuggerServices* g_services;
 
 bool 
 sosCommandInitialize(lldb::SBDebugger debugger);
@@ -32,7 +27,7 @@ setsostidCommandInitialize(lldb::SBDebugger debugger);
 //-----------------------------------------------------------------------------------------
 class PluginExtensions : public Extensions
 {
-    PluginExtensions(IDebuggerServices* debuggerServices) :
+    PluginExtensions(ILldbDebuggerServices* debuggerServices) :
         Extensions(debuggerServices)
     {
     }
@@ -53,21 +48,5 @@ public:
             s_extensions->DestroyTarget();
         }
         return false;
-    }
-
-    /// <summary>
-    /// Returns the host instance or null
-    /// 
-    /// SOS.Extensions provides the instance via the InitializeHostServices callback
-    /// </summary>
-    IHost* GetHost()
-    {
-        if (m_pHost == nullptr)
-        {
-            // If we can get the host instance from the client, initialize the hosting runtime which will
-            // call InitializeHostServices and give us a host instance.
-            InitializeHosting();
-        }
-        return m_pHost;
     }
 };

@@ -8,9 +8,9 @@ namespace SOS.Extensions
 {
     internal sealed class ThreadUnwindServiceFromDebuggerServices : IThreadUnwindService
     {
-        private readonly DebuggerServices _debuggerServices;
+        private readonly IDebuggerServices _debuggerServices;
 
-        public ThreadUnwindServiceFromDebuggerServices(DebuggerServices debuggerServices)
+        public ThreadUnwindServiceFromDebuggerServices(IDebuggerServices debuggerServices)
         {
             _debuggerServices = debuggerServices;
         }

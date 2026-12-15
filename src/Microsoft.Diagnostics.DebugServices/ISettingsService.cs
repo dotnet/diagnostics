@@ -21,5 +21,10 @@ namespace Microsoft.Diagnostics.DebugServices
         /// <see cref="DebugServices.CDacLoadPolicy"/> for the individual policy values.
         /// </summary>
         CDacLoadPolicy CDacLoadPolicy { get; set; }
+
+        /// <summary>
+        /// If true, blocks unsafe SOS commands when debugging a minidump.
+        /// </summary>
+        bool MinidumpSafeModeEnabled { get; set; }
     }
 }

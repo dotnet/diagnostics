@@ -5,18 +5,22 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using System.Threading;
 using Microsoft.Diagnostics;
+using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime;
 using Microsoft.Diagnostics.Runtime.Utilities;
+using SOS.Hosting.Interop;
+using SOS.Hosting.Interop.CorDebug;
 
 namespace SOS.Hosting
 {
     /// <summary>
     /// Creates CLR data-access interfaces with ICLRDebugging.
     /// </summary>
-    public sealed class ClrDataProcessActivator : IClrDataProcessActivator
+    public sealed unsafe class ClrDataProcessActivator : IClrDataProcessActivator
     {
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         private unsafe delegate int CLRCreateInstanceDelegate(in Guid clsid, in Guid riid, out IntPtr pInterface);
@@ -49,43 +53,49 @@ namespace SOS.Hosting
             }
 
             DataTargetWrapper dataTarget = new(runtime.Services, runtime);
-
-            ClrDebuggingVersion maxDebuggerSupportedVersion = new()
+            void* nativeDataTarget = ComInterfaceMarshaller<ICLRDataTarget>.ConvertToUnmanaged(dataTarget);
+            try
             {
-                StructVersion = 0,
-                Major = 4,
-                Minor = 0,
-                Build = 0,
-                Revision = 0,
-            };
-
-            // By passing null for the libraryProvider we are indicating that dbgshim should only evaluate the cDAC creation path.
-            Guid riidProcess = RuntimeWrapper.IID_IXCLRDataProcess;
-            HResult hr = clrDebugging.OpenVirtualProcess(
-                runtime.RuntimeModule.ImageBase,
-                dataTarget.IDataTarget,
-                libraryProvider: IntPtr.Zero,
-                maxDebuggerSupportedVersion,
-                in riidProcess,
-                out IntPtr clrDataProcessInterface,
-                out _,
-                out _);
-
-            if (!hr || clrDataProcessInterface == IntPtr.Zero)
-            {
-                HResult result = hr ? HResult.E_NOINTERFACE : hr;
-                Trace.TraceInformation($"ClrDataProcessActivator: dbgshim declined runtime #{runtime.Id} (hr={result:x8}).");
-                if (clrDataProcessInterface != IntPtr.Zero)
+                ClrDebuggingVersion maxDebuggerSupportedVersion = new()
                 {
-                    COMHelper.Release(clrDataProcessInterface);
-                }
-                dataTarget.ReleaseWithCheck();
-                return result;
-            }
+                    StructVersion = 0,
+                    Major = 4,
+                    Minor = 0,
+                    Build = 0,
+                    Revision = 0,
+                };
 
-            Trace.TraceInformation($"ClrDataProcessActivator: activated IXCLRDataProcess for runtime #{runtime.Id} via dbgshim.");
-            clrDataProcess = new ClrDataProcess(clrDataProcessInterface, dataTarget);
-            return hr;
+                // By passing null for the libraryProvider we are indicating that dbgshim should only evaluate the cDAC creation path.
+                Guid riidProcess = typeof(IXCLRDataProcess).GUID;
+                HResult hr = clrDebugging.OpenVirtualProcess(
+                    runtime.RuntimeModule.ImageBase,
+                    (IntPtr)nativeDataTarget,
+                    libraryProvider: IntPtr.Zero,
+                    maxDebuggerSupportedVersion,
+                    in riidProcess,
+                    out IntPtr clrDataProcessInterface,
+                    out _,
+                    out _);
+
+                if (!hr || clrDataProcessInterface == IntPtr.Zero)
+                {
+                    HResult result = hr ? HResult.E_NOINTERFACE : hr;
+                    Trace.TraceInformation($"ClrDataProcessActivator: dbgshim declined runtime #{runtime.Id} (hr={result:x8}).");
+                    if (clrDataProcessInterface != IntPtr.Zero)
+                    {
+                        COMHelper.Release(clrDataProcessInterface);
+                    }
+                    return result;
+                }
+
+                Trace.TraceInformation($"ClrDataProcessActivator: activated IXCLRDataProcess for runtime #{runtime.Id} via dbgshim.");
+                clrDataProcess = new ClrDataProcess(clrDataProcessInterface);
+                return hr;
+            }
+            finally
+            {
+                ComInterfaceMarshaller<ICLRDataTarget>.Free(nativeDataTarget);
+            }
         }
 
         public int CreateCorDebugProcess(
@@ -122,13 +132,14 @@ namespace SOS.Hosting
                     Revision = 0,
                 };
 
-                CorDebugDataTargetWrapper dataTarget = new(runtime.Services, runtime);
+                DataTargetWrapper dataTarget = new(runtime.Services, runtime);
+                void* nativeDataTarget = ComInterfaceMarshaller<ICorDebugDataTarget>.ConvertToUnmanaged(dataTarget);
                 try
                 {
-                    Guid riidProcess = RuntimeWrapper.IID_ICorDebugProcess;
+                    Guid riidProcess = typeof(ICorDebugProcess).GUID;
                     HResult hr = clrDebugging.OpenVirtualProcess(
                         runtime.RuntimeModule.ImageBase,
-                        dataTarget.ICorDebugDataTarget,
+                        (IntPtr)nativeDataTarget,
                         libraryProvider,
                         maxDebuggerSupportedVersion,
                         in riidProcess,
@@ -152,7 +163,7 @@ namespace SOS.Hosting
                 }
                 finally
                 {
-                    dataTarget.ReleaseWithCheck();
+                    ComInterfaceMarshaller<ICorDebugDataTarget>.Free(nativeDataTarget);
                 }
             }
             finally
@@ -164,12 +175,10 @@ namespace SOS.Hosting
         private sealed class ClrDataProcess : IClrDataProcess
         {
             private IntPtr _interface;
-            private DataTargetWrapper _dataTarget;
 
-            public ClrDataProcess(IntPtr @interface, DataTargetWrapper dataTarget)
+            public ClrDataProcess(IntPtr @interface)
             {
                 _interface = @interface;
-                _dataTarget = dataTarget;
             }
 
             public IntPtr Interface => _interface;
@@ -181,7 +190,6 @@ namespace SOS.Hosting
                 {
                     COMHelper.Release(@interface);
                 }
-                Interlocked.Exchange(ref _dataTarget, null)?.ReleaseWithCheck();
             }
         }
 
