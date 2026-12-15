@@ -28,7 +28,6 @@ namespace SOS.Hosting
     }
 
     [Command(Name = "dumppermissionset", DefaultOptions = "DumpPermissionSet",   Help = "Displays a PermissionSet object (debug build only).")]
-    [Command(Name = "watsonbuckets",     DefaultOptions = "WatsonBuckets",       Help = "Displays the Watson buckets.")]
     public class WindowsSOSCommand : SOSCommandBase
     {
         public WindowsSOSCommand(IServiceProvider services)
