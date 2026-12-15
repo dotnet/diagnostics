@@ -87,7 +87,7 @@ public class ClrmaUnitTests
         host.ServiceManager.RegisterModule(new ClrmaModule());
         ServiceContainer globalServices = host.CreateServiceContainer();
         FakeNativeDebugger nativeDebugger = new();
-        globalServices.AddService<SOS.Hosting.SOSHost.INativeDebugger>(nativeDebugger);
+        globalServices.AddService<SOS.Hosting.ISOSModule>(nativeDebugger);
 
         ICLRManagedAnalysis analysis = new ClrmaManagedAnalysis(host);
         Assert.Equal(E_NOINTERFACE, analysis.AssociateClient(0));
@@ -96,10 +96,10 @@ public class ClrmaUnitTests
         Assert.Equal(2, nativeDebugger.FlushCheckCalls);
     }
 
-    private sealed class FakeNativeDebugger : SOS.Hosting.SOSHost.INativeDebugger
+    private sealed class FakeNativeDebugger : SOS.Hosting.ISOSModule
     {
         public int FlushCheckCalls { get; private set; }
-        public IntPtr GetNativeClient() => IntPtr.Zero;
+        public string SOSPath => string.Empty;
         public void FlushCheck() => FlushCheckCalls++;
     }
 
@@ -403,7 +403,7 @@ public class ClrmaUnitTests
     {
         public int GetLastEventInformation(out DEBUG_EVENT type, out uint processId, out uint threadId, void* extraInformation, uint extraInformationSize, uint* extraInformationUsed, byte* description, uint descriptionSize, uint* descriptionUsed)
         {
-            type = DEBUG_EVENT.BREAKPOINT;
+            type = (DEBUG_EVENT)1;
             processId = 1234;
             threadId = eventThreadIndex;
             return S_OK;
@@ -421,9 +421,9 @@ public class ClrmaUnitTests
         public int Reserved12() => throw new NotImplementedException();
         public int Reserved13() => throw new NotImplementedException();
         public int Reserved14() => throw new NotImplementedException();
-        public int Reserved15() => throw new NotImplementedException();
+        public int OutputVaList(DEBUG_OUTPUT mask, byte* format, IntPtr args) => throw new NotImplementedException();
         public int Reserved16() => throw new NotImplementedException();
-        public int Reserved17() => throw new NotImplementedException();
+        public int ControlledOutputVaList(DEBUG_OUTCTL outputControl, DEBUG_OUTPUT mask, byte* format, IntPtr args) => throw new NotImplementedException();
         public int Reserved18() => throw new NotImplementedException();
         public int Reserved19() => throw new NotImplementedException();
         public int Reserved20() => throw new NotImplementedException();
@@ -437,12 +437,12 @@ public class ClrmaUnitTests
         public int Reserved28() => throw new NotImplementedException();
         public int Reserved29() => throw new NotImplementedException();
         public int Reserved30() => throw new NotImplementedException();
-        public int Reserved31() => throw new NotImplementedException();
+        public int GetStackTrace(ulong frameOffset, ulong stackOffset, ulong instructionOffset, DEBUG_STACK_FRAME* frames, uint framesSize, uint* framesFilled) => throw new NotImplementedException();
         public int Reserved32() => throw new NotImplementedException();
         public int Reserved33() => throw new NotImplementedException();
-        public int Reserved34() => throw new NotImplementedException();
+        public int GetDebuggeeType(out DEBUG_CLASS debugClass, out DEBUG_CLASS_QUALIFIER qualifier) => throw new NotImplementedException();
         public int Reserved35() => throw new NotImplementedException();
-        public int Reserved36() => throw new NotImplementedException();
+        public int GetExecutingProcessorType(out IMAGE_FILE_MACHINE type) => throw new NotImplementedException();
         public int Reserved37() => throw new NotImplementedException();
         public int Reserved38() => throw new NotImplementedException();
         public int Reserved39() => throw new NotImplementedException();
@@ -453,13 +453,13 @@ public class ClrmaUnitTests
         public int Reserved44() => throw new NotImplementedException();
         public int Reserved45() => throw new NotImplementedException();
         public int Reserved46() => throw new NotImplementedException();
-        public int Reserved47() => throw new NotImplementedException();
+        public int GetEffectiveProcessorType(out IMAGE_FILE_MACHINE type) => throw new NotImplementedException();
         public int Reserved48() => throw new NotImplementedException();
-        public int Reserved49() => throw new NotImplementedException();
-        public int Reserved50() => throw new NotImplementedException();
+        public int GetExecutionStatus(out DEBUG_STATUS status) => throw new NotImplementedException();
+        public int SetExecutionStatus(DEBUG_STATUS status) => throw new NotImplementedException();
         public int Reserved51() => throw new NotImplementedException();
         public int Reserved52() => throw new NotImplementedException();
-        public int Reserved53() => throw new NotImplementedException();
+        public int GetEngineOptions(out DEBUG_ENGOPT options) => throw new NotImplementedException();
         public int Reserved54() => throw new NotImplementedException();
         public int Reserved55() => throw new NotImplementedException();
         public int Reserved56() => throw new NotImplementedException();
@@ -469,10 +469,10 @@ public class ClrmaUnitTests
         public int Reserved60() => throw new NotImplementedException();
         public int Reserved61() => throw new NotImplementedException();
         public int Reserved62() => throw new NotImplementedException();
-        public int Execute(DEBUG_OUTCTL outputControl, byte* command, DEBUG_EXECUTE flags) => throw new NotImplementedException();
-        public int Reserved63() => throw new NotImplementedException();
+        public int Evaluate(byte* expression, DEBUG_VALUE_TYPE desiredType, out DEBUG_VALUE value, out uint remainderIndex) => throw new NotImplementedException();
         public int Reserved64() => throw new NotImplementedException();
         public int Reserved65() => throw new NotImplementedException();
+        public int Execute(DEBUG_OUTCTL outputControl, byte* command, DEBUG_EXECUTE flags) => throw new NotImplementedException();
         public int Reserved66() => throw new NotImplementedException();
         public int Reserved67() => throw new NotImplementedException();
         public int Reserved68() => throw new NotImplementedException();
@@ -500,7 +500,7 @@ public class ClrmaUnitTests
         public int SetExceptionFilterParameters(uint count, DEBUG_EXCEPTION_FILTER_PARAMETERS* parameters) => throw new NotImplementedException();
         public int Reserved91() => throw new NotImplementedException();
         public int Reserved92() => throw new NotImplementedException();
-        public int Reserved93() => throw new NotImplementedException();
+        public int WaitForEvent(DEBUG_WAIT flags, uint timeout) => throw new NotImplementedException();
     }
 
     private sealed unsafe class FakeDebugSystemObjects(uint expectedIndex, uint osThreadId) : INativeDebugSystemObjects
@@ -524,11 +524,29 @@ public class ClrmaUnitTests
 
         public int Reserved03() => throw new NotImplementedException();
         public int Reserved04() => throw new NotImplementedException();
-        public int Reserved05() => throw new NotImplementedException();
-        public int Reserved06() => throw new NotImplementedException();
+        public int GetCurrentThreadId(out uint id) => throw new NotImplementedException();
+        public int SetCurrentThreadId(uint id) => throw new NotImplementedException();
         public int Reserved07() => throw new NotImplementedException();
         public int Reserved08() => throw new NotImplementedException();
-        public int Reserved09() => throw new NotImplementedException();
+        public int GetNumberThreads(out uint number) => throw new NotImplementedException();
         public int Reserved10() => throw new NotImplementedException();
+        public int Reserved12() => throw new NotImplementedException();
+        public int Reserved13() => throw new NotImplementedException();
+        public int Reserved14() => throw new NotImplementedException();
+        public int GetCurrentThreadTeb(out ulong offset) => throw new NotImplementedException();
+        public int Reserved16() => throw new NotImplementedException();
+        public int GetCurrentThreadSystemId(out uint sysId) => throw new NotImplementedException();
+        public int GetThreadIdBySystemId(uint sysId, out uint id) => throw new NotImplementedException();
+        public int Reserved19() => throw new NotImplementedException();
+        public int Reserved20() => throw new NotImplementedException();
+        public int Reserved21() => throw new NotImplementedException();
+        public int Reserved22() => throw new NotImplementedException();
+        public int Reserved23() => throw new NotImplementedException();
+        public int Reserved24() => throw new NotImplementedException();
+        public int Reserved25() => throw new NotImplementedException();
+        public int Reserved26() => throw new NotImplementedException();
+        public int GetCurrentProcessSystemId(out uint sysId) => throw new NotImplementedException();
+        public int Reserved28() => throw new NotImplementedException();
+        public int GetCurrentProcessHandle(out ulong handle) => throw new NotImplementedException();
     }
 }
