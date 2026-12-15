@@ -16,6 +16,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)..\cdac\runtime\src\libraries\Common\src\System\HResults.cs" Link="Interop\CDac\HResults.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\Microsoft.Diagnostics.DebugServices\Interop\HResults.Diagnostics.cs" Link="Interop\HResults.Diagnostics.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\Microsoft.Diagnostics.DebugServices\Microsoft.Diagnostics.DebugServices.csproj" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\Microsoft.Diagnostics.DebugServices.Implementation\Microsoft.Diagnostics.DebugServices.Implementation.csproj" />
   </ItemGroup>

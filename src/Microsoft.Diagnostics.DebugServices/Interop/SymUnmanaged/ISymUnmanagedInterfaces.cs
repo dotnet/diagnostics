@@ -11,7 +11,7 @@ namespace Microsoft.Diagnostics.DebugServices.Interop.SymUnmanaged;
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
 [Guid("00000001-0000-0000-C000-000000000046")]
-internal partial interface IClassFactory
+public partial interface IClassFactory
 {
     [PreserveSig]
     int CreateInstance(nint pUnkOuter, in Guid riid, out nint ppvObject);
@@ -22,7 +22,7 @@ internal partial interface IClassFactory
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
 [Guid("AA544D42-28CB-11d3-BD22-0000F80849BD")]
-internal unsafe partial interface ISymUnmanagedBinder
+public unsafe partial interface ISymUnmanagedBinder
 {
     [PreserveSig]
     int GetReaderForFile(nint importer, char* fileName, char* searchPath, out ISymUnmanagedReader? pRetVal);
@@ -33,7 +33,7 @@ internal unsafe partial interface ISymUnmanagedBinder
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
 [Guid("B4CE6286-2A6B-3712-A3B7-1EE1DAD467B5")]
-internal unsafe partial interface ISymUnmanagedReader
+public unsafe partial interface ISymUnmanagedReader
 {
     [PreserveSig]
     int GetDocument(char* url, Guid language, Guid languageVendor, Guid documentType, out nint pRetVal);
@@ -62,7 +62,7 @@ internal unsafe partial interface ISymUnmanagedReader
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
 [Guid("40DE4037-7C81-3E1E-B022-AE1ABFF2CA08")]
-internal unsafe partial interface ISymUnmanagedDocument
+public unsafe partial interface ISymUnmanagedDocument
 {
     [PreserveSig]
     int GetURL(uint cchUrl, out uint pcchUrl, char* szUrl);
@@ -88,7 +88,7 @@ internal unsafe partial interface ISymUnmanagedDocument
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
 [Guid("B62B923C-B500-3158-A543-24F307A8B7E1")]
-internal unsafe partial interface ISymUnmanagedMethod
+public unsafe partial interface ISymUnmanagedMethod
 {
     [PreserveSig]
     int GetToken(out uint pToken);
@@ -123,7 +123,7 @@ internal unsafe partial interface ISymUnmanagedMethod
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
 [Guid("68005D0F-B8E0-3B01-84D5-A11A94154942")]
-internal unsafe partial interface ISymUnmanagedScope
+public unsafe partial interface ISymUnmanagedScope
 {
     [PreserveSig]
     int GetMethod(out ISymUnmanagedMethod? pRetVal);
@@ -149,7 +149,7 @@ internal unsafe partial interface ISymUnmanagedScope
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
 [Guid("9F60EEBE-2D9A-3F7C-BF58-80BC991C60BB")]
-internal unsafe partial interface ISymUnmanagedVariable
+public unsafe partial interface ISymUnmanagedVariable
 {
     [PreserveSig]
     int GetName(uint cchName, out uint pcchName, char* szName);

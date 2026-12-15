@@ -10,7 +10,7 @@ namespace Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 
 [GeneratedComInterface]
 [Guid("A1B8A756-3CB6-4CCB-979F-3DF999673A59")]
-internal unsafe partial interface ICorDebugMutableDataTarget : ICorDebugDataTarget
+public unsafe partial interface ICorDebugMutableDataTarget : ICorDebugDataTarget
 {
     [PreserveSig]
     int WriteVirtual(ulong address, byte* pBuffer, uint bytesRequested);

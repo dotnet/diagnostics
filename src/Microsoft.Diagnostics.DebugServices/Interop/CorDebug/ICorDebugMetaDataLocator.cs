@@ -10,7 +10,7 @@ namespace Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 
 [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]
 [Guid("7cef8ba9-2ef7-42bf-973f-4171474f87d9")]
-internal unsafe partial interface ICorDebugMetaDataLocator
+public unsafe partial interface ICorDebugMetaDataLocator
 {
     [PreserveSig]
     int GetMetaData(string imagePath, uint imageTimestamp, uint imageSize, uint pathBufferSize, uint* pPathBufferSize, char* pPathBuffer);

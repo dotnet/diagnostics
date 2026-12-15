@@ -10,7 +10,7 @@ namespace Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 
 [GeneratedComInterface]
 [Guid("FE06DC28-49FB-4636-A4A3-E80DB4AE116C")]
-internal unsafe partial interface ICorDebugDataTarget
+public unsafe partial interface ICorDebugDataTarget
 {
     [PreserveSig]
     int GetPlatform(int* pTargetPlatform);

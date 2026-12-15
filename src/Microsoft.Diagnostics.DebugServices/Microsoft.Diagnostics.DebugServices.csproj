@@ -17,8 +17,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DbgShim.UnitTests" />
-    <InternalsVisibleTo Include="Microsoft.Diagnostics.Clrma" />
-    <InternalsVisibleTo Include="Microsoft.Diagnostics.DebugServices.Implementation" />
     <InternalsVisibleTo Include="Microsoft.Diagnostics.DebugServices.UnitTests" />
   </ItemGroup>
 

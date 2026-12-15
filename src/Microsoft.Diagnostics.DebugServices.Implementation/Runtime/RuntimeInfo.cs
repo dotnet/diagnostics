@@ -10,7 +10,7 @@ using System.Text;
 namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
-    internal unsafe struct RuntimeInfo
+    public unsafe struct RuntimeInfo
     {
         public const string RUNTIME_INFO_SYMBOL = "DotNetRuntimeInfo";
         public const string RUNTIME_INFO_SIGNATURE = "DotNetRuntimeInfo";

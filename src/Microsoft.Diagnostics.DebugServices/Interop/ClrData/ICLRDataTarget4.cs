@@ -13,7 +13,7 @@ namespace Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 /// </summary>
 [GeneratedComInterface]
 [Guid("E799DC06-E099-4713-BDD9-906D3CC02CF2")]
-internal unsafe partial interface ICLRDataTarget4
+public unsafe partial interface ICLRDataTarget4
 {
     [PreserveSig]
     int VirtualUnwind(uint threadId, uint contextSize, byte* context);

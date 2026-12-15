@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     // Ported from microsoft/clrmd PathUtilities at cba085b49b816c88ea5ca80327c0226ed4141a74.
-    internal static class PathUtilities
+    public static class PathUtilities
     {
         private static readonly char[] s_directorySeparators = ['\\', '/'];
 

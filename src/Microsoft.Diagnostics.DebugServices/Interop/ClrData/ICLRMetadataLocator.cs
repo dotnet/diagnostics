@@ -11,7 +11,7 @@ namespace Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]
 [Guid("aa8fa804-bc05-4642-b2c5-c353ed22fc63")]
-internal unsafe partial interface ICLRMetadataLocator
+public unsafe partial interface ICLRMetadataLocator
 {
     [PreserveSig]
     int GetMetadata(string imagePath, uint imageTimestamp, uint imageSize, Guid* mvid, uint mdRva, uint flags, uint bufferSize, byte* buffer, uint* dataSize);

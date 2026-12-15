@@ -12,7 +12,7 @@ using static Microsoft.Diagnostics.DebugServices.Interop.ComStringHelpers;
 
 namespace Microsoft.Diagnostics.DebugServices.Interop.SymUnmanaged;
 
-internal static unsafe class SymUnmanagedExtensions
+public static unsafe class SymUnmanagedExtensions
 {
     public static bool TryGetMethod(this ISymUnmanagedReader reader, uint token, [NotNullWhen(true)] out ISymUnmanagedMethod? method) =>
         reader.GetMethod(token, out method) >= 0 && method is not null;

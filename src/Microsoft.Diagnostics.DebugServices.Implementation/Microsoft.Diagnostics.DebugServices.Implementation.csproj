@@ -35,9 +35,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DbgShim.UnitTests" />
-    <InternalsVisibleTo Include="Microsoft.Diagnostics.Clrma" />
     <InternalsVisibleTo Include="Microsoft.Diagnostics.DebugServices.UnitTests" />
-    <InternalsVisibleTo Include="Microsoft.Diagnostics.ExtensionCommands" />
   </ItemGroup>
 </Project>
 
