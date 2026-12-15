@@ -97,7 +97,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
         protected void SetContextFlags(uint contextFlags, Span<byte> context)
         {
             Span<byte> threadSpan = context.Slice(_threadService.ContextFlagsOffset, sizeof(uint));
-            MemoryMarshal.Write<uint>(threadSpan, ref contextFlags);
+            MemoryMarshal.Write<uint>(threadSpan, in contextFlags);
         }
 
         public override bool Equals(object obj)

@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO;
-using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.ExtensionCommands;
@@ -71,7 +70,7 @@ namespace SOS.Extensions
         /// <returns>list of output lines</returns>
         public IReadOnlyList<string> ExecuteHostCommand(string commandLine) => DebuggerServices.ExecuteHostCommand(commandLine, DEBUG_OUTPUT.NORMAL | DEBUG_OUTPUT.ERROR);
 
-        protected HostServices(HostType hostType, string extensionPath, ImmutableArray<IDiagnosticsModule> additionalModules)
+        protected HostServices(HostType hostType, string? extensionPath, ImmutableArray<IDiagnosticsModule> additionalModules)
             : base(hostType)
         {
             SOSPath = extensionPath is not null ? Path.GetDirectoryName(extensionPath) : null;
@@ -123,7 +122,7 @@ namespace SOS.Extensions
             }
         }
 
-        protected static ImmutableArray<IDiagnosticsModule> ValidateAdditionalModules(IEnumerable<IDiagnosticsModule> additionalModules)
+        protected static ImmutableArray<IDiagnosticsModule> ValidateAdditionalModules(IEnumerable<IDiagnosticsModule>? additionalModules)
         {
             if (additionalModules is null)
             {
@@ -150,8 +149,6 @@ namespace SOS.Extensions
 
                 // Register the default modules
                 ServiceManager.RegisterModule(new SOSHostingModule());
-                ServiceManager.RegisterModule(new AnalysisModule());
-                ServiceManager.RegisterModule(new ClrmaModule());
 
                 foreach (IDiagnosticsModule module in _additionalModules)
                 {
@@ -272,7 +269,7 @@ namespace SOS.Extensions
             }
         }
 
-        public virtual int DispatchCommand(string commandName, string commandArguments)
+        public virtual int DispatchCommand(string? commandName, string? commandArguments)
         {
             if (string.IsNullOrWhiteSpace(commandName))
             {

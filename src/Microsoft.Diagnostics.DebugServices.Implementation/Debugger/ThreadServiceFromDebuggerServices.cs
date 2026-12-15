@@ -53,12 +53,12 @@ namespace SOS.Extensions
             }
         }
 
-        protected override bool GetThreadContext(uint threadId, uint contextFlags, byte[] context)
+        protected internal override bool GetThreadContext(uint threadId, uint contextFlags, byte[] context)
         {
             return _debuggerServices.GetThreadContext(threadId, contextFlags, context).IsOK;
         }
 
-        protected override ulong GetThreadTeb(uint threadId)
+        protected internal override ulong GetThreadTeb(uint threadId)
         {
             _debuggerServices.GetThreadTeb(threadId, out ulong teb);
             return teb;

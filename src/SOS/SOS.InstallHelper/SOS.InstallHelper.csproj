@@ -12,6 +12,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)..\SOS.Hosting\SOSPackageLayout.cs" Link="SOSPackageLayout.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\Microsoft.Diagnostics.DebugServices.Implementation\Hosting\SOSPackageLayout.cs" Link="SOSPackageLayout.cs" />
   </ItemGroup>
 </Project>

@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFramework>$(NetCoreAppMinTargetFramework)</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <NoWarn>;1591;1701</NoWarn>
+    <NoWarn>$(NoWarn);1573;1591;1701;IDE0060</NoWarn>
+    <!-- Match cDAC's COM pointer warning policy for the linked declarations. -->
+    <NoWarn>$(NoWarn);SYSLIB1054;CA1416;CA2249;CS8500;CS8632;CS8969</NoWarn>
     <Description>Diagnostics debug services</Description>
     <IsPackable>true</IsPackable>
     <PackageTags>Diagnostic</PackageTags>
@@ -11,14 +13,29 @@
     <IncludeSymbols>true</IncludeSymbols>
     <IsShipping>true</IsShipping>
     <IsShippingPackage>false</IsShippingPackage>
+    <CDacSourceRoot>$(MSBuildThisFileDirectory)..\cdac\runtime\src\native\managed\cdac</CDacSourceRoot>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\shared\Compatibility\DynamicallyAccessedMembersAttribute.cs" Link="Compatibility\DynamicallyAccessedMembersAttribute.cs" />
+    <InternalsVisibleTo Include="DbgShim.UnitTests" />
+    <InternalsVisibleTo Include="Microsoft.Diagnostics.Clrma" />
+    <InternalsVisibleTo Include="Microsoft.Diagnostics.DebugServices.Implementation" />
+    <InternalsVisibleTo Include="Microsoft.Diagnostics.DebugServices.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(MicrosoftExtensionsDependencyInjectionAbstractionsVersion)" />
-    <PackageReference Include="System.Collections.Immutable" Version="$(SystemCollectionsImmutableVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Legacy\ISOSDacInterface.cs;
+                      $(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Legacy\IXCLRData.cs;
+                      $(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Legacy\ICLRData.cs;
+                      $(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Legacy\IMetaDataImport.cs;
+                      $(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Legacy\Interop.BOOL.cs;
+                      $(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Legacy\Marshalling\ClrDataAddress.cs;
+                      $(CDacSourceRoot)\Microsoft.Diagnostics.DataContractReader.Legacy\Marshalling\DacComNullableByRef.cs;
+                      $(CDacSourceRoot)\..\..\..\libraries\Common\src\System\HResults.cs"
+             Link="Interop\CDac\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

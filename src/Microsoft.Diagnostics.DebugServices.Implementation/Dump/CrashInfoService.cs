@@ -152,7 +152,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
                     {
                         if (fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                         {
-                            fileName = fileName.Substring(0, fileName.Length - 4) + ".dll"; // look for a dll with the same name
+                            fileName = string.Concat(fileName.AsSpan(0, fileName.Length - 4), ".dll"); // look for a dll with the same name
                         }
                         else
                         {
@@ -307,7 +307,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
                 string valueString = reader.GetString();
                 if (valueString == null ||
                     !valueString.StartsWith("0x") ||
-                    !ulong.TryParse(valueString.Substring(2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out ulong value))
+                    !ulong.TryParse(valueString.AsSpan(2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out ulong value))
                 {
                     throw new JsonException("Invalid hex value");
                 }
@@ -324,7 +324,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
                 string valueString = reader.GetString();
                 if (valueString == null ||
                     !valueString.StartsWith("0x") ||
-                    !uint.TryParse(valueString.Substring(2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out uint value))
+                    !uint.TryParse(valueString.AsSpan(2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out uint value))
                 {
                     throw new JsonException("Invalid hex value");
                 }
@@ -481,10 +481,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
             // Only supports getting the "current" exception or the crash exception.
             if (address != 0)
             {
-                if (address != _exception.Address)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(address));
-                }
+                ArgumentOutOfRangeException.ThrowIfNotEqual(address, _exception.Address);
             }
             return _exception;
         }
@@ -494,10 +491,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
             // Only supports getting the "current" exception or the crash thread's exception
             if (threadId != 0)
             {
-                if (threadId != ThreadId)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(threadId));
-                }
+                ArgumentOutOfRangeException.ThrowIfNotEqual(threadId, ThreadId);
             }
             return _exception;
         }
@@ -507,10 +501,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
             // Only supports getting the "current" exception or the crash thread's exception
             if (threadId != 0)
             {
-                if (threadId != ThreadId)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(threadId));
-                }
+                ArgumentOutOfRangeException.ThrowIfNotEqual(threadId, ThreadId);
             }
 
             if (_exception is null)

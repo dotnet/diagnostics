@@ -6,7 +6,7 @@
 
     <!-- SOS -->
     <ProjectReference Include="SOS/*/*.csproj" />
-    <ProjectReference Update="SOS/SOS.Extensions.NativeAot/SOS.Extensions.NativeAot.csproj"
+    <ProjectReference Update="SOS/SOS.NativeAot/SOS.NativeAot.csproj"
                       ReferenceOutputAssembly="false"
                       Targets="Publish" />
 

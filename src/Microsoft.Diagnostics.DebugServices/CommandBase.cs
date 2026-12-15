@@ -116,7 +116,7 @@ namespace Microsoft.Diagnostics.DebugServices
             if (index >= 0 && index < addressInHexa.Length - 1)
             {
                 // Remove up to one instance of ` since that's what WinDbg adds to its x64 addresses.
-                addressInHexa = addressInHexa.Substring(0, index) + addressInHexa.Substring(index + 1);
+                addressInHexa = string.Concat(addressInHexa.AsSpan(0, index), addressInHexa.AsSpan(index + 1));
             }
 
             return ulong.TryParse(addressInHexa, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out address);

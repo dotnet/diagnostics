@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(SOSNativeAotTargetFramework)</TargetFramework>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(TargetRid)</RuntimeIdentifier>
+    <CrossBuild Condition="'$(CrossBuild)' == '' and '$(CROSSCOMPILE)' == '1'">true</CrossBuild>
+    <!-- Bake the Unix 'lib' prefix into AssemblyName because .NET 10 ILCompiler's _CopyAotSymbols omits NativeBinaryPrefix;
+         disable UseNativeLibPrefix to prevent double-prefixing on .NET 11+. -->
+    <AssemblyName>libsos</AssemblyName>
+    <AssemblyName Condition="'$(TargetOS)' == 'Windows_NT'">sos</AssemblyName>
+    <UseNativeLibPrefix>false</UseNativeLibPrefix>
+    <NativeSymbolExt Condition="'$(TargetOS)' == 'osx'">.dwarf</NativeSymbolExt>
+    <DsymUtilOptions Condition="'$(TargetOS)' == 'osx'">$(DsymUtilOptions) --flat</DsymUtilOptions>
+    <RootNamespace>SOS.NativeAot</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <SelfContained>true</SelfContained>
+    <NativeLib>Shared</NativeLib>
+    <UseNativeAotForComponents>true</UseNativeAotForComponents>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsShipping>true</IsShipping>
+    <IsShippingPackage>false</IsShippingPackage>
+    <IncludeSosNativeAotExports>true</IncludeSosNativeAotExports>
+  </PropertyGroup>
+
+  <Import Project="..\..\Microsoft.Diagnostics.DebugServices.Implementation\Exports\Microsoft.Diagnostics.DebugServices.Implementation.Exports.targets" />
+
+  <ItemGroup>
+    <!-- Do not propagate RuntimeIdentifier to managed dependencies; duplicate graph nodes would race writing the same non-RID build outputs. -->
+    <ProjectReference Include="..\..\Microsoft.Diagnostics.DebugServices.Implementation\Microsoft.Diagnostics.DebugServices.Implementation.csproj" GlobalPropertiesToRemove="RuntimeIdentifier" />
+    <ProjectReference Include="..\..\Microsoft.Diagnostics.ExtensionCommands\Microsoft.Diagnostics.ExtensionCommands.csproj" GlobalPropertiesToRemove="RuntimeIdentifier" />
+    <ProjectReference Include="..\..\Microsoft.Diagnostics.Clrma\Microsoft.Diagnostics.Clrma.csproj" GlobalPropertiesToRemove="RuntimeIdentifier" />
+  </ItemGroup>
+
+  <Import Project="$(RepoRoot)src\cdac\toolAot.targets" />
+
+  <Target Name="InstallNativeAotLibrary" AfterTargets="Publish">
+    <PropertyGroup>
+      <_NativeAotSymbolFile Condition="'$(TargetOS)' == 'Windows_NT'">$(NativeOutputPath)$(AssemblyName).pdb</_NativeAotSymbolFile>
+      <_NativeAotSymbolFile Condition="'$(TargetOS)' != 'Windows_NT'">$(NativeOutputPath)$(AssemblyName)$(NativeBinaryExt)$(NativeSymbolExt)</_NativeAotSymbolFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <NativeAotBinaries Include="$(NativeOutputPath)$(AssemblyName)$(NativeBinaryExt)" />
+      <NativeAotBinaries Include="$(_NativeAotSymbolFile)" Condition="Exists('$(_NativeAotSymbolFile)')" />
+    </ItemGroup>
+    <Error Condition="'@(NativeAotBinaries)' == ''" Text="NativeAOT did not produce the SOS extension in $(NativeOutputPath)." />
+    <Copy SourceFiles="@(NativeAotBinaries)" DestinationFolder="$(ArtifactsBinNativeDir)" SkipUnchangedFiles="false" />
+  </Target>
+</Project>
+
