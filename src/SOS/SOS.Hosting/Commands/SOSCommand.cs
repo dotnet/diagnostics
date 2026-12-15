@@ -9,7 +9,6 @@ using Microsoft.Diagnostics.DebugServices;
 
 namespace SOS.Hosting
 {
-    [Command(Name = "clrma",             DefaultOptions = "clrma",               Hidden = true, Help = "Diagnostic that drives the CLRMA provider used by Watson/!analyze and prints the managed thread and exception analysis. Primarily for validating the CLRMA path; not a general triage command.")]
     [Command(Name = "dbgout",            DefaultOptions = "dbgout",              Help = "Enables/disables (-off) internal SOS logging.")]
     public class SOSCommand : SOSCommandBase
     {

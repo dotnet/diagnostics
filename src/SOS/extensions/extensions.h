@@ -18,6 +18,8 @@ interface IRuntime;
 
 extern BOOL IsHostingInitialized();
 extern HRESULT InitializeHosting();
+extern HRESULT NativeAotClrmaCreateInstance(void** ppCLRMA);
+extern HRESULT NativeAotClrmaReleaseInstance();
 extern bool GetAbsolutePath(const char* path, std::string& absolutePath);
 extern const std::string GetFileName(const std::string& filePath);
 

@@ -30,6 +30,11 @@ namespace SOS.Hosting {
             /// Get the native SOS client for commands (IDebugClient under dbgeng, ILLDBServices under lldb)
             /// </summary>
             public IntPtr GetNativeClient();
+
+            /// <summary>
+            /// Flushes cached target state if the native debugger has resumed since the last stop.
+            /// </summary>
+            public void FlushCheck();
        }
 
         // This is what dbgeng/IDebuggerServices returns for non-PE modules that don't have a timestamp

@@ -31,5 +31,11 @@ namespace SOS.Extensions.NativeAot
                 return Marshal.GetHRForException(ex);
             }
         }
+
+        [UnmanagedCallersOnly(EntryPoint = "CLRMACreateInstance", CallConvs = [typeof(CallConvCdecl)])]
+        private static unsafe int CreateClrmaInstance(void** ppClrma) => HostServices.CreateClrmaInstance(ppClrma);
+
+        [UnmanagedCallersOnly(EntryPoint = "CLRMAReleaseInstance", CallConvs = [typeof(CallConvCdecl)])]
+        private static int ReleaseClrmaInstance() => 0;
     }
 }
