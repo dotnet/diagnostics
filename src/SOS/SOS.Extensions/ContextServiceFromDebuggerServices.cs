@@ -13,9 +13,9 @@ namespace SOS.Extensions
     /// </summary>
     internal sealed class ContextServiceFromDebuggerServices : ContextService
     {
-        private readonly DebuggerServices _debuggerServices;
+        private readonly IDebuggerServices _debuggerServices;
 
-        internal ContextServiceFromDebuggerServices(IHost host, DebuggerServices debuggerServices)
+        internal ContextServiceFromDebuggerServices(IHost host, IDebuggerServices debuggerServices)
             : base(host)
         {
             Debug.Assert(debuggerServices != null);

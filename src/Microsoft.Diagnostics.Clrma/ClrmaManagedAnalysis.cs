@@ -40,7 +40,7 @@ public sealed partial class ClrmaManagedAnalysis : ICLRManagedAnalysis
     int ICLRManagedAnalysis.AssociateClient(nint pUnknown)
     {
         _activeProvider = null;
-        _host.Services.GetService<SOSHost.INativeDebugger>()?.FlushCheck();
+        _host.Services.GetService<ISOSModule>()?.FlushCheck();
 
         ITarget? target = _host.Services.GetService<IContextService>()?.GetCurrentTarget()
             ?? _host.EnumerateTargets().FirstOrDefault();

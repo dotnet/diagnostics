@@ -11,7 +11,7 @@ namespace SOS.Hosting.DbgEng.Interop;
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ComObjectWrapper)]
 [Guid("27fe5639-8407-4f47-8364-ee118fb08ac8")]
-public partial interface INativeDebugClient
+public unsafe partial interface INativeDebugClient
 {
     [PreserveSig] int Reserved03();
     [PreserveSig] int Reserved04();
@@ -29,7 +29,7 @@ public partial interface INativeDebugClient
     [PreserveSig] int Reserved16();
     [PreserveSig] int Reserved17();
     [PreserveSig] int Reserved18();
-    [PreserveSig] int Reserved19();
+    [PreserveSig] int OpenDumpFile(byte* dumpFile);
     [PreserveSig] int Reserved20();
     [PreserveSig] int Reserved21();
     [PreserveSig] int Reserved22();
@@ -43,13 +43,13 @@ public partial interface INativeDebugClient
     [PreserveSig] int CreateClient(out IntPtr client);
     [PreserveSig] int Reserved31();
     [PreserveSig] int Reserved32();
-    [PreserveSig] int Reserved33();
-    [PreserveSig] int Reserved34();
+    [PreserveSig] int GetOutputCallbacks(out IntPtr callbacks);
+    [PreserveSig] int SetOutputCallbacks(IntPtr callbacks);
     [PreserveSig] int Reserved35();
     [PreserveSig] int Reserved36();
     [PreserveSig] int Reserved37();
     [PreserveSig] int Reserved38();
-    [PreserveSig] int Reserved39();
+    [PreserveSig] int GetOutputWidth(out uint columns);
     [PreserveSig] int Reserved40();
     [PreserveSig] int Reserved41();
     [PreserveSig] int Reserved42();
@@ -57,4 +57,5 @@ public partial interface INativeDebugClient
     [PreserveSig] int Reserved44();
     [PreserveSig] int Reserved45();
     [PreserveSig] int SetEventCallbacks(INativeDebugEventCallbacks? callbacks);
+    [PreserveSig] int FlushCallbacks();
 }

@@ -24,9 +24,9 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] int Reserved12();
         [PreserveSig] int Reserved13();
         [PreserveSig] int Reserved14();
-        [PreserveSig] int Reserved15();
+        [PreserveSig] int OutputVaList(DEBUG_OUTPUT mask, byte* format, IntPtr args);
         [PreserveSig] int Reserved16();
-        [PreserveSig] int Reserved17();
+        [PreserveSig] int ControlledOutputVaList(DEBUG_OUTCTL outputControl, DEBUG_OUTPUT mask, byte* format, IntPtr args);
         [PreserveSig] int Reserved18();
         [PreserveSig] int Reserved19();
         [PreserveSig] int Reserved20();
@@ -40,29 +40,39 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] int Reserved28();
         [PreserveSig] int Reserved29();
         [PreserveSig] int Reserved30();
-        [PreserveSig] int Reserved31();
+        [PreserveSig] int GetStackTrace(ulong frameOffset, ulong stackOffset, ulong instructionOffset, DEBUG_STACK_FRAME* frames, uint frameSize, uint* framesFilled);
         [PreserveSig] int Reserved32();
         [PreserveSig] int Reserved33();
-        [PreserveSig] int Reserved34();
+        [PreserveSig] int GetDebuggeeType(out DEBUG_CLASS debugClass, out DEBUG_CLASS_QUALIFIER qualifier);
         [PreserveSig] int Reserved35();
-        [PreserveSig] int Reserved36();
+        [PreserveSig] int GetExecutingProcessorType(out IMAGE_FILE_MACHINE type);
         [PreserveSig] int Reserved37();
         [PreserveSig] int Reserved38();
         [PreserveSig] int Reserved39();
-        [PreserveSig] int Reserved40();
+        [PreserveSig] int GetSystemVersion(
+            out uint platformId,
+            out uint major,
+            out uint minor,
+            byte* servicePackString,
+            int servicePackStringSize,
+            uint* servicePackStringUsed,
+            out uint servicePackNumber,
+            byte* buildString,
+            int buildStringSize,
+            uint* buildStringUsed);
         [PreserveSig] int GetPageSize(out uint size);
         [PreserveSig] int Reserved42();
         [PreserveSig] int Reserved43();
         [PreserveSig] int Reserved44();
         [PreserveSig] int Reserved45();
         [PreserveSig] int Reserved46();
-        [PreserveSig] int Reserved47();
+        [PreserveSig] int GetEffectiveProcessorType(out IMAGE_FILE_MACHINE type);
         [PreserveSig] int Reserved48();
-        [PreserveSig] int Reserved49();
-        [PreserveSig] int Reserved50();
+        [PreserveSig] int GetExecutionStatus(out DEBUG_STATUS status);
+        [PreserveSig] int SetExecutionStatus(DEBUG_STATUS status);
         [PreserveSig] int Reserved51();
         [PreserveSig] int Reserved52();
-        [PreserveSig] int Reserved53();
+        [PreserveSig] int GetEngineOptions(out DEBUG_ENGOPT options);
         [PreserveSig] int Reserved54();
         [PreserveSig] int Reserved55();
         [PreserveSig] int Reserved56();
@@ -72,7 +82,7 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] int Reserved60();
         [PreserveSig] int Reserved61();
         [PreserveSig] int Reserved62();
-        [PreserveSig] int Reserved63();
+        [PreserveSig] int Evaluate(byte* expression, DEBUG_VALUE_TYPE desiredType, out DEBUG_VALUE value, out uint remainderIndex);
         [PreserveSig] int Reserved64();
         [PreserveSig] int Reserved65();
         [PreserveSig] unsafe int Execute(DEBUG_OUTCTL outputControl, byte* command, DEBUG_EXECUTE flags);
@@ -102,7 +112,7 @@ namespace SOS.Hosting.DbgEng.Interop
         [PreserveSig] unsafe int SetExceptionFilterParameters(uint count, DEBUG_EXCEPTION_FILTER_PARAMETERS* parameters);
         [PreserveSig] int Reserved91();
         [PreserveSig] int Reserved92();
-        [PreserveSig] int Reserved93();
+        [PreserveSig] int WaitForEvent(DEBUG_WAIT flags, uint timeout);
         [PreserveSig] unsafe int GetLastEventInformation(
             out DEBUG_EVENT type,
             out uint processId,

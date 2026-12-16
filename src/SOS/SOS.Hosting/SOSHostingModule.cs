@@ -22,12 +22,6 @@ namespace SOS.Hosting
 
             registry.AddService<IHostAssetResolver, HostAssetResolver>(ServiceScope.Global);
             registry.AddService<IClrDataProcessActivator, ClrDataProcessActivator>(ServiceScope.Global);
-            registry.AddServiceFactory<SOSLibrary>(ServiceScope.Global, services => SOSLibrary.TryCreate(
-                services.GetRequiredService<IHost>(),
-                services.GetRequiredService<IHostAssetResolver>(),
-                services.GetService<SOSLibrary.ISOSModule>()));
-            registry.AddService<SOSHost>(ServiceScope.Target);
-            registry.AddService<TargetWrapper>(ServiceScope.Target);
             registry.AddServiceFactory<IClrNotificationService>(ServiceScope.Target, CreateClrNotificationService);
             registry.AddService<RuntimeWrapper>(ServiceScope.Runtime);
             registry.AddService<ManagedSourceLineService>(ServiceScope.Runtime);
@@ -52,7 +46,6 @@ namespace SOS.Hosting
             {
                 return new LldbClrNotificationService(
                     services.GetRequiredService<INativeLldbServices>(),
-                    services.GetService<INativeLldbServices2>(),
                     context);
             }
             return null;
@@ -64,9 +57,6 @@ namespace SOS.Hosting
             {
                 throw new ArgumentNullException(nameof(commandService));
             }
-
-            commandService.AddCommands<SOSCommand>();
-            commandService.AddCommands<WindowsSOSCommand>();
         }
     }
 }

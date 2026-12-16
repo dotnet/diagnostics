@@ -7,14 +7,14 @@ using SOS.Hosting.DbgEng.Interop;
 
 namespace SOS.Extensions
 {
-    internal sealed class DbgEngModuleSymbols
+    internal sealed unsafe class DbgEngModuleSymbols
     {
-        private readonly DebuggerServices.IDebugAdvancedOperations _advanced;
-        private readonly DebuggerServices.IDebugSymbolsOperations _symbols;
+        private readonly INativeDebugAdvanced2 _advanced;
+        private readonly INativeDebugSymbols3 _symbols;
 
         internal DbgEngModuleSymbols(
-            DebuggerServices.IDebugAdvancedOperations advanced,
-            DebuggerServices.IDebugSymbolsOperations symbols)
+            INativeDebugAdvanced2 advanced,
+            INativeDebugSymbols3 symbols)
         {
             _advanced = advanced;
             _symbols = symbols;
@@ -33,7 +33,8 @@ namespace SOS.Extensions
 
             // Displacement may not exactly match the public symbol, but is correct where it matters
             // for our validated use cases.
-            hr = _symbols.GetNameByOffsetWide(address, out ulong offset);
+            ulong offset = 0;
+            hr = _symbols.GetNameByOffsetWide(address, null, 0, null, &offset);
             if (hr != HResult.S_OK || offset > address)
             {
                 return hr != HResult.S_OK ? hr : HResult.E_FAIL;
@@ -58,12 +59,17 @@ namespace SOS.Extensions
             const uint SymTagPublicSymbol = 10;
 
             symbol = null;
+            int size = 0;
             HResult hr = _advanced.GetSymbolInformation(
                 DEBUG_SYMINFO.GET_SYMBOL_NAME_BY_OFFSET_AND_TAG_WIDE,
                 address,
                 SymTagPublicSymbol,
                 null,
-                out int size);
+                0,
+                &size,
+                null,
+                0,
+                null);
             if (hr != HResult.S_OK && hr != HResult.S_FALSE)
             {
                 return hr;
@@ -73,12 +79,19 @@ namespace SOS.Extensions
                 return HResult.E_FAIL;
             }
             byte[] buffer = new byte[size];
-            hr = _advanced.GetSymbolInformation(
-                DEBUG_SYMINFO.GET_SYMBOL_NAME_BY_OFFSET_AND_TAG_WIDE,
-                address,
-                SymTagPublicSymbol,
-                buffer,
-                out size);
+            fixed (byte* bufferPtr = buffer)
+            {
+                hr = _advanced.GetSymbolInformation(
+                    DEBUG_SYMINFO.GET_SYMBOL_NAME_BY_OFFSET_AND_TAG_WIDE,
+                    address,
+                    SymTagPublicSymbol,
+                    bufferPtr,
+                    buffer.Length,
+                    &size,
+                    null,
+                    0,
+                    null);
+            }
             if (hr == HResult.S_OK)
             {
                 symbol = Encoding.Unicode.GetString(buffer, 0, size).TrimEnd('\0');

@@ -21,18 +21,18 @@ namespace SOS.Extensions
         /// <summary>
         /// Build a target instance from IDataReader
         /// </summary>
-        internal TargetFromDebuggerServices(DebuggerServices debuggerServices, IHost host)
+        internal TargetFromDebuggerServices(IDebuggerServices debuggerServices, IHost host)
             : base(host, dumpPath: null)
         {
             Debug.Assert(debuggerServices != null);
 
-            HResult hr = debuggerServices.GetOperatingSystem(out DebuggerServices.OperatingSystem operatingSystem);
+            HResult hr = debuggerServices.GetOperatingSystem(out DebuggerOperatingSystem operatingSystem);
             Debug.Assert(hr == HResult.S_OK);
             OperatingSystem = operatingSystem switch
             {
-                DebuggerServices.OperatingSystem.Windows => OSPlatform.Windows,
-                DebuggerServices.OperatingSystem.Linux => OSPlatform.Linux,
-                DebuggerServices.OperatingSystem.OSX => OSPlatform.OSX,
+                DebuggerOperatingSystem.Windows => OSPlatform.Windows,
+                DebuggerOperatingSystem.Linux => OSPlatform.Linux,
+                DebuggerOperatingSystem.OSX => OSPlatform.OSX,
                 _ => throw new PlatformNotSupportedException($"Operating system not supported: {operatingSystem}"),
             };
 
@@ -114,7 +114,7 @@ namespace SOS.Extensions
             Finished();
         }
 
-        private unsafe ICrashInfoService CreateCrashInfoServiceFromException(IServiceProvider services, DebuggerServices debuggerServices)
+        private unsafe ICrashInfoService CreateCrashInfoServiceFromException(IServiceProvider services, IDebuggerServices debuggerServices)
         {
             // For Linux/OSX dumps loaded under dbgeng the GetLastException API doesn't return the necessary information
             if (Host.HostType == HostType.DbgEng && (OperatingSystem == OSPlatform.Linux || OperatingSystem == OSPlatform.OSX))

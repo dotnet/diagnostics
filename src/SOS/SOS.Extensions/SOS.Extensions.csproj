@@ -11,6 +11,12 @@
   </PropertyGroup>
   
   <ItemGroup>
+    <Compile Remove="Exports\**\*.cs" />
+    <None Include="Exports\ClrmaExports.cs;Exports\DbgEngExports.cs;Exports\LldbExports.cs" Pack="true" PackagePath="buildTransitive\Exports" />
+    <None Include="Exports\SOS.Extensions.Exports.targets" Pack="true" PackagePath="buildTransitive\SOS.Extensions.targets" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Microsoft.Diagnostics.DebugServices.UnitTests" />
     <PackageReference Include="Microsoft.Diagnostics.Runtime" Version="$(MicrosoftDiagnosticsRuntimeVersion)" />
     <PackageReference Include="System.Memory" Version="$(SystemMemoryVersion)" />

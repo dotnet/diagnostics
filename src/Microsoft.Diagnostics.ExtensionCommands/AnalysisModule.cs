@@ -129,6 +129,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
             commandService.AddCommands<ConsoleLoggingCommand>();
             commandService.AddCommands<HelpCommand>();
             commandService.AddCommands<LoggingCommand>();
+            commandService.AddCommands<SettingsCommand>();
             commandService.AddCommands<ModulesCommand>();
             commandService.AddCommands<Microsoft.Diagnostics.Tools.Dump.ReadMemoryCommand>();
             commandService.AddCommands<RegistersCommand>();

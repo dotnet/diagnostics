@@ -159,7 +159,7 @@ public static unsafe partial class ClassicPdbReader
             s_binderLoadAttempted = true;
 
             string? nativeDir = services.GetService<IHostAssetResolver>()?.NativeBinariesDirectory ??
-                services.GetService<SOSLibrary.ISOSModule>()?.SOSPath;
+                services.GetService<ISOSModule>()?.SOSPath;
             if (string.IsNullOrEmpty(nativeDir))
             {
                 return null;

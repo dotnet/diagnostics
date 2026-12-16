@@ -120,6 +120,8 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
 
         public CDacLoadPolicy CDacLoadPolicy { get; set; }
 
+        public bool MinidumpSafeModeEnabled { get; set; }
+
         #endregion
 
         private void CleanupTempDirectory()

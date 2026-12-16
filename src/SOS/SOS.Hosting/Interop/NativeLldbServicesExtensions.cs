@@ -16,7 +16,7 @@ public static unsafe class NativeLldbServicesExtensions
         ulong end = offset;
         disassembly = ReadComUtf8String((count, buffer, needed) =>
         {
-            // Bug in LLDBServices::Disassemble: it writes the machine instruction byte length
+            // Bug in LldbDebuggerServices::Disassemble: it writes the machine instruction byte length
             // into disassemblySize instead of the formatted string length, so pass the full
             // buffer capacity and let ReadComUtf8String scan to the null terminator.
             int hr = lldbServices.Disassemble(offset, flags, (IntPtr)buffer, count, out _, out end);

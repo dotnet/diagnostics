@@ -12,7 +12,7 @@ namespace SOS.Hosting;
 /// <summary>
 /// The host-registered <see cref="IHostAssetResolver"/>. Resolves assets (native binaries, the
 /// bundled cDAC) to the directory the host actually loaded sos from. When a native debugger host
-/// supplies its sos module location (<see cref="SOSLibrary.ISOSModule"/>) that location wins;
+/// supplies its sos module location (<see cref="ISOSModule"/>) that location wins;
 /// otherwise the host loaded sos itself (e.g. dotnet-dump) and the directory comes from this
 /// tool's package layout. Either way the cDAC ships in that same directory.
 /// </summary>
@@ -25,7 +25,7 @@ public sealed class HostAssetResolver : IHostAssetResolver
             throw new ArgumentNullException(nameof(services));
         }
 
-        string nativeBinariesDirectory = services.GetService<SOSLibrary.ISOSModule>()?.SOSPath;
+        string nativeBinariesDirectory = services.GetService<ISOSModule>()?.SOSPath;
         if (string.IsNullOrEmpty(nativeBinariesDirectory))
         {
             nativeBinariesDirectory = SOSPackageLayout.GetNativeBinariesDirectory();

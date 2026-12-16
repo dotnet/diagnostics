@@ -19,10 +19,12 @@ internal sealed class PackagedToolLayout : IToolLayout
         Root = Path.GetFullPath(root);
         string nativeSosName = OperatingSystem.IsWindows() ? "sos.dll" :
             OperatingSystem.IsMacOS() ? "libsosplugin.dylib" : "libsosplugin.so";
-        string nativeAotExtensionsName = OperatingSystem.IsWindows() ? "SOS.Extensions.NativeAot.dll" :
-            OperatingSystem.IsMacOS() ? "SOS.Extensions.NativeAot.dylib" : "SOS.Extensions.NativeAot.so";
         ToolLayout.RequireFile(Path.Combine(SosDirectory, nativeSosName));
-        ToolLayout.RequireFile(Path.Combine(SosDirectory, nativeAotExtensionsName));
+        if (!OperatingSystem.IsWindows())
+        {
+            string nativeAotExtensionsName = OperatingSystem.IsMacOS() ? "libsos.dylib" : "libsos.so";
+            ToolLayout.RequireFile(Path.Combine(SosDirectory, nativeAotExtensionsName));
+        }
         DotNetDump = new(ToolLayout.RequireFile(Path.Combine(Root, "tools", "dotnet-dump" + RepoLayout.ExeSuffix)));
     }
 
