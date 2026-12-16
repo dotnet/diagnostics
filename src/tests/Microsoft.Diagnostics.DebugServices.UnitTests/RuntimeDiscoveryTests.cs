@@ -515,7 +515,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             Assert.Equal(2, shared.EnumerateModules().Count());
 
             ((IDisposable)runtimes[1]).Dispose();
-            Assert.Throws<ObjectDisposedException>(shared.EnumerateModules);
+            Assert.Throws<ObjectDisposedException>(() => shared.EnumerateModules());
             target.Symbols.Verify();
         }
 

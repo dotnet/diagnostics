@@ -9,8 +9,8 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Diagnostics.NETCore.Client;
 using Microsoft.Extensions.Logging;
+using Microsoft.Diagnostics.NETCore.Client;
 using Microsoft.Internal.Common;
 using Microsoft.Internal.Common.Utils;
 

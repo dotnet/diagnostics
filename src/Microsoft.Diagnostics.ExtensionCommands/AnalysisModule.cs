@@ -3,9 +3,9 @@
 
 using System;
 using Microsoft.Diagnostics.DebugServices;
+using Microsoft.FileFormats;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
-using Microsoft.FileFormats;
 
 namespace Microsoft.Diagnostics.ExtensionCommands
 {

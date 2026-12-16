@@ -3,8 +3,8 @@
 
 using System;
 using System.Collections.Generic;
-using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Microsoft.Diagnostics.Runtime.Utilities;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
 namespace Microsoft.Diagnostics.DebugServices.Implementation
 {

@@ -13,11 +13,11 @@ using System.Text;
 using System.Threading;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.DebugServices.Interop;
-using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
-using Microsoft.Diagnostics.Runtime.Utilities;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 namespace Microsoft.Diagnostics.DebugServices.Implementation;
 

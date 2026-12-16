@@ -3,10 +3,10 @@
 
 #nullable enable
 
-using System;
-using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
+using System.Threading;
+using System.Collections.Generic;
+using System;
 
 namespace Microsoft.Diagnostics.Monitoring.EventPipe
 {

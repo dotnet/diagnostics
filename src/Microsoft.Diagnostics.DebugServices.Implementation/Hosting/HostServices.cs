@@ -8,10 +8,10 @@ using System.Diagnostics;
 using System.IO;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
-using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Microsoft.Diagnostics.ExtensionCommands;
 using Microsoft.Diagnostics.Runtime.Utilities;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
 namespace Microsoft.Diagnostics.DebugServices.Implementation
 {

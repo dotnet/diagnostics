@@ -33,13 +33,17 @@ namespace Microsoft.Diagnostics.TestHelpers
         private LoggingListener(ITestOutputHelper output, string name)
             : base(name)
         {
-            _converter = new CharToLineConverter(output.WriteLine);
+            _converter = new CharToLineConverter((text) => {
+                output.WriteLine(text);
+            });
         }
 
         private LoggingListener(string name)
             : base(name)
         {
-            _converter = new CharToLineConverter(Console.WriteLine);
+            _converter = new CharToLineConverter((text) => {
+                Console.WriteLine(text);
+            });
         }
 
         public override void Write(string message)

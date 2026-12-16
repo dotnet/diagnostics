@@ -151,7 +151,7 @@ namespace Microsoft.SymbolStore.SymbolStores
         protected Uri GetRequestUri(string index)
         {
             // Escape everything except the forward slashes (/) in the index
-            index = string.Join("/", index.Split('/').Select(Uri.EscapeDataString));
+            index = string.Join("/", index.Split('/').Select(part => Uri.EscapeDataString(part)));
             if (!Uri.TryCreate(Uri, index, out Uri requestUri))
             {
                 throw new ArgumentException(message: null, paramName: nameof(index));

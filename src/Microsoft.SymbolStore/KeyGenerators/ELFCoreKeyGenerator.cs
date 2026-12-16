@@ -38,7 +38,7 @@ namespace Microsoft.SymbolStore.KeyGenerators
             if (IsValid())
             {
                 KeyGenerator[] generators = _core.LoadedImages
-                    .Select(CreateGenerator)
+                    .Select((ELFLoadedImage loadedImage) => CreateGenerator(loadedImage))
                     .Where((KeyGenerator generator) => generator != null)
                     .ToArray();
 

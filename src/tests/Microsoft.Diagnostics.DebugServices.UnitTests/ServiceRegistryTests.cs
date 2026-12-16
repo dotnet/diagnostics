@@ -7,14 +7,14 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.Clrma;
-using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Microsoft.Diagnostics.ExtensionCommands;
 using Microsoft.Diagnostics.Runtime;
 using Microsoft.FileFormats;
 using Microsoft.FileFormats.ELF;
 using Microsoft.FileFormats.MachO;
+using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests
@@ -272,7 +272,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             TestTarget target = new(host, registerThreads: false);
 
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-                target.Services.GetRequiredService<IDataReader>);
+                () => target.Services.GetRequiredService<IDataReader>());
             Assert.Contains(nameof(IThreadService), exception.Message);
             target.Destroy();
             host.ServiceContainer.DisposeServices();
@@ -362,7 +362,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             Assert.Null(container.GetService<object>());
             Assert.Null(container.GetService<object>());
             Assert.Equal(1, creations);
-            Assert.Contains(nameof(Object), Assert.Throws<DiagnosticsException>(container.GetRequiredService<object>).Message);
+            Assert.Contains(nameof(Object), Assert.Throws<DiagnosticsException>(() => container.GetRequiredService<object>()).Message);
         }
 
         [Fact]
@@ -409,7 +409,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         {
             ServiceManager manager = new();
             IServiceManager services = manager;
-            Assert.Throws<InvalidOperationException>(services.EnumerateProviderFactories<string>);
+            Assert.Throws<InvalidOperationException>(() => services.EnumerateProviderFactories<string>());
             manager.AddProviderFactory<string>(_ => "provider");
             Dependency dependency = new();
             manager.AddProviderFactory<Dependency>(_ => dependency);
@@ -458,7 +458,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         {
             ServiceContainer container = new(null);
             Assert.Null(container.GetService<object>());
-            Assert.Throws<DiagnosticsException>(container.GetRequiredService<object>);
+            Assert.Throws<DiagnosticsException>(() => container.GetRequiredService<object>());
             Assert.Equal("serviceProvider", Assert.Throws<ArgumentNullException>(
                 () => ServiceProviderExtensions.GetRequiredService<object>(null)).ParamName);
         }
@@ -520,7 +520,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             Assert.Equal("registry", Assert.Throws<ArgumentNullException>(
                 () => registry.AddService<IConstructorService, ConstructorService>(ServiceScope.Target)).ParamName);
             Assert.Equal("registry", Assert.Throws<ArgumentNullException>(
-                registry.AddProvider<IConstructorService, ConstructorService>).ParamName);
+                () => registry.AddProvider<IConstructorService, ConstructorService>()).ParamName);
         }
 
         [Fact]

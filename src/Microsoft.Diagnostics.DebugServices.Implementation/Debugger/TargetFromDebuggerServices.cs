@@ -6,9 +6,9 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
-using Microsoft.Diagnostics.Runtime.Utilities;
 using Architecture = System.Runtime.InteropServices.Architecture;
 
 namespace Microsoft.Diagnostics.DebugServices.Implementation
@@ -100,11 +100,11 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
 
             // Add optional crash info service (currently only for Native AOT).
             _serviceContainerFactory.AddServiceFactory<ICrashInfoService>((services) => CreateCrashInfoServiceFromException(services, debuggerServices));
-            OnFlushEvent.Register(FlushService<ICrashInfoService>);
+            OnFlushEvent.Register(() => FlushService<ICrashInfoService>());
 
             // Add the crash info service factory which lookup the DotNetRuntimeDebugHeader from modules
             _serviceContainerFactory.AddServiceFactory<ICrashInfoModuleService>((services) => new CrashInfoModuleService(services));
-            OnFlushEvent.Register(FlushService<ICrashInfoModuleService>);
+            OnFlushEvent.Register(() => FlushService<ICrashInfoModuleService>());
 
             if (Host.HostType == HostType.DbgEng)
             {

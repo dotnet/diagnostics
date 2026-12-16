@@ -2,8 +2,8 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Text;
-using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Microsoft.Diagnostics.Runtime.Utilities;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
 namespace Microsoft.Diagnostics.DebugServices.Implementation
 {

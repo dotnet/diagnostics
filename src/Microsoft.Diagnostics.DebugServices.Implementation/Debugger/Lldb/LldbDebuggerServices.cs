@@ -14,11 +14,11 @@ using System.Text;
 using System.Threading;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.DebugServices.Interop;
-using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
-using Microsoft.Diagnostics.Runtime.Utilities;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
@@ -99,7 +99,7 @@ internal sealed unsafe class LldbDebuggerServices : IDebuggerServices, IThreadSt
 
         byte[] commandBytes = Encoding.ASCII.GetBytes(command + "\0");
         byte[] helpBytes = Encoding.ASCII.GetBytes(help + "\0");
-        IntPtr[] aliasHandles = aliases.Select(Marshal.StringToHGlobalAnsi).ToArray();
+        IntPtr[] aliasHandles = aliases.Select((alias) => Marshal.StringToHGlobalAnsi(alias)).ToArray();
         try
         {
             fixed (byte* commandPtr = commandBytes)

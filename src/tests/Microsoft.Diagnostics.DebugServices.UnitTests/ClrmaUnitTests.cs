@@ -11,8 +11,8 @@ using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.Clrma.Commands;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Microsoft.Diagnostics.Runtime.Utilities;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests;

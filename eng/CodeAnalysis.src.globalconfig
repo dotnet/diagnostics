@@ -1649,7 +1649,7 @@ dotnet_diagnostic.IDE0180.severity = suggestion
 
 # IDE0200: Remove unnecessary lambda expression
 # Disable until we validate that it doesn't allocate per instance.
-dotnet_diagnostic.IDE0200.severity = warning
+dotnet_diagnostic.IDE0200.severity = suggestion
 
 # IDE0210: Use top-level statements
 dotnet_diagnostic.IDE0210.severity = none

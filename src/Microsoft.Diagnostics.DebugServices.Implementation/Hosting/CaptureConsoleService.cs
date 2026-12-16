@@ -12,7 +12,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
         private readonly CharToLineConverter _charToLineConverter;
         private readonly List<string> _builder = new();
 
-        public CaptureConsoleService() => _charToLineConverter = new(_builder.Add);
+        public CaptureConsoleService() => _charToLineConverter = new((line) => _builder.Add(line));
 
         public void Clear() => _builder.Clear();
 

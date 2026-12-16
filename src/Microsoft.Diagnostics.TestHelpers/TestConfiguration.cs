@@ -25,7 +25,7 @@ namespace Microsoft.Diagnostics.TestHelpers
             get { return _instance.Value; }
         }
 
-        private static readonly Lazy<TestRunConfiguration> _instance = new(ParseDefaultConfigFile);
+        private static readonly Lazy<TestRunConfiguration> _instance = new(() => ParseDefaultConfigFile());
 
         private static TestRunConfiguration ParseDefaultConfigFile()
         {
