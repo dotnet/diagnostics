@@ -43,6 +43,15 @@ variables:
     value: Build.Ubuntu.2204.Amd64.Open
   - name: macOSImage
     value: macOS-latest
+  # Workaround for https://github.com/dotnet/arcade/pull/16951:
+  # Arcade release/10.0 sets skipComponentGovernanceDetection at runtime via task.setvariable,
+  # which is too late for the compile-time CG policy decorator, and does not disable CodeQL
+  # auto-injection on public builds. Remove this once we move to a newer version of Arcade that
+  # includes that fix.
+  - name: skipComponentGovernanceDetection
+    value: true
+  - name: Codeql.SkipTaskAutoInjection
+    value: true
 
 # Custom feed and token
 - ${{ if eq(parameters.runtimeFeed, 'custom') }}:

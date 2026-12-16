@@ -228,14 +228,25 @@ public static class SnapshotStore
         ApplyGcType(psi, gcType);
         ApplyTargetEnvironment(psi, target);
 
-        using Process process = Process.Start(psi)
-            ?? throw new InvalidOperationException("Failed to launch target");
-        string stdout = process.StandardOutput.ReadToEnd();
-        string stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-
-        if (!File.Exists(dumpPath))
+        const int maxAttempts = 3;
+        for (int attempt = 1; ; attempt++)
         {
+            using Process process = Process.Start(psi)
+                ?? throw new InvalidOperationException("Failed to launch target");
+            string stdout = process.StandardOutput.ReadToEnd();
+            string stderr = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+
+            if (File.Exists(dumpPath))
+            {
+                return;
+            }
+
+            if (attempt < maxAttempts && IsTransientCreatedumpThreadSuspendFailure(OperatingSystem.IsLinux(), stdout, stderr))
+            {
+                continue;
+            }
+
             SkipKnownCreatedumpPermissionFailure(
                 coreVersion,
                 RuntimeInformation.ProcessArchitecture,
@@ -248,6 +259,26 @@ public static class SnapshotStore
                 $"stdout:\n{stdout}\n" +
                 $"stderr:\n{stderr}");
         }
+    }
+
+    internal static bool IsTransientCreatedumpThreadSuspendFailure(
+        bool isLinux,
+        string stdout,
+        string stderr)
+    {
+        if (!isLinux)
+        {
+            return false;
+        }
+
+        // On Linux, createdump can race with a short-lived non-crashing thread exiting during
+        // startup: ptrace(PTRACE_ATTACH, tid) returns ESRCH (unhandled on .NET 8) or EPERM for
+        // zombie/exiting threads (unhandled on .NET 10/11).
+        string output = stdout + "\n" + stderr;
+        return output.Contains("Problem suspending thread", StringComparison.Ordinal) &&
+            output.Contains("ptrace(ATTACH,", StringComparison.Ordinal) &&
+            (output.Contains("Operation not permitted (1)", StringComparison.Ordinal) ||
+             output.Contains("No such process (3)", StringComparison.Ordinal));
     }
 
     internal static void SkipKnownCreatedumpPermissionFailure(

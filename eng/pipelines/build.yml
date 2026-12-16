@@ -32,7 +32,6 @@ jobs:
       displayName: Build ${{ replace(parameters.platform.name, '_', '-') }} ${{ parameters.platform.arch }} ${{ parameters.configuration }}
     timeoutInMinutes: 180
     enableMicrobuild: true
-    disableComponentGovernance: ${{ and(eq(parameters.testOnly, true), startsWith(parameters.platform.rid, 'linux-musl-')) }}
 
     pool:
       ${{ if eq(parameters.platform.os, 'windows') }}:
@@ -62,6 +61,11 @@ jobs:
       clean: all
 
     variables:
+    - ${{ if and(eq(parameters.testOnly, true), startsWith(parameters.platform.rid, 'linux-musl-')) }}:
+      # Component Detection's glibc binaries cannot run in the Alpine musl test container.
+      # Replaces the deprecated disableComponentGovernance parameter (which Arcade ignores).
+      - name: skipComponentGovernanceDetection
+        value: true
     - ${{ if eq(parameters.testOnly, true) }}:
       - _PhaseName: ${{ parameters.platform.name }}_Test_${{ parameters.platform.arch }}_${{ parameters.configuration }}
     - ${{ else }}:
