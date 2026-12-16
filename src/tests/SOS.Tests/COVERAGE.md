@@ -111,7 +111,7 @@ and selected the first five:
 4. `dumparray-element-count`
 5. `printexception-hresult`
 
-Each mutation was made in `src/SOS/Strike/strike.cpp`, native SOS was rebuilt,
+Each mutation was made in the historical native [`src/SOS/Strike/strike.cpp`](https://github.com/dotnet/diagnostics/blob/6af4ee4ccef5899e38e4a0f522b38ec0c850c612/src/SOS/Strike/strike.cpp), native SOS was rebuilt,
 and the mutated `libsos.dylib` was staged beside the repository-built
 dotnet-dump. Mutations were tested one at a time and restored before the next.
 None is part of the final diff.

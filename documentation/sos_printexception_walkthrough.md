@@ -197,7 +197,7 @@ Make sure that 'Microsoft Symbol Servers' is enabled in VS symbol options and th
 
 ### Setting an initial breakpoint
 
-From the git repo we just synced, open the file src\SOS\Strike\strike.cpp in Visual Studio. Search in the file for a line that looks like `DECLARE_API(PrintException)`. This DECLARE_API macro defines an exported function that gets invoked by windbg when running a command. The !PrintException command will invoke the PrintException exported function. Set a breakpoint on the first line of code in this funtion. At the moment it is this macro INIT_API_PROBE_MANAGED().
+From the git repo we just synced, open the historical native file [src/SOS/Strike/strike.cpp](https://github.com/dotnet/diagnostics/blob/6af4ee4ccef5899e38e4a0f522b38ec0c850c612/src/SOS/Strike/strike.cpp) (removed after SOS migrated to managed NativeAOT). Search in the file for a line that looks like `DECLARE_API(PrintException)`. This DECLARE_API macro defines an exported function that gets invoked by windbg when running a command. The !PrintException command will invoke the PrintException exported function. Set a breakpoint on the first line of code in this funtion. At the moment it is this macro INIT_API_PROBE_MANAGED().
 
 ```
 DECLARE_API(PrintException)
