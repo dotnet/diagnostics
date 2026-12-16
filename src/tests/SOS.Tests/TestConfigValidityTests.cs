@@ -91,6 +91,18 @@ public sealed class TestConfigValidityTests
             CoreVersion.Net8, Architecture.X64, isLinux: true, "unrelated failure", string.Empty);
     }
 
+    [Fact]
+    public void LinuxCreatedumpThreadSuspendRaceIsRetryable()
+    {
+        const string eperm = "Problem suspending thread: ptrace(ATTACH, 3543) FAILED Operation not permitted (1)";
+        const string esrch = "Problem suspending threads: ptrace(ATTACH, 3426) FAILED No such process (3)";
+
+        Assert.True(SnapshotStore.IsTransientCreatedumpThreadSuspendFailure(isLinux: true, string.Empty, eperm));
+        Assert.True(SnapshotStore.IsTransientCreatedumpThreadSuspendFailure(isLinux: true, string.Empty, esrch));
+        Assert.False(SnapshotStore.IsTransientCreatedumpThreadSuspendFailure(isLinux: false, string.Empty, eperm));
+        Assert.False(SnapshotStore.IsTransientCreatedumpThreadSuspendFailure(isLinux: true, string.Empty, "unrelated failure"));
+    }
+
     [Theory]
     [InlineData(DumpKind.Heap, "2")]
     [InlineData(DumpKind.Mini, "1")]
