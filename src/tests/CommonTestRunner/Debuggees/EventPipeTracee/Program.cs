@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO.Pipes;
@@ -61,6 +62,17 @@ namespace EventPipeTracee
             ILogger customCategoryLogger = loggerFactory.CreateLogger(loggerCategory);
             ILogger appCategoryLogger = loggerFactory.CreateLogger(AppLoggerCategoryName);
 
+            // Workaround for https://github.com/dotnet/runtime/issues/119014 and #126591 on .NET 10:
+            // Pre-initialize ArrayPoolEventSource and Meter instruments before connecting to the pipe
+            // so EventPipe enabling System.Diagnostics.Metrics cannot deadlock on EventListenersLock
+            // against concurrent static initialization on a ThreadPool thread.
+            char[] warmupBuffer = ArrayPool<char>.Shared.Rent(16);
+            ArrayPool<char>.Shared.Return(warmupBuffer);
+            using CustomMetrics metrics = diagMetrics ? new CustomMetrics() : null;
+#if NET8_0_OR_GREATER
+            using DuplicateNameMetrics dupMetrics = duplicateNameMetrics ? new DuplicateNameMetrics() : null;
+#endif
+
             // Signal that the tracee has started
             Console.WriteLine($"{pid} EventPipeTracee: connecting to pipe");
             Console.Out.Flush();
@@ -91,11 +103,6 @@ namespace EventPipeTracee
             if (diagMetrics || duplicateNameMetrics)
             {
                 _ = Task.Run(async () => {
-
-                    using CustomMetrics metrics = diagMetrics ? new CustomMetrics() : null;
-#if NET8_0_OR_GREATER
-                    using DuplicateNameMetrics dupMetrics = duplicateNameMetrics ? new DuplicateNameMetrics() : null;
-#endif
                     // Recording a single value appeared to cause test flakiness due to a race
                     // condition with the timing of when dotnet-counters starts collecting and
                     // when these values are published. Publishing values repeatedly bypasses this problem.
