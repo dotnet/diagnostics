@@ -7,9 +7,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 using Microsoft.Diagnostics.Runtime.Utilities;
-using SOS.Extensions;
-using SOS.Hosting;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests
@@ -428,3 +427,4 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         }
     }
 }
+

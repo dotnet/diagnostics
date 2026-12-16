@@ -4,7 +4,10 @@
 #nullable enable
 using System.Reflection.Metadata;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using SOS.Hosting.Interop;
+using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 

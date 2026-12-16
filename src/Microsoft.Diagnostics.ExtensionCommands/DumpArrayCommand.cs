@@ -8,7 +8,8 @@ using System.Globalization;
 using Microsoft.Diagnostics.DataContractReader.Contracts;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 

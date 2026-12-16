@@ -64,18 +64,18 @@ namespace Microsoft.Diagnostics.DebugServices
                 {
                     case 1:
                         byte byteValue = (byte)value;
-                        MemoryMarshal.Write<byte>(threadSpan, ref byteValue);
+                        MemoryMarshal.Write<byte>(threadSpan, in byteValue);
                         return true;
                     case 2:
                         ushort ushortValue = (ushort)value;
-                        MemoryMarshal.Write<ushort>(threadSpan, ref ushortValue);
+                        MemoryMarshal.Write<ushort>(threadSpan, in ushortValue);
                         return true;
                     case 4:
                         uint uintValue = (uint)value;
-                        MemoryMarshal.Write<uint>(threadSpan, ref uintValue);
+                        MemoryMarshal.Write<uint>(threadSpan, in uintValue);
                         return true;
                     case 8:
-                        MemoryMarshal.Write<ulong>(threadSpan, ref value);
+                        MemoryMarshal.Write<ulong>(threadSpan, in value);
                         return true;
                     default:
                         Trace.TraceError($"SetRegisterValue: {info.RegisterName} invalid size {info.RegisterSize}");

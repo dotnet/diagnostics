@@ -20,7 +20,7 @@ using Microsoft.SymbolStore;
 using Microsoft.SymbolStore.KeyGenerators;
 using Xunit;
 
-namespace SOS.Hosting
+namespace Microsoft.Diagnostics.DebugServices.Implementation
 {
     public sealed unsafe class LibraryProviderWrapper : COMCallableIUnknown, IHost
     {

@@ -1,9 +1,9 @@
 <!-- Copyright (c)  Microsoft.  All Rights Reserved.  Licensed under the Apache License, Version 2.0.  See License.txt in the project root for license information. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFramework>$(NetCoreAppMinTargetFramework)</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <NoWarn>;1591;1701</NoWarn>
+    <NoWarn>$(NoWarn);1591;1701</NoWarn>
     <Description>Diagnostics debug services</Description>
     <IsPackable>true</IsPackable>
     <PackageTags>Diagnostic</PackageTags>
@@ -16,15 +16,15 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Diagnostics.Runtime" Version="$(MicrosoftDiagnosticsRuntimeVersion)" />
-    <PackageReference Include="System.Reflection.Metadata" Version="$(SystemReflectionMetadataVersion)" />
     <PackageReference Include="System.CommandLine" Version="$(SystemCommandLineVersion)" />
-    <PackageReference Include="System.Memory" Version="$(SystemMemoryVersion)" />
+    <PackageReference Include="System.Reflection.Metadata" Version="$(SystemReflectionMetadataVersion)" />
     <PackageReference Include="System.Text.Json" Version="$(SystemTextJsonVersion)" />
-    <PackageReference Include="System.Threading.Tasks.Extensions" Version="$(SystemThreadingTasksExtensionsVersion)" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\shared\Compatibility\DynamicallyAccessedMembersAttribute.cs" Link="Compatibility\DynamicallyAccessedMembersAttribute.cs" />
+    <Compile Remove="Exports\**\*.cs" />
+    <None Include="Exports\ClrmaExports.cs;Exports\DbgEngExports.cs;Exports\LldbExports.cs" Pack="true" PackagePath="buildTransitive\Exports" />
+    <None Include="Exports\Microsoft.Diagnostics.DebugServices.Implementation.Exports.targets" Pack="true" PackagePath="buildTransitive\Microsoft.Diagnostics.DebugServices.Implementation.targets" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,6 +33,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="DbgShim.UnitTests" />
     <InternalsVisibleTo Include="Microsoft.Diagnostics.DebugServices.UnitTests" />
   </ItemGroup>
 </Project>
+

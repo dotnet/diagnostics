@@ -13,7 +13,7 @@ using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.ExtensionCommands;
 using Microsoft.Diagnostics.Repl;
 using Microsoft.Diagnostics.Runtime;
-using SOS.Hosting;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 
 namespace Microsoft.Diagnostics.Tools.Dump
 {

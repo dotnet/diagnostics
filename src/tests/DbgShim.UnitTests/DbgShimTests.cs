@@ -18,9 +18,10 @@ using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.TestHelpers;
-using SOS.Hosting;
-using SOS.Hosting.Interop;
-using SOS.Hosting.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 using Xunit;
 
 // Newer SDKs flag MemberData(nameof(Configurations)) with this error

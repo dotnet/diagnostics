@@ -6,9 +6,11 @@
 using System;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using SOS.Hosting.Interop;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
-using static SOS.Hosting.Interop.ComStringHelpers;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using static Microsoft.Diagnostics.DebugServices.Interop.ClrData.ClrDataAddressHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ComStringHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 

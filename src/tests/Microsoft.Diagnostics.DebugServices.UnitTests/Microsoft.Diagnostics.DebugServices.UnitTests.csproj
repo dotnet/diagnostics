@@ -15,11 +15,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="$(SrcDir)SOS/SOS.Extensions/Exports/DbgEngExports.cs" LogicalName="DbgEngExports.cs" />
+    <EmbeddedResource Include="$(SrcDir)Microsoft.Diagnostics.DebugServices.Implementation/Exports/DbgEngExports.cs" LogicalName="DbgEngExports.cs" />
+    <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.Clrma/Microsoft.Diagnostics.Clrma.csproj" />
     <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.DebugServices.Implementation/Microsoft.Diagnostics.DebugServices.Implementation.csproj" />
     <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.DebugServices/Microsoft.Diagnostics.DebugServices.csproj" />
+    <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.ExtensionCommands/Microsoft.Diagnostics.ExtensionCommands.csproj" />
     <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.TestHelpers/Microsoft.Diagnostics.TestHelpers.csproj" />
-    <ProjectReference Include="$(SrcDir)SOS/SOS.Extensions/SOS.Extensions.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="$(RunTests) AND '$(OS)' == 'Windows_NT'">
@@ -102,3 +103,4 @@
 
   <Import Project="HelixPayload.targets" />
 </Project>
+

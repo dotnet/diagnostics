@@ -7,13 +7,15 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
+using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.ExtensionCommands;
 using Microsoft.Diagnostics.Runtime;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.TestHelpers;
-using SOS.Extensions;
-using SOS.Hosting;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests
 {
@@ -144,7 +146,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 HostServices.DefaultRetryCount = 5;
 
                 // Initialize the extension host
-                hr = DbgEngHostServices.Initialize(Client, sosPath);
+                hr = DbgEngHostServices.Initialize(Client, sosPath, new IDiagnosticsModule[] { new AnalysisModule(), new ClrmaModule() });
                 if (hr != HResult.S_OK)
                 {
                     throw new DiagnosticsException($"DbgEngHostServices.Initialize({sosPath}) FAILED {hr:X8}");

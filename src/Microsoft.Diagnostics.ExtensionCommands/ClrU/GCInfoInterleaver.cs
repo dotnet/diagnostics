@@ -10,6 +10,7 @@ using System.IO;
 using System.Threading;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 using Microsoft.Diagnostics.ExtensionCommands.Output;
 using Microsoft.Diagnostics.Runtime.Utilities;
 
@@ -49,7 +50,7 @@ internal sealed class GCInfoInterleaver : IDisassemblyInterleaver
             return false;
         }
 
-        ulong gcInfoTargetAddr = SOS.Hosting.Interop.ClrDataAddressHelpers.ToTargetAddress(codeHeader.GCInfo, memory.PointerSize);
+        ulong gcInfoTargetAddr = ClrDataAddressHelpers.ToTargetAddress(codeHeader.GCInfo, memory.PointerSize);
         RawGCInfoDecoder.Dump(buffer, memory, target.Architecture, gcInfoTargetAddr, RawGCInfoDecoder.GetGCInfoVersion(runtimeInfo), printHeader: false);
         interleaver = new GCInfoInterleaver(ParseLines(writer.ToString()));
         return true;

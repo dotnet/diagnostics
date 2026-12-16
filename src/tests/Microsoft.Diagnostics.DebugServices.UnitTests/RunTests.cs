@@ -11,7 +11,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.TestHelpers;
-using SOS.Extensions;
 using Xunit;
 using Xunit.Sdk;
 

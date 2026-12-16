@@ -9,7 +9,7 @@ using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using static System.HResults;
-using static SOS.Hosting.Interop.ClrDataAddressHelpers;
+using static Microsoft.Diagnostics.DebugServices.Interop.ClrData.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.Clrma.Dac;
 
