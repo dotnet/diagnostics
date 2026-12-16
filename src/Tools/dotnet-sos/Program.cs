@@ -67,7 +67,7 @@ namespace Microsoft.Diagnostics.Tools.SOS
         {
             try
             {
-                InstallHelper sosInstaller = new((message) => stdOut.WriteLine(message), architecture);
+                InstallHelper sosInstaller = new(stdOut.WriteLine, architecture);
                 if (install)
                 {
                     sosInstaller.Install();

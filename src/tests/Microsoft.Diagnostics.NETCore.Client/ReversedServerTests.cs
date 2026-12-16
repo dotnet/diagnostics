@@ -118,7 +118,7 @@ namespace Microsoft.Diagnostics.NETCore.Client
                 // Create file to simulate that the socket is already created.
                 File.Create(transportName).Dispose();
 
-                SocketException ex = Assert.Throws<SocketException>(() => server.Start());
+                SocketException ex = Assert.Throws<SocketException>(server.Start);
 
                 int expectedErrorCode = RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? 48 : 98; // Address already in use
                 Assert.Equal(expectedErrorCode, ex.ErrorCode);

@@ -135,7 +135,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                             $"{{\"version\":\"1.0\",\"runtime_base\":\"0x{runtimeBase:X}\"}}"), services.GetService<IModuleService>())
                         : null;
                 });
-                OnFlushEvent.Register(() => FlushService<ICrashInfoService>());
+                OnFlushEvent.Register(FlushService<ICrashInfoService>);
                 Finished();
             }
         }

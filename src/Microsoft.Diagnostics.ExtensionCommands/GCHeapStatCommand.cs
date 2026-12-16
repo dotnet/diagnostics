@@ -27,7 +27,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
         public override void Invoke()
         {
-            HeapInfo[] heaps = Runtime.Heap.SubHeaps.Select(h => GetHeapInfo(h)).ToArray();
+            HeapInfo[] heaps = Runtime.Heap.SubHeaps.Select(GetHeapInfo).ToArray();
             bool printFrozen = heaps.Any(h => h.Frozen.Committed != 0);
 
             List<Column> formats = new()

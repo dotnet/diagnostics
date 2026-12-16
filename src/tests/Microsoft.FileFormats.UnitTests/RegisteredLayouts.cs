@@ -125,7 +125,7 @@ namespace Microsoft.FileFormats.Tests
             using Stream stream = File.OpenRead("TestBinaries/HelloWorld.exe");
             using PEFile pe = new(new StreamAddressSpace(stream));
             Reader reader = pe.RelativeVirtualAddressReader;
-            Assert.Throws<LayoutException>(() => reader.LayoutManager.GetLayout<RegisteredScenarios.Ordered>());
+            Assert.Throws<LayoutException>(reader.LayoutManager.GetLayout<RegisteredScenarios.Ordered>);
             ulong position = pe.ImageDataDirectory[(int)ImageDirectoryEntry.Debug].VirtualAddress;
             RegisteredScenarios.ReadCustomHeader(reader, position);
         }
@@ -172,9 +172,9 @@ namespace Microsoft.FileFormats.Tests
                 .RegisterTStruct<RegisteredScenarios.Nested>()
                 .RegisterTStruct<RegisteredScenarios.Derived>()
                 .RegisterTStruct<RegisteredScenarios.FixedArray>();
-            Assert.Throws<LayoutException>(() => layouts.GetLayout<RegisteredScenarios.Nested>());
-            Assert.Throws<LayoutException>(() => layouts.GetLayout<RegisteredScenarios.Derived>());
-            Assert.Throws<LayoutException>(() => layouts.GetLayout<RegisteredScenarios.FixedArray>());
+            Assert.Throws<LayoutException>(layouts.GetLayout<RegisteredScenarios.Nested>);
+            Assert.Throws<LayoutException>(layouts.GetLayout<RegisteredScenarios.Derived>);
+            Assert.Throws<LayoutException>(layouts.GetLayout<RegisteredScenarios.FixedArray>);
             layouts.RegisterTStruct<RegisteredScenarios.Ordered>()
                 .RegisterTStruct<RegisteredScenarios.Base>()
                 .RegisterArray<RegisteredScenarios.Ordered>();
@@ -197,8 +197,8 @@ namespace Microsoft.FileFormats.Tests
             existing.RegisterTStruct<RegisteredScenarios.Ordered>();
             Assert.Throws<ArgumentException>(() => existing.RegisterTStruct<RegisteredScenarios.Ordered>());
             layouts.RegisterPointer<Pointer<byte, uint>, byte, uint>();
-            Assert.Throws<ArgumentException>(() => layouts.RegisterPointer<Pointer<byte, uint>, byte, uint>());
-            Assert.Throws<LayoutException>(() => layouts.RegisterPointer<Pointer<byte, short>, byte, short>());
+            Assert.Throws<ArgumentException>(layouts.RegisterPointer<Pointer<byte, uint>, byte, uint>);
+            Assert.Throws<LayoutException>(layouts.RegisterPointer<Pointer<byte, short>, byte, short>);
         }
 
         [Fact]

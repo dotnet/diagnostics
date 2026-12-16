@@ -765,7 +765,7 @@ namespace Microsoft.Diagnostics.DebugServices.Implementation
                     return false;
                 }
                 ELFFileKeyGenerator generator = new(Tracer.Instance, elfFile, fileKey.FullPathName);
-                return generator.GetKeys(KeyTypeFlags.IdentityKey).Any(key => fileKey.Equals(key));
+                return generator.GetKeys(KeyTypeFlags.IdentityKey).Any(fileKey.Equals);
             }
             catch (Exception ex) when (ex is InputParsingException or IOException)
             {

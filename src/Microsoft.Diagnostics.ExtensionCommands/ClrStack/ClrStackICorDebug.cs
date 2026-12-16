@@ -14,11 +14,11 @@ using System.Text;
 using Microsoft.Diagnostics.DataContractReader.Contracts;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Microsoft.Diagnostics.DebugServices.Interop;
 using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.Runtime.Utilities;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands

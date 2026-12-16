@@ -3,8 +3,8 @@
 
 #nullable enable
 
-using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
 
 namespace Microsoft.Diagnostics.Monitoring.EventPipe
 {

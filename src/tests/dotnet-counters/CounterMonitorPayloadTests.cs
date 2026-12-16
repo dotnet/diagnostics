@@ -13,8 +13,8 @@ using CommonTestRunner;
 using Microsoft.Diagnostics.TestHelpers;
 using Microsoft.Diagnostics.Tools.Counters;
 using Xunit;
-using TestRunner = Microsoft.Diagnostics.CommonTestRunner.TestRunner;
 using Constants = DotnetCounters.UnitTests.TestConstants;
+using TestRunner = Microsoft.Diagnostics.CommonTestRunner.TestRunner;
 
 namespace DotnetCounters.UnitTests
 {

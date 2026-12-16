@@ -46,7 +46,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
             if (Live)
             {
-                exceptionObjects = exceptionObjects.Where(obj => LiveObjects.IsLive(obj));
+                exceptionObjects = exceptionObjects.Where(LiveObjects.IsLive);
             }
 
             if (Dead)

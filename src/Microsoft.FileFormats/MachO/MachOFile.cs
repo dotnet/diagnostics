@@ -408,7 +408,7 @@ namespace Microsoft.FileFormats.MachO
 
     public class MachVirtualAddressSpace : PiecewiseAddressSpace
     {
-        public MachVirtualAddressSpace(IEnumerable<MachSegment> segments) : base(segments.Select(s => ToRange(s)).ToArray())
+        public MachVirtualAddressSpace(IEnumerable<MachSegment> segments) : base(segments.Select(ToRange).ToArray())
         {
         }
 

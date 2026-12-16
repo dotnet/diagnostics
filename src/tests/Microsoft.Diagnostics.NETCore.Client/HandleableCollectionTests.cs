@@ -60,7 +60,7 @@ namespace Microsoft.Diagnostics.NETCore.Client
                 () => collection.Add(10));
 
             Assert.Throws<ObjectDisposedException>(
-                () => collection.ClearItems());
+                collection.ClearItems);
 
             Assert.Throws<ObjectDisposedException>(
                 () => collection.Handle(DefaultPositiveVerificationTimeout));

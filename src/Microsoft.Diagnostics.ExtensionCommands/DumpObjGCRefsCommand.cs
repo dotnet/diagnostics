@@ -56,7 +56,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
             Console.WriteLine("GC Refs:");
 
-            Column fieldNameColumn = ColumnKind.Text.GetAppropriateWidth(refs.Select(r => GetFieldName(r)));
+            Column fieldNameColumn = ColumnKind.Text.GetAppropriateWidth(refs.Select(GetFieldName));
             Column offsetName = ColumnKind.HexOffset.GetAppropriateWidth(refs.Select(r => r.Offset));
 
             Table output = new(Console, fieldNameColumn, offsetName, ColumnKind.DumpObj, ColumnKind.TypeName);

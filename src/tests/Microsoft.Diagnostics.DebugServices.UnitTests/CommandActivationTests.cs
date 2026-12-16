@@ -161,7 +161,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         {
             CommandService commands = new();
 
-            Assert.Contains("No command invoke method", Assert.Throws<ArgumentException>(() => commands.AddCommands<MissingInvocationCommand>()).Message);
+            Assert.Contains("No command invoke method", Assert.Throws<ArgumentException>(commands.AddCommands<MissingInvocationCommand>).Message);
         }
 
         [Fact]
@@ -183,7 +183,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         {
             CommandService commands = new();
 
-            Assert.Contains("Multiple CommandInvokeAttribute", Assert.Throws<ArgumentException>(() => commands.AddCommands<MultipleInvocationCommand>()).Message);
+            Assert.Contains("Multiple CommandInvokeAttribute", Assert.Throws<ArgumentException>(commands.AddCommands<MultipleInvocationCommand>).Message);
         }
 
         [Fact]
@@ -197,7 +197,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
         {
             ICommandService commands = null;
 
-            Assert.Equal("commandService", Assert.Throws<ArgumentNullException>(() => commands.AddCommands<CallbackCommand>()).ParamName);
+            Assert.Equal("commandService", Assert.Throws<ArgumentNullException>(commands.AddCommands<CallbackCommand>).ParamName);
         }
 
         [Fact]
@@ -206,11 +206,11 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             CommandService commands = new();
 
             Assert.Contains("must be non-generic and cannot take by-reference or pointer parameters",
-                Assert.Throws<ArgumentException>(() => commands.AddCommands<InvalidInvocationCommand>()).Message);
+                Assert.Throws<ArgumentException>(commands.AddCommands<InvalidInvocationCommand>).Message);
             Assert.Contains("must be non-generic and cannot take by-reference or pointer parameters",
-                Assert.Throws<ArgumentException>(() => commands.AddCommands<InvalidFilterCommand>()).Message);
+                Assert.Throws<ArgumentException>(commands.AddCommands<InvalidFilterCommand>).Message);
             Assert.Contains("must be non-generic and cannot take by-reference or pointer parameters",
-                Assert.Throws<ArgumentException>(() => commands.AddCommands<InvalidHelpCommand>()).Message);
+                Assert.Throws<ArgumentException>(commands.AddCommands<InvalidHelpCommand>).Message);
         }
 
         [Theory]

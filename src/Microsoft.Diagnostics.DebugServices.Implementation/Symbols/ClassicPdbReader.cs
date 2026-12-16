@@ -12,9 +12,9 @@ using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.SymUnmanaged;
 using Microsoft.SymbolStore;
 using Microsoft.SymbolStore.KeyGenerators;
-using Microsoft.Diagnostics.DebugServices.Interop.SymUnmanaged;
 
 namespace Microsoft.Diagnostics.DebugServices.Implementation;
 

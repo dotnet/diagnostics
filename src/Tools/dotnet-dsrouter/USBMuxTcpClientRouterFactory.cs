@@ -512,7 +512,7 @@ namespace Microsoft.Diagnostics.Tools.DiagnosticsServerRouter
 
         private void StartNotificationSubscribeThread()
         {
-            new Thread(new ThreadStart(() => AMDeviceNotificationSubscribeLoop())).Start();
+            new Thread(new ThreadStart(AMDeviceNotificationSubscribeLoop)).Start();
         }
 
         private void StopNotificationSubscribeThread()
