@@ -21,6 +21,16 @@ internal static class SOSTestSkips
             "do not enumerate GCInfo in CodeHeader::EnumMemoryRegions (fixed in .NET 11 by making HEAP2 the default).");
     }
 
+    internal static void SkipUnlessInterpreterTestingEnabled()
+    {
+        Assert.SkipUnless(
+            string.Equals(Environment.GetEnvironmentVariable("SOS_TEST_INTERPRETER"), "true", StringComparison.OrdinalIgnoreCase),
+            "Set SOS_TEST_INTERPRETER=true (requires a CoreCLR build with FEATURE_INTERPRETER) to run interpreter stack tests.");
+        Assert.SkipWhen(
+            RuntimeInformation.ProcessArchitecture == Architecture.X86,
+            "FEATURE_INTERPRETER is not enabled on x86.");
+    }
+
     internal static void SkipMacOsArm64PreNet11LldbDump(TestConfig config)
     {
         Assert.SkipWhen(

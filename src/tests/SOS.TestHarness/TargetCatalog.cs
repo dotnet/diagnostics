@@ -87,6 +87,8 @@ public static class TargetCatalog
     public const string StressLog = "stresslog";
     public const string VarargPInvoke = "varargpinvoke";
     public const string AspWebApp = "aspwebapp";
+    public const string InterpreterStack = "interpreterstack";
+    public const string InterpreterStackInterleaved = "interpreterstackinterleaved";
 
     // --- The one consolidated marker debuggee the harness adds (Phase 4). Every snapshot/oracle/live
     //     scenario is a named stop point on this single program (see SosHarnessScenarios). ---
@@ -234,6 +236,26 @@ public static class TargetCatalog
             // Keep this target self-contained so the SOS Helix payload carries the matching ASP.NET
             // runtime without separately provisioning or versioning Microsoft.AspNetCore.App.
             Flavors: Flavor.SingleFile),
+
+        new TargetDefinition(
+            InterpreterStack,
+            Project: "InterpreterStackTest",
+            StopPoints: new[] { new StopPoint("crash", StopKind.Crash, null) },
+            Flavors: Flavor.Core,
+            EnvironmentVariables: new Dictionary<string, string>
+            {
+                ["DOTNET_Interpreter"] = "InterpTestMethod*",
+            }),
+
+        new TargetDefinition(
+            InterpreterStackInterleaved,
+            Project: "InterpreterStackInterleavedTest",
+            StopPoints: new[] { new StopPoint("crash", StopKind.Crash, null) },
+            Flavors: Flavor.Core,
+            EnvironmentVariables: new Dictionary<string, string>
+            {
+                ["DOTNET_Interpreter"] = "InterpTestMethod*",
+            }),
 
         // The consolidated marker debuggee: each scenario is a NoInlining marker method that calls
         // TestHarness.Stop(name). Ordered so the heap scenario (live/dead objects) is captured before

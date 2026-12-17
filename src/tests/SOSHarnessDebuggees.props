@@ -76,6 +76,14 @@
       <SupportsSingleFile>true</SupportsSingleFile>
       <SupportsFramework>false</SupportsFramework>
     </SOSHarnessDebuggee>
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/InterpreterStackTest/InterpreterStackTest.csproj">
+      <SupportsSingleFile>false</SupportsSingleFile>
+      <SupportsFramework>false</SupportsFramework>
+    </SOSHarnessDebuggee>
+    <SOSHarnessDebuggee Include="$(MSBuildThisFileDirectory)SOS.Tests/Debuggees/InterpreterStackInterleavedTest/InterpreterStackInterleavedTest.csproj">
+      <SupportsSingleFile>false</SupportsSingleFile>
+      <SupportsFramework>false</SupportsFramework>
+    </SOSHarnessDebuggee>
   </ItemGroup>
 
 </Project>
