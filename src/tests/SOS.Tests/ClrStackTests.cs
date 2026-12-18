@@ -41,16 +41,13 @@ public sealed class ClrStackTests
     private static readonly string[] s_ipRegisters = ["rip", "eip", "pc"];
     private static readonly string[] s_spRegisters = ["rsp", "esp", "sp"];
 
-    // The legacy !clrstack -r scripts ran against NestedExceptionTest (StackTests.script),
-    // SymbolTestApp (StackAndOtherTests.script), and WebApp3 (WebApp.script). SymbolTestApp and
-    // WebApp3 are deferred (multi-assembly / ASP.NET+DualRuntimes). Since -r is target-agnostic, we
-    // exercise it over a diverse set of already-ported debuggees with deliberately different stack
-    // shapes / stop kinds, so the SP/IP <-> register invariant is checked across varied frames:
-    //   NestedException        - unhandled exception crash (the real -r debuggee)
-    //   DivZero                - hardware fault (div by zero), deep non-async call chain
-    //   AsyncMain              - async state-machine frames
-    //   DynamicMethod          - a dynamic (IL-emitted) method on the stack
-    //   Scenarios              - snapshot (marker) stop rather than a crash
+    // Exercise !clrstack -r over a diverse set of debuggees with different stack shapes and stop kinds
+    // so the SP/IP <-> register invariant is checked across varied frames:
+    //   NestedException - unhandled exception crash
+    //   DivZero         - hardware fault (div by zero), deep non-async call chain
+    //   AsyncMain       - async state-machine frames
+    //   DynamicMethod   - a dynamic (IL-emitted) method on the stack
+    //   Scenarios       - snapshot (marker) stop rather than a crash
     public static TheoryData<TestConfig> RegistersMatrix { get; }
         = TestMatrices.StackWalk(
             [

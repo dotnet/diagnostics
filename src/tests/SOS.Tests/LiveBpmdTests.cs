@@ -15,6 +15,7 @@ namespace SOS.Tests;
 public sealed class LiveBpmdTests
 {
     public static TheoryData<TestConfig> Matrix => TestConfig.BuildMatrix([TargetCatalog.DivZero], Flavor.AllValid, Host.AllValid, Liveness.Live);
+    public static TheoryData<TestConfig> NoFutureModuleMatrix => TestConfig.BuildMatrix([TargetCatalog.Scenarios], Flavor.Core, Host.AllValid, Liveness.Live);
 
     [SosTheory]
     [MemberData(nameof(Matrix))]
@@ -54,5 +55,53 @@ public sealed class LiveBpmdTests
         target.RunToBreakpoint();
         SosRow firstManagedFrame = target.Clrstack().First(row => !row["InternalFrame"].AsBoolean());
         Assert.Contains("C.DivideByZero", firstManagedFrame["Function"].Value, StringComparison.Ordinal);
+    }
+
+    [SosTheory(SkipTestWithoutData = true)]
+    [MemberData(nameof(NoFutureModuleMatrix))]
+    public async Task RawBpmd_NoFutureModule_DoesNotBreakWhenModuleNotLoaded(TestConfig config)
+    {
+        using LiveTarget target = (LiveTarget)await Targets.GetTargetAsync(config);
+
+        string module = TargetCatalog.Get(TargetCatalog.Scenarios).ModuleFor(config.Flavor);
+        target.Sos($"bpmd -nofuturemodule {module} SosHarnessScenarios.AtHeap");
+
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => target.RunToBreakpoint());
+        Assert.Contains("exited without hitting a breakpoint", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [SosTheory]
+    [MemberData(nameof(Matrix))]
+    public async Task RawBpmd_MethodDesc_IlOffset_And_Clear(TestConfig config)
+    {
+        using LiveTarget target = (LiveTarget)await Targets.GetTargetAsync(config);
+
+        string module = TargetCatalog.Get(TargetCatalog.DivZero).ModuleFor(config.Flavor);
+
+        // Stop at the first C.DivideByZero call (inside F1's try/catch) so C.F2, C.F3, and C.DivideByZero
+        // are all loaded and JIT-compiled before Main calls F2 -> F3 -> DivideByZero a second time.
+        target.Sos($"bpmd {module} C.DivideByZero");
+        target.RunToBreakpoint();
+        target.Sos("clrstack").AssertContains("C.DivideByZero");
+
+        // Clear a single pending breakpoint by ID.
+        target.Sos($"bpmd {module} C.F2");
+        target.Sos("bpmd -clear 1").AssertContains("Cleared");
+
+        // Break by MethodDesc (-md) on the second C.F3 invocation.
+        target.ClearBreakpoints();
+        ulong f3MethodDesc = target.Name2EE($"{module}!C.F3").Single.MethodDesc!.Value;
+        target.Sos($"bpmd -md {f3MethodDesc:x}");
+        target.RunToBreakpoint();
+        target.Sos("clrstack").AssertContains("C.F3");
+
+        // Break at an explicit IL offset on the second C.DivideByZero invocation.
+        target.ClearBreakpoints();
+        ulong divZeroMethodDesc = target.Name2EE($"{module}!C.DivideByZero").Single.MethodDesc!.Value;
+        DumpIlResult il = target.DumpIl(divZeroMethodDesc);
+        int ilOffset = il.Instructions.Count > 1 ? il.Instructions[1].Offset : il.Instructions[0].Offset;
+        target.Sos($"bpmd {module} C.DivideByZero {ilOffset:x}");
+        target.RunToBreakpoint();
+        target.Sos("clrstack").AssertContains("C.DivideByZero");
     }
 }
