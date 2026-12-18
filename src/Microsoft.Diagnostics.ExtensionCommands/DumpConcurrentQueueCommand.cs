@@ -5,67 +5,67 @@ using System;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = "dumpconcurrentqueue", Aliases = new string[] { "dcq" }, Help = "Displays concurrent queue content.")]
+public class DumpConcurrentQueueCommand : ClrMDHelperCommandBase
 {
-    [Command(Name = "dumpconcurrentqueue", Aliases = new string[] { "dcq" }, Help = "Displays concurrent queue content.")]
-    public class DumpConcurrentQueueCommand : ClrMDHelperCommandBase
+    public DumpConcurrentQueueCommand(IServiceProvider services, ClrRuntime runtime = null)
+        : base(services)
     {
-        public DumpConcurrentQueueCommand(IServiceProvider services, ClrRuntime runtime = null)
-            : base(services)
+        Runtime = runtime;
+    }
+
+    [Argument<string>(Help = "The address of a ConcurrentQueue object.")]
+    public string Address { get; set; }
+
+    public ClrRuntime Runtime { get; }
+
+    public override void Invoke()
+    {
+        if (string.IsNullOrEmpty(Address))
         {
-            Runtime = runtime;
+            throw new DiagnosticsException("Missing ConcurrentQueue address...");
         }
 
-        [Argument<string>(Help = "The address of a ConcurrentQueue object.")]
-        public string Address { get; set; }
-
-        public ClrRuntime Runtime { get; }
-
-        public override void Invoke()
+        if (!TryParseAddress(Address, out ulong address))
         {
-            if (string.IsNullOrEmpty(Address))
-            {
-                throw new DiagnosticsException("Missing ConcurrentQueue address...");
-            }
-
-            if (!TryParseAddress(Address, out ulong address))
-            {
-                throw new DiagnosticsException("Hexadecimal address expected...");
-            }
-
-            ClrHeap heap = Runtime.Heap;
-            ClrType type = heap.GetObjectType(address);
-            if (type == null)
-            {
-                throw new DiagnosticsException($"{Address:x16} is not referencing an object...");
-            }
-
-            if (!type.Name.StartsWith("System.Collections.Concurrent.ConcurrentQueue<"))
-            {
-                throw new DiagnosticsException($"{Address:x16} is not a ConcurrentQueue but an instance of {type.Name}...");
-            }
-
-            WriteLine($"{type.Name}");
-            try
-            {
-                int count = 0;
-                foreach (string item in Helper.EnumerateConcurrentQueue(address))
-                {
-                    count++;
-                    WriteLine($"{count,4} - {item}");
-                }
-                WriteLine("---------------------------------------------" + Environment.NewLine + $"{count} items");
-            }
-            catch (Exception x)
-            {
-                WriteLine(x.Message);
-            }
-
-            WriteLine("");
+            throw new DiagnosticsException("Hexadecimal address expected...");
         }
 
-        [HelpInvoke]
-        public static string GetDetailedHelp() =>
+        ClrHeap heap = Runtime.Heap;
+        ClrType type = heap.GetObjectType(address);
+        if (type == null)
+        {
+            throw new DiagnosticsException($"{Address:x16} is not referencing an object...");
+        }
+
+        if (!type.Name.StartsWith("System.Collections.Concurrent.ConcurrentQueue<"))
+        {
+            throw new DiagnosticsException($"{Address:x16} is not a ConcurrentQueue but an instance of {type.Name}...");
+        }
+
+        WriteLine($"{type.Name}");
+        try
+        {
+            int count = 0;
+            foreach (string item in Helper.EnumerateConcurrentQueue(address))
+            {
+                count++;
+                WriteLine($"{count,4} - {item}");
+            }
+            WriteLine("---------------------------------------------" + Environment.NewLine + $"{count} items");
+        }
+        catch (Exception x)
+        {
+            WriteLine(x.Message);
+        }
+
+        WriteLine("");
+    }
+
+    [HelpInvoke]
+    public static string GetDetailedHelp() =>
 @"-------------------------------------------------------------------------------
 DumpConcurrentQueue
 
@@ -92,5 +92,4 @@ System.Collections.Concurrent.ConcurrentQueue<ForDump.ValueType>
    1 - dumparray 202a79334e0
    2 - dumparray 202a7938a88
 ";
-    }
 }

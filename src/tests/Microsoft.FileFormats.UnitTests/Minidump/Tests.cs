@@ -1,11 +1,11 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using Microsoft.FileFormats.PE;
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using Microsoft.FileFormats.PE;
 using TestHelpers;
 using Xunit;
 
@@ -129,14 +129,14 @@ namespace Microsoft.FileFormats.Minidump
         {
             ReadOnlyCollection<MinidumpLoadedImage> images = minidump.LoadedImages;
             ReadOnlyCollection<MinidumpSegment> memory = minidump.Segments;
-            
+
             // Ensure that all of our images actually correspond to memory in the crash dump.  Note that our minidumps used
             // for this test are all full dumps with all memory (including images) in them.
             foreach (var image in images)
             {
                 int count = memory.Where(m => m.VirtualAddress <= image.BaseAddress && image.BaseAddress < m.VirtualAddress + m.Size).Count();
                 Assert.Equal(1, count);
-                
+
                 // Check the start of each image for the PE header 'MZ'
                 byte[] header = minidump.VirtualAddressReader.Read(image.BaseAddress, 2);
                 Assert.Equal((byte)'M', header[0]);

@@ -9,10 +9,10 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.DebugServices.Interop;
 using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using static Microsoft.Diagnostics.DebugServices.Interop.ClrData.ClrDataAddressHelpers;
 
 namespace Microsoft.Diagnostics.DebugServices.Implementation;

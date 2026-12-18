@@ -7,39 +7,38 @@ using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.Runtime;
 using Microsoft.Diagnostics.Runtime.Utilities;
 
-namespace Microsoft.Diagnostics
+namespace Microsoft.Diagnostics;
+
+public unsafe class ICorDebug : CallableCOMWrapper
 {
-    public unsafe class ICorDebug : CallableCOMWrapper
+    private static readonly Guid IID_ICorDebug = new("3d6f5f61-7538-11d3-8d5b-00104b35e7ef");
+
+    private ref readonly ICorDebugVTable VTable => ref Unsafe.AsRef<ICorDebugVTable>(_vtable);
+
+    public static ICorDebug Create(IntPtr punk) => punk != IntPtr.Zero ? new ICorDebug(punk) : null;
+
+    private ICorDebug(IntPtr punk)
+        : base(IID_ICorDebug, punk)
     {
-        private static readonly Guid IID_ICorDebug = new("3d6f5f61-7538-11d3-8d5b-00104b35e7ef");
+        SuppressRelease();
+    }
 
-        private ref readonly ICorDebugVTable VTable => ref Unsafe.AsRef<ICorDebugVTable>(_vtable);
+    public HResult Initialize() => VTable.Initialize(Self);
 
-        public static ICorDebug Create(IntPtr punk) => punk != IntPtr.Zero ? new ICorDebug(punk) : null;
+    public HResult Terminate() => VTable.Terminate(Self);
 
-        private ICorDebug(IntPtr punk)
-            : base(IID_ICorDebug, punk)
-        {
-            SuppressRelease();
-        }
+    public HResult SetManagedHandler(IntPtr managedCallback) => VTable.SetManangedHandler(Self, managedCallback);
 
-        public HResult Initialize() => VTable.Initialize(Self);
+    public HResult DebugActiveProcess(int processId, out IntPtr process) => VTable.DebugActiveProcess(Self, processId, 0, out process);
 
-        public HResult Terminate() => VTable.Terminate(Self);
-
-        public HResult SetManagedHandler(IntPtr managedCallback) => VTable.SetManangedHandler(Self, managedCallback);
-
-        public HResult DebugActiveProcess(int processId, out IntPtr process) => VTable.DebugActiveProcess(Self, processId, 0, out process);
-
-        [StructLayout(LayoutKind.Sequential)]
-        private readonly unsafe struct ICorDebugVTable
-        {
-            public readonly delegate* unmanaged[Stdcall]<IntPtr, int> Initialize;
-            public readonly delegate* unmanaged[Stdcall]<IntPtr, int> Terminate;
-            public readonly delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int> SetManangedHandler;
-            public readonly delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int> SetUnmanangedHandler;
-            public readonly delegate* unmanaged[Stdcall]<IntPtr, int> CreateProcess;
-            public readonly delegate* unmanaged[Stdcall]<IntPtr, int, int, out IntPtr, int> DebugActiveProcess;
-        }
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly unsafe struct ICorDebugVTable
+    {
+        public readonly delegate* unmanaged[Stdcall]<IntPtr, int> Initialize;
+        public readonly delegate* unmanaged[Stdcall]<IntPtr, int> Terminate;
+        public readonly delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int> SetManangedHandler;
+        public readonly delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int> SetUnmanangedHandler;
+        public readonly delegate* unmanaged[Stdcall]<IntPtr, int> CreateProcess;
+        public readonly delegate* unmanaged[Stdcall]<IntPtr, int, int, out IntPtr, int> DebugActiveProcess;
     }
 }

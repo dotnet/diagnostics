@@ -8,44 +8,43 @@ using System.Linq;
 using Microsoft.Diagnostics.Runtime;
 using Microsoft.Diagnostics.Runtime.DataReaders.Implementation;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+/// <summary>
+/// Provides thread and register info and values for the clrmd IDataReader
+/// </summary>
+public class ThreadServiceFromDataReader : ThreadService
 {
-    /// <summary>
-    /// Provides thread and register info and values for the clrmd IDataReader
-    /// </summary>
-    public class ThreadServiceFromDataReader : ThreadService
+    private readonly IDataReader _dataReader;
+    private readonly IThreadReader _threadReader;
+
+    public ThreadServiceFromDataReader(IServiceProvider services, IDataReader dataReader)
+        : base(services)
     {
-        private readonly IDataReader _dataReader;
-        private readonly IThreadReader _threadReader;
+        _dataReader = dataReader;
+        _threadReader = (IThreadReader)dataReader;
+    }
 
-        public ThreadServiceFromDataReader(IServiceProvider services, IDataReader dataReader)
-            : base(services)
-        {
-            _dataReader = dataReader;
-            _threadReader = (IThreadReader)dataReader;
-        }
+    protected override IEnumerable<IThread> GetThreadsInner()
+    {
+        return _threadReader.EnumerateOSThreadIds().Select((uint id, int index) => new Thread(this, index, id)).Cast<IThread>();
+    }
 
-        protected override IEnumerable<IThread> GetThreadsInner()
+    protected internal override bool GetThreadContext(uint threadId, uint contextFlags, byte[] context)
+    {
+        try
         {
-            return _threadReader.EnumerateOSThreadIds().Select((uint id, int index) => new Thread(this, index, id)).Cast<IThread>();
+            return _dataReader.GetThreadContext(threadId, contextFlags, new Span<byte>(context));
         }
+        catch (ClrDiagnosticsException ex)
+        {
+            Trace.TraceError(ex.ToString());
+            return false;
+        }
+    }
 
-        protected internal override bool GetThreadContext(uint threadId, uint contextFlags, byte[] context)
-        {
-            try
-            {
-                return _dataReader.GetThreadContext(threadId, contextFlags, new Span<byte>(context));
-            }
-            catch (ClrDiagnosticsException ex)
-            {
-                Trace.TraceError(ex.ToString());
-                return false;
-            }
-        }
-
-        protected internal override ulong GetThreadTeb(uint threadId)
-        {
-            return _threadReader.GetThreadTeb(threadId);
-        }
+    protected internal override ulong GetThreadTeb(uint threadId)
+    {
+        return _threadReader.GetThreadTeb(threadId);
     }
 }

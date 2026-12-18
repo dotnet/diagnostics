@@ -8,12 +8,12 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using Microsoft.Diagnostics.DebugServices;
-using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
-using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Microsoft.Diagnostics.DebugServices.Interop;
 using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.Runtime.Utilities;
 
 namespace Microsoft.Diagnostics.DebugServices.Implementation;
 

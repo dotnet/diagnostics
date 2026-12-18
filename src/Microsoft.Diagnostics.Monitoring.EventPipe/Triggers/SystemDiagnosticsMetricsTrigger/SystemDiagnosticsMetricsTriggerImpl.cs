@@ -6,74 +6,72 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Diagnostics.Monitoring.EventPipe.Triggers.Shared;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe.Triggers.SystemDiagnosticsMetrics
+namespace Microsoft.Diagnostics.Monitoring.EventPipe.Triggers.SystemDiagnosticsMetrics;
+
+// The core implementation of the SystemDiagnosticsMetrics trigger that processes
+// the trigger settings and evaluates the counter payload. Primary motivation
+// for the implementation is for unit testability separate from TraceEvent.
+internal sealed class SystemDiagnosticsMetricsTriggerImpl
 {
-    // The core implementation of the SystemDiagnosticsMetrics trigger that processes
-    // the trigger settings and evaluates the counter payload. Primary motivation
-    // for the implementation is for unit testability separate from TraceEvent.
-    internal sealed class SystemDiagnosticsMetricsTriggerImpl
+    private readonly long _intervalTicks;
+    private readonly Func<double, bool> _valueFilterDefault;
+    private readonly Func<Dictionary<int, double>, bool> _valueFilterHistogram;
+    private readonly long _windowTicks;
+
+    private long? _latestTicks;
+    private long? _targetTicks;
+
+    public SystemDiagnosticsMetricsTriggerImpl(SystemDiagnosticsMetricsTriggerSettings settings)
     {
-        private readonly long _intervalTicks;
-        private readonly Func<double, bool> _valueFilterDefault;
-        private readonly Func<Dictionary<int, double>, bool> _valueFilterHistogram;
-        private readonly long _windowTicks;
-
-        private long? _latestTicks;
-        private long? _targetTicks;
-
-        public SystemDiagnosticsMetricsTriggerImpl(SystemDiagnosticsMetricsTriggerSettings settings)
+        if (null == settings)
         {
-            if (null == settings)
-            {
-                throw new ArgumentNullException(nameof(settings));
-            }
+            throw new ArgumentNullException(nameof(settings));
+        }
 
-            if (settings.HistogramPercentile.HasValue)
-            {
-                Func<double, bool> evalFunc = null;
-                SharedTriggerImplHelper.SetDefaultValueFilter(ref evalFunc, settings.GreaterThan, settings.LessThan);
+        if (settings.HistogramPercentile.HasValue)
+        {
+            Func<double, bool> evalFunc = null;
+            SharedTriggerImplHelper.SetDefaultValueFilter(ref evalFunc, settings.GreaterThan, settings.LessThan);
 
-                _valueFilterHistogram = histogramValues =>
+            _valueFilterHistogram = histogramValues => {
+                if (!histogramValues.TryGetValue(settings.HistogramPercentile.Value, out double value) || !evalFunc(value))
                 {
-                    if (!histogramValues.TryGetValue(settings.HistogramPercentile.Value, out double value) || !evalFunc(value))
-                    {
-                        return false;
-                    }
+                    return false;
+                }
 
-                    return true;
-                };
-            }
-            else
-            {
-                SharedTriggerImplHelper.SetDefaultValueFilter(ref _valueFilterDefault, settings.GreaterThan, settings.LessThan);
-            }
-
-            SharedTriggerImplHelper.SetIntervalAndWindowTicks(ref _intervalTicks, ref _windowTicks, settings.CounterIntervalSeconds, settings.SlidingWindowDuration.Ticks);
+                return true;
+            };
         }
-
-        public bool HasSatisfiedCondition(ICounterPayload payload)
+        else
         {
-            EventType eventType = payload.EventType;
-
-            if (!eventType.IsValuePublishedEvent())
-            {
-                // not currently logging the error messages
-
-                return false;
-            }
-            else
-            {
-                bool passesValueFilter = (payload is AggregatePercentilePayload aggregatePercentilePayload) ?
-                    _valueFilterHistogram(CreatePayloadDictionary(aggregatePercentilePayload)) :
-                    _valueFilterDefault(payload.Value);
-
-                return SharedTriggerImplHelper.HasSatisfiedCondition(ref _latestTicks, ref _targetTicks, _windowTicks, _intervalTicks, payload, passesValueFilter);
-            }
+            SharedTriggerImplHelper.SetDefaultValueFilter(ref _valueFilterDefault, settings.GreaterThan, settings.LessThan);
         }
 
-        private static Dictionary<int, double> CreatePayloadDictionary(AggregatePercentilePayload aggregatePercentilePayload)
+        SharedTriggerImplHelper.SetIntervalAndWindowTicks(ref _intervalTicks, ref _windowTicks, settings.CounterIntervalSeconds, settings.SlidingWindowDuration.Ticks);
+    }
+
+    public bool HasSatisfiedCondition(ICounterPayload payload)
+    {
+        EventType eventType = payload.EventType;
+
+        if (!eventType.IsValuePublishedEvent())
         {
-            return aggregatePercentilePayload.Quantiles.ToDictionary(keySelector: q => CounterUtilities.CreatePercentile(q.Percentage), elementSelector: q => q.Value);
+            // not currently logging the error messages
+
+            return false;
         }
+        else
+        {
+            bool passesValueFilter = (payload is AggregatePercentilePayload aggregatePercentilePayload) ?
+                _valueFilterHistogram(CreatePayloadDictionary(aggregatePercentilePayload)) :
+                _valueFilterDefault(payload.Value);
+
+            return SharedTriggerImplHelper.HasSatisfiedCondition(ref _latestTicks, ref _targetTicks, _windowTicks, _intervalTicks, payload, passesValueFilter);
+        }
+    }
+
+    private static Dictionary<int, double> CreatePayloadDictionary(AggregatePercentilePayload aggregatePercentilePayload)
+    {
+        return aggregatePercentilePayload.Quantiles.ToDictionary(keySelector: q => CounterUtilities.CreatePercentile(q.Percentage), elementSelector: q => q.Value);
     }
 }

@@ -60,8 +60,7 @@ public static unsafe class CorDebugExtensions
     }
 
     public static string GetName(this ICorDebugModule module) =>
-        ReadComString((count, buffer, needed) =>
-        {
+        ReadComString((count, buffer, needed) => {
             int hr = module.GetName(count, out uint actual, buffer);
             *needed = hr >= 0 ? actual : 0;
             return hr;

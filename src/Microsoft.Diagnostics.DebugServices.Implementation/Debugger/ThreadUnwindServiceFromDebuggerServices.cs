@@ -4,20 +4,19 @@
 using System;
 using Microsoft.Diagnostics.DebugServices;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+internal sealed class ThreadUnwindServiceFromDebuggerServices : IThreadUnwindService
 {
-    internal sealed class ThreadUnwindServiceFromDebuggerServices : IThreadUnwindService
+    private readonly IDebuggerServices _debuggerServices;
+
+    public ThreadUnwindServiceFromDebuggerServices(IDebuggerServices debuggerServices)
     {
-        private readonly IDebuggerServices _debuggerServices;
+        _debuggerServices = debuggerServices;
+    }
 
-        public ThreadUnwindServiceFromDebuggerServices(IDebuggerServices debuggerServices)
-        {
-            _debuggerServices = debuggerServices;
-        }
-
-        public int Unwind(uint threadId, Span<byte> context)
-        {
-            return _debuggerServices.VirtualUnwind(threadId, context);
-        }
+    public int Unwind(uint threadId, Span<byte> context)
+    {
+        return _debuggerServices.VirtualUnwind(threadId, context);
     }
 }

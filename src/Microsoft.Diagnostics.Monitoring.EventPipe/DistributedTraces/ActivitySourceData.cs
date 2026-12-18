@@ -3,19 +3,18 @@
 
 #nullable enable
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
-{
-    internal sealed class ActivitySourceData
-    {
-        public ActivitySourceData(
-            string name,
-            string? version)
-        {
-            Name = name;
-            Version = version;
-        }
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
 
-        public string Name { get; }
-        public string? Version { get; }
+internal sealed class ActivitySourceData
+{
+    public ActivitySourceData(
+        string name,
+        string? version)
+    {
+        Name = name;
+        Version = version;
     }
+
+    public string Name { get; }
+    public string? Version { get; }
 }

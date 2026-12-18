@@ -10,8 +10,8 @@ using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
 
 
 
-namespace Microsoft.Diagnostics.Grape
-{
+namespace Microsoft.Diagnostics.Grape;
+
 	public class EventPipeTraceGenerator
 	{
 		TestRunner _runner;
@@ -57,4 +57,3 @@ namespace Microsoft.Diagnostics.Grape
 		    }
 		}
 	}
-}

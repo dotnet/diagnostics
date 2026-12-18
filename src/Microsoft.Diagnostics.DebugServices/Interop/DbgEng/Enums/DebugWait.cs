@@ -3,11 +3,10 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+
+[Flags]
+public enum DEBUG_WAIT : uint
 {
-    [Flags]
-    public enum DEBUG_WAIT : uint
-    {
-        DEFAULT = 0
-    }
+    DEFAULT = 0
 }

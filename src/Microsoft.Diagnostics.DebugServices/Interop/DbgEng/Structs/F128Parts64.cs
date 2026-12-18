@@ -3,14 +3,13 @@
 
 using System.Runtime.InteropServices;
 
-namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+
+[StructLayout(LayoutKind.Explicit)]
+public struct F128PARTS64
 {
-    [StructLayout(LayoutKind.Explicit)]
-    public struct F128PARTS64
-    {
-        [FieldOffset(0)]
-        public ulong LowPart;
-        [FieldOffset(8)]
-        public ulong HighPart;
-    }
+    [FieldOffset(0)]
+    public ulong LowPart;
+    [FieldOffset(8)]
+    public ulong HighPart;
 }

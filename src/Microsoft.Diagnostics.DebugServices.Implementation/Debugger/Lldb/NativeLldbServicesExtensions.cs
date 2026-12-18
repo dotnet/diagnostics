@@ -14,8 +14,7 @@ public static unsafe class NativeLldbServicesExtensions
     public static bool TryDisassemble(this INativeLldbServices lldbServices, ulong offset, uint flags, [NotNullWhen(true)] out string? disassembly, out ulong endOffset)
     {
         ulong end = offset;
-        disassembly = ReadComUtf8String((count, buffer, needed) =>
-        {
+        disassembly = ReadComUtf8String((count, buffer, needed) => {
             // Bug in LldbDebuggerServices::Disassemble: it writes the machine instruction byte length
             // into disassemblySize instead of the formatted string length, so pass the full
             // buffer capacity and let ReadComUtf8String scan to the null terminator.
@@ -36,8 +35,7 @@ public static unsafe class NativeLldbServicesExtensions
     public static bool TryGetNameByOffset(this INativeLldbServices lldbServices, ulong offset, [NotNullWhen(true)] out string? name, out ulong displacement)
     {
         ulong disp = 0;
-        name = ReadComUtf8String((count, buffer, needed) =>
-        {
+        name = ReadComUtf8String((count, buffer, needed) => {
             int hr = lldbServices.GetNameByOffset(offset, buffer, count, out uint size, out disp);
             *needed = hr >= 0 ? size : 0;
             return hr;

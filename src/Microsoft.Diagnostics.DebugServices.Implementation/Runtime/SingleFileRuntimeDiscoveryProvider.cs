@@ -5,40 +5,39 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+public sealed class SingleFileRuntimeDiscoveryProvider : IRuntimeDescriptionProvider
 {
-    public sealed class SingleFileRuntimeDiscoveryProvider : IRuntimeDescriptionProvider
+    private readonly RuntimeDescriptionBuilder _builder;
+
+    public SingleFileRuntimeDiscoveryProvider(IServiceProvider services)
     {
-        private readonly RuntimeDescriptionBuilder _builder;
+        _builder = new RuntimeDescriptionBuilder(services);
+    }
 
-        public SingleFileRuntimeDiscoveryProvider(IServiceProvider services)
+    public int Priority => -1;
+
+    public bool TryDescribeRuntime(IModule module, out RuntimeDescription description)
+    {
+        description = null;
+        if (module.Target.OperatingSystem == OSPlatform.Windows &&
+            !string.Equals(Path.GetExtension(module.FileName), ".exe", StringComparison.OrdinalIgnoreCase))
         {
-            _builder = new RuntimeDescriptionBuilder(services);
+            return false;
         }
 
-        public int Priority => -1;
-
-        public bool TryDescribeRuntime(IModule module, out RuntimeDescription description)
+        ulong runtimeInfo = RuntimeDescriptionBuilder.GetExportAddress(module, RuntimeInfo.RUNTIME_INFO_SYMBOL);
+        if (runtimeInfo == 0)
         {
-            description = null;
-            if (module.Target.OperatingSystem == OSPlatform.Windows &&
-                !string.Equals(Path.GetExtension(module.FileName), ".exe", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            ulong runtimeInfo = RuntimeDescriptionBuilder.GetExportAddress(module, RuntimeInfo.RUNTIME_INFO_SYMBOL);
-            if (runtimeInfo == 0)
-            {
-                return false;
-            }
-            description = _builder.Create(module, runtimeInfo, RuntimeType.NetCore);
-            if (description is null)
-            {
-                return false;
-            }
-            description.IsSingleFile = true;
-            return true;
+            return false;
         }
+        description = _builder.Create(module, runtimeInfo, RuntimeType.NetCore);
+        if (description is null)
+        {
+            return false;
+        }
+        description.IsSingleFile = true;
+        return true;
     }
 }

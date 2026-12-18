@@ -104,8 +104,7 @@ public sealed class ClrStackLinesTests
             Assert.Equal(plain.Row(i)["Function"].Value, noLines.Row(i)["Function"].Value);
         }
 
-        Assert.All(noLines, r =>
-        {
+        Assert.All(noLines, r => {
             Assert.Empty(r["SourceFile"].Value);
             Assert.Empty(r["LineNumber"].Value);
         });

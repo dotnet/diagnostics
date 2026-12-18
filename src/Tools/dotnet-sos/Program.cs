@@ -8,81 +8,80 @@ using System.IO;
 using System.Runtime.InteropServices;
 using SOS;
 
-namespace Microsoft.Diagnostics.Tools.SOS
+namespace Microsoft.Diagnostics.Tools.SOS;
+
+public class Program
 {
-    public class Program
+    public static int Main(string[] args)
     {
-        public static int Main(string[] args)
+        RootCommand rootCommand = new()
         {
-            RootCommand rootCommand = new()
-            {
-                InstallCommand(),
-                UninstallCommand()
-            };
-            rootCommand.Action = new HelpAction();
+            InstallCommand(),
+            UninstallCommand()
+        };
+        rootCommand.Action = new HelpAction();
 
-            return rootCommand.Parse(args).Invoke();
-        }
+        return rootCommand.Parse(args).Invoke();
+    }
 
-        private static Command InstallCommand()
+    private static Command InstallCommand()
+    {
+        Command installCommand = new(
+            name: "install",
+            description: "Installs SOS and configures LLDB to load it on startup.")
         {
-            Command installCommand = new(
-                name: "install",
-                description: "Installs SOS and configures LLDB to load it on startup.")
-            {
-                ArchitectureOption
-            };
+            ArchitectureOption
+        };
 
-            installCommand.SetAction(parseResult => Invoke(
-                parseResult.Configuration.Output,
-                parseResult.Configuration.Error,
-                architecture: parseResult.GetValue(ArchitectureOption),
-                install: true));
+        installCommand.SetAction(parseResult => Invoke(
+            parseResult.Configuration.Output,
+            parseResult.Configuration.Error,
+            architecture: parseResult.GetValue(ArchitectureOption),
+            install: true));
 
-            return installCommand;
-        }
+        return installCommand;
+    }
 
-        private static readonly Option<Architecture?> ArchitectureOption =
-            new("--architecture", "-a", "--arch")
-            {
-                Description = "The processor architecture to install."
-            };
-
-        private static Command UninstallCommand()
+    private static readonly Option<Architecture?> ArchitectureOption =
+        new("--architecture", "-a", "--arch")
         {
-            Command uninstallCommand = new(
-                name: "uninstall",
-                description: "Uninstalls SOS and reverts any configuration changes to LLDB.");
+            Description = "The processor architecture to install."
+        };
 
-            uninstallCommand.SetAction(parseResult => Invoke(
-                parseResult.Configuration.Output,
-                parseResult.Configuration.Error,
-                architecture: null,
-                install: false));
+    private static Command UninstallCommand()
+    {
+        Command uninstallCommand = new(
+            name: "uninstall",
+            description: "Uninstalls SOS and reverts any configuration changes to LLDB.");
 
-            return uninstallCommand;
-        }
+        uninstallCommand.SetAction(parseResult => Invoke(
+            parseResult.Configuration.Output,
+            parseResult.Configuration.Error,
+            architecture: null,
+            install: false));
 
-        private static int Invoke(TextWriter stdOut, TextWriter stdError, Architecture? architecture, bool install)
+        return uninstallCommand;
+    }
+
+    private static int Invoke(TextWriter stdOut, TextWriter stdError, Architecture? architecture, bool install)
+    {
+        try
         {
-            try
+            InstallHelper sosInstaller = new((message) => stdOut.WriteLine(message), architecture);
+            if (install)
             {
-                InstallHelper sosInstaller = new((message) => stdOut.WriteLine(message), architecture);
-                if (install)
-                {
-                    sosInstaller.Install();
-                }
-                else
-                {
-                    sosInstaller.Uninstall();
-                }
+                sosInstaller.Install();
             }
-            catch (SOSInstallerException ex)
+            else
             {
-                stdError.WriteLine(ex.Message);
-                return 1;
+                sosInstaller.Uninstall();
             }
-            return 0;
         }
+        catch (SOSInstallerException ex)
+        {
+            stdError.WriteLine(ex.Message);
+            return 1;
+        }
+        return 0;
     }
 }

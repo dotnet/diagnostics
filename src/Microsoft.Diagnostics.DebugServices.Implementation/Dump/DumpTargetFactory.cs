@@ -7,44 +7,43 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.Runtime;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+public sealed class DumpTargetFactory(IHost host) : IDumpTargetFactory
 {
-    public sealed class DumpTargetFactory(IHost host) : IDumpTargetFactory
+    private readonly IHost _host = host;
+
+    public ITarget OpenDump(string fileName)
     {
-        private readonly IHost _host = host;
-
-        public ITarget OpenDump(string fileName)
+        DataTarget dataTarget;
+        OSPlatform targetPlatform;
+        try
         {
-            DataTarget dataTarget;
-            OSPlatform targetPlatform;
-            try
-            {
-                fileName = Path.GetFullPath(fileName);
-                dataTarget = DataTarget.LoadDump(fileName);
-                targetPlatform = dataTarget.DataReader.TargetPlatform;
-            }
-            catch (Exception ex)
-            {
-                throw new DiagnosticsException(ex.Message, ex);
-            }
+            fileName = Path.GetFullPath(fileName);
+            dataTarget = DataTarget.LoadDump(fileName);
+            targetPlatform = dataTarget.DataReader.TargetPlatform;
+        }
+        catch (Exception ex)
+        {
+            throw new DiagnosticsException(ex.Message, ex);
+        }
 
-            try
+        try
+        {
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && (targetPlatform != OSPlatform.OSX))
             {
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && (targetPlatform != OSPlatform.OSX))
-                {
-                    throw new NotSupportedException("Analyzing Windows or Linux dumps not supported when running on MacOS");
-                }
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux) && (targetPlatform != OSPlatform.Linux))
-                {
-                    throw new NotSupportedException("Analyzing Windows or MacOS dumps not supported when running on Linux");
-                }
-                return new TargetFromDataReader(dataTarget, targetPlatform, _host, fileName);
+                throw new NotSupportedException("Analyzing Windows or Linux dumps not supported when running on MacOS");
             }
-            catch (Exception)
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux) && (targetPlatform != OSPlatform.Linux))
             {
-                dataTarget.Dispose();
-                throw;
+                throw new NotSupportedException("Analyzing Windows or MacOS dumps not supported when running on Linux");
             }
+            return new TargetFromDataReader(dataTarget, targetPlatform, _host, fileName);
+        }
+        catch (Exception)
+        {
+            dataTarget.Dispose();
+            throw;
         }
     }
 }

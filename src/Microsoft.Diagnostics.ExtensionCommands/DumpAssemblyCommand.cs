@@ -4,10 +4,10 @@
 #nullable enable
 
 using System;
+using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
-using Microsoft.Diagnostics.DataContractReader.Legacy;
 using static Microsoft.Diagnostics.ExtensionCommands.DacCommandHelpers;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;

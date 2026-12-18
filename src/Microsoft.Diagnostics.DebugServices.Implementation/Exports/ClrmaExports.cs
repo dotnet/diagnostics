@@ -11,8 +11,8 @@ using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices;
-using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.Runtime.Utilities;
 
 namespace SOS.NativeAot;
 

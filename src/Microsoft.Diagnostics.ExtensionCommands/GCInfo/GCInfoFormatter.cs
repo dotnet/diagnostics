@@ -165,8 +165,7 @@ internal static class GCInfoFormatter
                 events.Add(new TimelineEvent(gcInfo.X86Transitions[i].CodeOffset, 4, i));
             }
 
-            events.Sort(static (a, b) =>
-            {
+            events.Sort(static (a, b) => {
                 int cmp = a.Offset.CompareTo(b.Offset);
                 if (cmp != 0)
                 {

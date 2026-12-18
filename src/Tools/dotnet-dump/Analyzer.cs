@@ -10,164 +10,163 @@ using System.Threading.Tasks;
 using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Microsoft.Diagnostics.ExtensionCommands;
 using Microsoft.Diagnostics.Repl;
 using Microsoft.Diagnostics.Runtime;
-using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 
-namespace Microsoft.Diagnostics.Tools.Dump
+namespace Microsoft.Diagnostics.Tools.Dump;
+
+public class Analyzer : Host
 {
-    public class Analyzer : Host
+    private readonly ConsoleService _consoleService;
+    private readonly FileLoggingConsoleService _fileLoggingConsoleService;
+    private readonly CommandService _commandService;
+
+    public Analyzer()
+        : base(HostType.DotnetDump)
     {
-        private readonly ConsoleService _consoleService;
-        private readonly FileLoggingConsoleService _fileLoggingConsoleService;
-        private readonly CommandService _commandService;
+        DiagnosticLoggingService.Initialize();
+        DacSignatureVerificationEnabled = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? true : false;
 
-        public Analyzer()
-            : base(HostType.DotnetDump)
+        _consoleService = new ConsoleService();
+        _fileLoggingConsoleService = new FileLoggingConsoleService(_consoleService);
+        DiagnosticLoggingService.Instance.SetConsole(_fileLoggingConsoleService, _fileLoggingConsoleService);
+
+        _commandService = new CommandService();
+    }
+
+    public int Analyze(FileInfo dump_path, string[] command)
+    {
+        _fileLoggingConsoleService.WriteLine($"Loading core dump: {dump_path} ...");
+
+        // Attempt to load the persisted command history
+        string historyFileName = null;
+        try
         {
-            DiagnosticLoggingService.Initialize();
-            DacSignatureVerificationEnabled  = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? true : false;
-
-            _consoleService = new ConsoleService();
-            _fileLoggingConsoleService = new FileLoggingConsoleService(_consoleService);
-            DiagnosticLoggingService.Instance.SetConsole(_fileLoggingConsoleService, _fileLoggingConsoleService);
-
-            _commandService = new CommandService();
+            historyFileName = Path.Combine(Utilities.GetDotNetHomeDirectory(), "dotnet-dump.history");
+            string[] history = File.ReadAllLines(historyFileName);
+            _consoleService.AddCommandHistory(history);
+        }
+        catch (Exception ex) when
+            (ex is IOException
+             or ArgumentNullException
+             or UnauthorizedAccessException
+             or NotSupportedException
+             or SecurityException)
+        {
         }
 
-        public int Analyze(FileInfo dump_path, string[] command)
+        // Register the default modules
+        ServiceManager.RegisterModule(new SOSHostingModule());
+        ServiceManager.RegisterModule(new AnalysisModule());
+        ServiceManager.RegisterModule(new ClrmaModule());
+
+        // Adding service factories is not allowed after this point.
+        ServiceContainer serviceContainer = CreateServiceContainer();
+
+        ServiceManager.RegisterCommands(_commandService);
+
+        // Register host commands last so they take precedence over module commands.
+        _commandService.AddCommands<SOSCommand>();
+        _commandService.AddCommands<ExitCommand>((services) => new ExitCommand(services, _consoleService.Stop));
+
+        // Add all the global services to the global service container.
+        serviceContainer.AddService<IConsoleService>(_fileLoggingConsoleService);
+        serviceContainer.AddService<IConsoleFileLoggingService>(_fileLoggingConsoleService);
+        serviceContainer.AddService<IDiagnosticLoggingService>(DiagnosticLoggingService.Instance);
+        serviceContainer.AddService<ICommandService>(_commandService);
+        serviceContainer.AddService<CommandService>(_commandService);
+
+        DumpTargetFactory dumpTargetFactory = new(this);
+        serviceContainer.AddService<IDumpTargetFactory>(dumpTargetFactory);
+
+        SymbolService symbolService = new(this);
+        serviceContainer.AddService<ISymbolService>(symbolService);
+
+        ContextService contextService = new(this);
+        serviceContainer.AddService<IContextService>(contextService);
+
+        try
         {
-            _fileLoggingConsoleService.WriteLine($"Loading core dump: {dump_path} ...");
+            ITarget target = dumpTargetFactory.OpenDump(dump_path.FullName);
+            contextService.SetCurrentTarget(target);
 
-            // Attempt to load the persisted command history
-            string historyFileName = null;
-            try
+            // Warn if the dump was not collected by createdump (Linux/macOS only)
+            SpecialDiagInfo.WarnIfNotCreatedump(target, _fileLoggingConsoleService);
+
+            // Automatically enable symbol server support, default cache and search for symbols in the dump directory
+            symbolService.AddSymbolServer(retryCount: 3);
+            symbolService.AddCachePath(symbolService.DefaultSymbolCache);
+            symbolService.AddDirectoryPath(Path.GetDirectoryName(dump_path.FullName));
+
+            // Run the commands from the dotnet-dump command line. Any errors/exceptions from the
+            // command execution will be displayed and dotnet-dump exited.
+            if (command != null)
             {
-                historyFileName = Path.Combine(Utilities.GetDotNetHomeDirectory(), "dotnet-dump.history");
-                string[] history = File.ReadAllLines(historyFileName);
-                _consoleService.AddCommandHistory(history);
-            }
-            catch (Exception ex) when
-                (ex is IOException
-                 or ArgumentNullException
-                 or UnauthorizedAccessException
-                 or NotSupportedException
-                 or SecurityException)
-            {
-            }
-
-            // Register the default modules
-            ServiceManager.RegisterModule(new SOSHostingModule());
-            ServiceManager.RegisterModule(new AnalysisModule());
-            ServiceManager.RegisterModule(new ClrmaModule());
-
-            // Adding service factories is not allowed after this point.
-            ServiceContainer serviceContainer = CreateServiceContainer();
-
-            ServiceManager.RegisterCommands(_commandService);
-
-            // Register host commands last so they take precedence over module commands.
-            _commandService.AddCommands<SOSCommand>();
-            _commandService.AddCommands<ExitCommand>((services) => new ExitCommand(services, _consoleService.Stop));
-
-            // Add all the global services to the global service container.
-            serviceContainer.AddService<IConsoleService>(_fileLoggingConsoleService);
-            serviceContainer.AddService<IConsoleFileLoggingService>(_fileLoggingConsoleService);
-            serviceContainer.AddService<IDiagnosticLoggingService>(DiagnosticLoggingService.Instance);
-            serviceContainer.AddService<ICommandService>(_commandService);
-            serviceContainer.AddService<CommandService>(_commandService);
-
-            DumpTargetFactory dumpTargetFactory = new(this);
-            serviceContainer.AddService<IDumpTargetFactory>(dumpTargetFactory);
-
-            SymbolService symbolService = new(this);
-            serviceContainer.AddService<ISymbolService>(symbolService);
-
-            ContextService contextService = new(this);
-            serviceContainer.AddService<IContextService>(contextService);
-
-            try
-            {
-                ITarget target = dumpTargetFactory.OpenDump(dump_path.FullName);
-                contextService.SetCurrentTarget(target);
-
-                // Warn if the dump was not collected by createdump (Linux/macOS only)
-                SpecialDiagInfo.WarnIfNotCreatedump(target, _fileLoggingConsoleService);
-
-                // Automatically enable symbol server support, default cache and search for symbols in the dump directory
-                symbolService.AddSymbolServer(retryCount: 3);
-                symbolService.AddCachePath(symbolService.DefaultSymbolCache);
-                symbolService.AddDirectoryPath(Path.GetDirectoryName(dump_path.FullName));
-
-                // Run the commands from the dotnet-dump command line. Any errors/exceptions from the
-                // command execution will be displayed and dotnet-dump exited.
-                if (command != null)
+                foreach (string commandLine in command)
                 {
-                    foreach (string commandLine in command)
+                    _commandService.Execute(commandLine, contextService.Services);
+                    if (_consoleService.Shutdown)
                     {
-                        _commandService.Execute(commandLine, contextService.Services);
-                        if (_consoleService.Shutdown)
-                        {
-                            break;
-                        }
+                        break;
                     }
                 }
-
-                // Now start the REPL command loop if the console isn't redirected
-                if (!_consoleService.Shutdown && (!Console.IsOutputRedirected || Console.IsInputRedirected))
-                {
-                    // Start interactive command line processing
-                    _fileLoggingConsoleService.WriteLine("Ready to process analysis commands. Type 'help' to list available commands or 'help [command]' to get detailed help on a command.");
-                    _fileLoggingConsoleService.WriteLine("Type 'quit' or 'exit' to exit the session.");
-
-                    _consoleService.Start((string prompt, string commandLine, CancellationToken cancellation) => {
-                        _fileLoggingConsoleService.WriteLine("{0}{1}", prompt, commandLine);
-                        _commandService.Execute(commandLine, contextService.Services);
-                    });
-                }
             }
-            catch (Exception ex) when
-                (ex is ClrDiagnosticsException
-                 or DiagnosticsException
-                 or FileNotFoundException
-                 or DirectoryNotFoundException
-                 or UnauthorizedAccessException
-                 or PlatformNotSupportedException
-                 or InvalidDataException
-                 or InvalidOperationException
-                 or NotSupportedException)
+
+            // Now start the REPL command loop if the console isn't redirected
+            if (!_consoleService.Shutdown && (!Console.IsOutputRedirected || Console.IsInputRedirected))
             {
-                _fileLoggingConsoleService.WriteLineError($"{ex.Message}");
-                return 1;
+                // Start interactive command line processing
+                _fileLoggingConsoleService.WriteLine("Ready to process analysis commands. Type 'help' to list available commands or 'help [command]' to get detailed help on a command.");
+                _fileLoggingConsoleService.WriteLine("Type 'quit' or 'exit' to exit the session.");
+
+                _consoleService.Start((string prompt, string commandLine, CancellationToken cancellation) => {
+                    _fileLoggingConsoleService.WriteLine("{0}{1}", prompt, commandLine);
+                    _commandService.Execute(commandLine, contextService.Services);
+                });
             }
-            finally
-            {
-                DestoryTargets();
-
-                // Persist the current command history
-                if (historyFileName != null)
-                {
-                    try
-                    {
-                        File.WriteAllLines(historyFileName, _consoleService.GetCommandHistory());
-                    }
-                    catch (Exception ex) when
-                        (ex is IOException
-                         or UnauthorizedAccessException
-                         or NotSupportedException
-                         or SecurityException)
-                    {
-                    }
-                }
-
-                // Send shutdown event on exit
-                OnShutdownEvent.Fire();
-
-                // Dispose of the global services
-                serviceContainer.DisposeServices();
-            }
-            return 0;
         }
+        catch (Exception ex) when
+            (ex is ClrDiagnosticsException
+             or DiagnosticsException
+             or FileNotFoundException
+             or DirectoryNotFoundException
+             or UnauthorizedAccessException
+             or PlatformNotSupportedException
+             or InvalidDataException
+             or InvalidOperationException
+             or NotSupportedException)
+        {
+            _fileLoggingConsoleService.WriteLineError($"{ex.Message}");
+            return 1;
+        }
+        finally
+        {
+            DestoryTargets();
+
+            // Persist the current command history
+            if (historyFileName != null)
+            {
+                try
+                {
+                    File.WriteAllLines(historyFileName, _consoleService.GetCommandHistory());
+                }
+                catch (Exception ex) when
+                    (ex is IOException
+                     or UnauthorizedAccessException
+                     or NotSupportedException
+                     or SecurityException)
+                {
+                }
+            }
+
+            // Send shutdown event on exit
+            OnShutdownEvent.Fire();
+
+            // Dispose of the global services
+            serviceContainer.DisposeServices();
+        }
+        return 0;
     }
 }

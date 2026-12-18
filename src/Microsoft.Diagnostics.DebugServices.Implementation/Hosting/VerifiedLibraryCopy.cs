@@ -5,90 +5,89 @@ using System;
 using System.Diagnostics;
 using System.IO;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+/// <summary>
+/// A private copy of a DAC/DBI in a new random directory under the temp path. The signature is verified
+/// against and the library is loaded from this copy so the original file (which may be on a share or
+/// otherwise writable by others) can't be swapped between verification and load.
+/// </summary>
+internal sealed class VerifiedLibraryCopy : IDisposable
 {
-    /// <summary>
-    /// A private copy of a DAC/DBI in a new random directory under the temp path. The signature is verified
-    /// against and the library is loaded from this copy so the original file (which may be on a share or
-    /// otherwise writable by others) can't be swapped between verification and load.
-    /// </summary>
-    internal sealed class VerifiedLibraryCopy : IDisposable
+    private readonly string _directory;
+
+    public string FilePath { get; }
+
+    private VerifiedLibraryCopy(string directory, string filePath)
     {
-        private readonly string _directory;
+        _directory = directory;
+        FilePath = filePath;
+    }
 
-        public string FilePath { get; }
+    public static VerifiedLibraryCopy Create(string sourcePath)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        Directory.CreateDirectory(directory);
 
-        private VerifiedLibraryCopy(string directory, string filePath)
+        string fileName = Path.GetFileName(sourcePath);
+        if (string.IsNullOrEmpty(fileName))
         {
-            _directory = directory;
-            FilePath = filePath;
+            fileName = "dac.dll";
         }
 
-        public static VerifiedLibraryCopy Create(string sourcePath)
+        string destination = Path.Combine(directory, fileName);
+        bool success = false;
+        try
         {
-            string directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-            Directory.CreateDirectory(directory);
-
-            string fileName = Path.GetFileName(sourcePath);
-            if (string.IsNullOrEmpty(fileName))
+            using (FileStream source = File.OpenRead(sourcePath))
+            using (FileStream destinationStream = new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                fileName = "dac.dll";
+                source.CopyTo(destinationStream);
             }
-
-            string destination = Path.Combine(directory, fileName);
-            bool success = false;
-            try
-            {
-                using (FileStream source = File.OpenRead(sourcePath))
-                using (FileStream destinationStream = new(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    source.CopyTo(destinationStream);
-                }
-                success = true;
-            }
-            finally
-            {
-                if (!success)
-                {
-                    TryDeleteFile(destination);
-                    TryDeleteDirectory(directory);
-                }
-            }
-
-            return new VerifiedLibraryCopy(directory, destination);
+            success = true;
         }
-
-        /// <summary>
-        /// Deletes the copy. This fails (and is only traced) while the library is still loaded.
-        /// </summary>
-        public void Dispose()
+        finally
         {
-            TryDeleteFile(FilePath);
-            TryDeleteDirectory(_directory);
-        }
-
-        private static void TryDeleteFile(string path)
-        {
-            try
+            if (!success)
             {
-                File.Delete(path);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Trace.TraceWarning($"Could not delete temporary file '{path}': {ex.Message}");
+                TryDeleteFile(destination);
+                TryDeleteDirectory(directory);
             }
         }
 
-        private static void TryDeleteDirectory(string path)
+        return new VerifiedLibraryCopy(directory, destination);
+    }
+
+    /// <summary>
+    /// Deletes the copy. This fails (and is only traced) while the library is still loaded.
+    /// </summary>
+    public void Dispose()
+    {
+        TryDeleteFile(FilePath);
+        TryDeleteDirectory(_directory);
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
         {
-            try
-            {
-                Directory.Delete(path);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Trace.TraceWarning($"Could not delete temporary directory '{path}': {ex.Message}");
-            }
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"Could not delete temporary file '{path}': {ex.Message}");
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            Directory.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"Could not delete temporary directory '{path}': {ex.Message}");
         }
     }
 }
