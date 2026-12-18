@@ -42,6 +42,13 @@ internal static unsafe partial class DbgEngExports
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial uint GetModuleFileNameW(IntPtr hModule, char* lpFilename, uint nSize);
 
+    // These exports are used to identify the DLL that provides CLRMA.
+    [UnmanagedCallersOnly(EntryPoint = "_EFN_GetManagedObjectName", CallConvs = [typeof(CallConvStdcall)])]
+    private static int GetManagedObjectName(void* client, ulong objectAddress, byte* name, uint nameLength) => HResult.E_NOTIMPL;
+
+    [UnmanagedCallersOnly(EntryPoint = "_EFN_GetManagedObjectFieldInfo", CallConvs = [typeof(CallConvStdcall)])]
+    private static int GetManagedObjectFieldInfo(void* client, ulong objectAddress, byte* fieldName, ulong* value, uint* offset) => HResult.E_NOTIMPL;
+
     [UnmanagedCallersOnly(EntryPoint = "DebugExtensionInitialize", CallConvs = [typeof(CallConvStdcall)])]
     private static int DebugExtensionInitialize(uint* version, uint* flags)
     {
