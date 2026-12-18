@@ -195,7 +195,7 @@ namespace Microsoft.Diagnostics.Tools.Trace
 
                 DiagnosticsClient diagnosticsClient;
                 Process process = null;
-                DiagnosticsClientBuilder builder = new("dotnet-trace", 10);
+                DiagnosticsClientBuilder builder = new("dotnet-trace", 30);
                 ManualResetEvent shouldExit = new(false);
                 ct.Register(() => shouldExit.Set());
                 using (DiagnosticsClientHolder holder = await builder.Build(ct, processId, diagnosticPort, showChildIO: showchildio, printLaunchCommand: true).ConfigureAwait(false))
