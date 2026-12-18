@@ -4,32 +4,31 @@
 using System;
 using Xunit;
 
-namespace Microsoft.Diagnostics.TestHelpers
+namespace Microsoft.Diagnostics.TestHelpers;
+
+public class ConsoleTestOutputHelper : ITestOutputHelper
 {
-    public class ConsoleTestOutputHelper : ITestOutputHelper
+    public string Output => string.Empty;
+
+    public void Write(string message)
     {
-        public string Output => string.Empty;
+        Console.Write(message);
+        Console.Out.Flush();
+    }
 
-        public void Write(string message)
-        {
-            Console.Write(message);
-            Console.Out.Flush();
-        }
+    public void Write(string format, params object[] args)
+    {
+        Write(string.Format(format, args));
+    }
 
-        public void Write(string format, params object[] args)
-        {
-            Write(string.Format(format, args));
-        }
+    public void WriteLine(string message)
+    {
+        Console.WriteLine(message);
+        Console.Out.Flush();
+    }
 
-        public void WriteLine(string message)
-        {
-            Console.WriteLine(message);
-            Console.Out.Flush();
-        }
-
-        public void WriteLine(string format, params object[] args)
-        {
-            WriteLine(string.Format(format, args));
-        }
+    public void WriteLine(string format, params object[] args)
+    {
+        WriteLine(string.Format(format, args));
     }
 }

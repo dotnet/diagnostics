@@ -4,15 +4,14 @@
 using System.Collections.Generic;
 using Microsoft.Diagnostics.NETCore.Client;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+public sealed class CpuProfileConfiguration : MonitoringSourceConfiguration
 {
-    public sealed class CpuProfileConfiguration : MonitoringSourceConfiguration
-    {
-        public override IList<EventPipeProvider> GetProviders() =>
-            new EventPipeProvider[]
-            {
-                new(SampleProfilerProviderName, System.Diagnostics.Tracing.EventLevel.Informational),
-                new("Microsoft-Windows-DotNETRuntime", System.Diagnostics.Tracing.EventLevel.Informational, (long) Tracing.Parsers.ClrTraceEventParser.Keywords.Default)
-            };
-    }
+    public override IList<EventPipeProvider> GetProviders() =>
+        new EventPipeProvider[]
+        {
+            new(SampleProfilerProviderName, System.Diagnostics.Tracing.EventLevel.Informational),
+            new("Microsoft-Windows-DotNETRuntime", System.Diagnostics.Tracing.EventLevel.Informational, (long) Tracing.Parsers.ClrTraceEventParser.Keywords.Default)
+        };
 }

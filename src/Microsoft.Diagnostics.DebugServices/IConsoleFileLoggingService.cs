@@ -3,40 +3,39 @@
 
 using System.IO;
 
-namespace Microsoft.Diagnostics.DebugServices
+namespace Microsoft.Diagnostics.DebugServices;
+
+/// <summary>
+/// Console file logging control service
+/// </summary>
+public interface IConsoleFileLoggingService
 {
     /// <summary>
-    /// Console file logging control service
+    /// The log file path if enabled, otherwise null.
     /// </summary>
-    public interface IConsoleFileLoggingService
-    {
-        /// <summary>
-        /// The log file path if enabled, otherwise null.
-        /// </summary>
-        string FilePath { get; }
+    string FilePath { get; }
 
-        /// <summary>
-        /// Enable console file logging.
-        /// </summary>
-        /// <param name="filePath">log file path</param>
-        /// <remarks>see File.Open for possible exceptions thrown</remarks>
-        void Enable(string filePath);
+    /// <summary>
+    /// Enable console file logging.
+    /// </summary>
+    /// <param name="filePath">log file path</param>
+    /// <remarks>see File.Open for possible exceptions thrown</remarks>
+    void Enable(string filePath);
 
-        /// <summary>
-        /// Disable/close console file logging.
-        /// </summary>
-        void Disable();
+    /// <summary>
+    /// Disable/close console file logging.
+    /// </summary>
+    void Disable();
 
-        /// <summary>
-        /// Add to the list of file streams to write the console output.
-        /// </summary>
-        /// <param name="stream">Stream to add. Lifetime managed by caller.</param>
-        void AddStream(Stream stream);
+    /// <summary>
+    /// Add to the list of file streams to write the console output.
+    /// </summary>
+    /// <param name="stream">Stream to add. Lifetime managed by caller.</param>
+    void AddStream(Stream stream);
 
-        /// <summary>
-        /// Remove the specified file stream from the writers.
-        /// </summary>
-        /// <param name="stream">Stream passed to add. Stream not closed or disposed.</param>
-        void RemoveStream(Stream stream);
-    }
+    /// <summary>
+    /// Remove the specified file stream from the writers.
+    /// </summary>
+    /// <param name="stream">Stream passed to add. Stream not closed or disposed.</param>
+    void RemoveStream(Stream stream);
 }

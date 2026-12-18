@@ -3,12 +3,11 @@
 
 using System.Runtime.InteropServices;
 
-namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+
+[StructLayout(LayoutKind.Sequential)]
+public struct DEBUG_LAST_EVENT_INFO_EXCEPTION
 {
-    [StructLayout(LayoutKind.Sequential)]
-    public struct DEBUG_LAST_EVENT_INFO_EXCEPTION
-    {
-        public EXCEPTION_RECORD64 ExceptionRecord;
-        public uint FirstChance;
-    }
+    public EXCEPTION_RECORD64 ExceptionRecord;
+    public uint FirstChance;
 }

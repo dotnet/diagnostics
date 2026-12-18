@@ -7,134 +7,133 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Architecture = System.Runtime.InteropServices.Architecture;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+/// <summary>
+/// ITarget base implementation
+/// </summary>
+public abstract class Target : ITarget
 {
-    /// <summary>
-    /// ITarget base implementation
-    /// </summary>
-    public abstract class Target : ITarget
+    private readonly string _dumpPath;
+    private ServiceContainer _serviceContainer;
+
+    protected readonly ServiceContainerFactory _serviceContainerFactory;
+
+    public Target(IHost host, string dumpPath)
     {
-        private readonly string _dumpPath;
-        private ServiceContainer _serviceContainer;
+        Host = host;
+        _dumpPath = dumpPath;
 
-        protected readonly ServiceContainerFactory _serviceContainerFactory;
+        OnFlushEvent = new ServiceEvent();
+        OnDestroyEvent = new ServiceEvent();
 
-        public Target(IHost host, string dumpPath)
+        // Initialize the per-target services.
+        _serviceContainerFactory = host.Services.GetService<IServiceManager>().CreateServiceContainerFactory(ServiceScope.Target, host.Services);
+        _serviceContainerFactory.AddServiceFactory<ITarget>((_) => this);
+    }
+
+    protected void Finished()
+    {
+        // Add the target to the host
+        Id = Host.AddTarget(this);
+
+        // Now the that the target is completely initialized, finalize container and fire event
+        _serviceContainer = _serviceContainerFactory.Build();
+        Host.OnTargetCreate.Fire(this);
+
+        Trace.TraceInformation($"Created target #{Id} {_dumpPath}");
+    }
+
+    protected void FlushService<T>() => _serviceContainer?.RemoveService(typeof(T));
+
+    #region ITarget
+
+    /// <summary>
+    /// Returns the host interface instance
+    /// </summary>
+    public IHost Host { get; }
+
+    /// <summary>
+    /// The target id
+    /// </summary>
+    public int Id { get; private set; }
+
+    /// <summary>
+    /// Returns the target OS (which may be different from the OS this is running on)
+    /// </summary>
+    public OSPlatform OperatingSystem { get; protected set; }
+
+    /// <summary>
+    /// The target architecture/processor
+    /// </summary>
+    public Architecture Architecture { get; protected set; }
+
+    /// <summary>
+    /// Returns true if dump, false if live session or snapshot
+    /// </summary>
+    public bool IsDump { get; protected set; }
+
+    /// <summary>
+    /// The target's process id or null no process
+    /// </summary>
+    public uint? ProcessId { get; protected set; }
+
+    /// <summary>
+    /// The per target services.
+    /// </summary>
+    public IServiceProvider Services => _serviceContainer;
+
+    /// <summary>
+    /// Invoked when this target is flushed (via the Flush() call).
+    /// </summary>
+    public IServiceEvent OnFlushEvent { get; }
+
+    /// <summary>
+    /// Flushes any cached state in the target.
+    /// </summary>
+    public void Flush()
+    {
+        Trace.TraceInformation($"Flushing target #{Id}");
+        OnFlushEvent.Fire();
+    }
+
+    /// <summary>
+    /// Invoked when the target is destroyed
+    /// </summary>
+    public IServiceEvent OnDestroyEvent { get; }
+
+    /// <summary>
+    /// Cleans up the target and releases target's resources.
+    /// </summary>
+    public virtual void Destroy()
+    {
+        Trace.TraceInformation($"Destroy target #{Id}");
+        OnDestroyEvent.Fire();
+        _serviceContainer.RemoveService(typeof(ITarget));
+        _serviceContainer.DisposeServices();
+    }
+
+    #endregion
+
+    public override bool Equals(object obj)
+    {
+        return Id == ((ITarget)obj).Id;
+    }
+
+    public override int GetHashCode()
+    {
+        return Id.GetHashCode();
+    }
+
+    public override string ToString()
+    {
+        StringBuilder sb = new();
+        string process = ProcessId.HasValue ? string.Format("{0} (0x{0:X})", ProcessId.Value) : "<none>";
+        sb.Append($"Target OS: {OperatingSystem} Architecture: {Architecture} ProcessId: {process}");
+        if (_dumpPath != null)
         {
-            Host = host;
-            _dumpPath = dumpPath;
-
-            OnFlushEvent = new ServiceEvent();
-            OnDestroyEvent = new ServiceEvent();
-
-            // Initialize the per-target services.
-            _serviceContainerFactory = host.Services.GetService<IServiceManager>().CreateServiceContainerFactory(ServiceScope.Target, host.Services);
-            _serviceContainerFactory.AddServiceFactory<ITarget>((_) => this);
+            sb.Append($" {_dumpPath}");
         }
-
-        protected void Finished()
-        {
-            // Add the target to the host
-            Id = Host.AddTarget(this);
-
-            // Now the that the target is completely initialized, finalize container and fire event
-            _serviceContainer = _serviceContainerFactory.Build();
-            Host.OnTargetCreate.Fire(this);
-
-            Trace.TraceInformation($"Created target #{Id} {_dumpPath}");
-        }
-
-        protected void FlushService<T>() => _serviceContainer?.RemoveService(typeof(T));
-
-        #region ITarget
-
-        /// <summary>
-        /// Returns the host interface instance
-        /// </summary>
-        public IHost Host { get; }
-
-        /// <summary>
-        /// The target id
-        /// </summary>
-        public int Id { get; private set; }
-
-        /// <summary>
-        /// Returns the target OS (which may be different from the OS this is running on)
-        /// </summary>
-        public OSPlatform OperatingSystem { get; protected set; }
-
-        /// <summary>
-        /// The target architecture/processor
-        /// </summary>
-        public Architecture Architecture { get; protected set; }
-
-        /// <summary>
-        /// Returns true if dump, false if live session or snapshot
-        /// </summary>
-        public bool IsDump { get; protected set; }
-
-        /// <summary>
-        /// The target's process id or null no process
-        /// </summary>
-        public uint? ProcessId { get; protected set; }
-
-        /// <summary>
-        /// The per target services.
-        /// </summary>
-        public IServiceProvider Services => _serviceContainer;
-
-        /// <summary>
-        /// Invoked when this target is flushed (via the Flush() call).
-        /// </summary>
-        public IServiceEvent OnFlushEvent { get; }
-
-        /// <summary>
-        /// Flushes any cached state in the target.
-        /// </summary>
-        public void Flush()
-        {
-            Trace.TraceInformation($"Flushing target #{Id}");
-            OnFlushEvent.Fire();
-        }
-
-        /// <summary>
-        /// Invoked when the target is destroyed
-        /// </summary>
-        public IServiceEvent OnDestroyEvent { get; }
-
-        /// <summary>
-        /// Cleans up the target and releases target's resources.
-        /// </summary>
-        public virtual void Destroy()
-        {
-            Trace.TraceInformation($"Destroy target #{Id}");
-            OnDestroyEvent.Fire();
-            _serviceContainer.RemoveService(typeof(ITarget));
-            _serviceContainer.DisposeServices();
-        }
-
-        #endregion
-
-        public override bool Equals(object obj)
-        {
-            return Id == ((ITarget)obj).Id;
-        }
-
-        public override int GetHashCode()
-        {
-            return Id.GetHashCode();
-        }
-
-        public override string ToString()
-        {
-            StringBuilder sb = new();
-            string process = ProcessId.HasValue ? string.Format("{0} (0x{0:X})", ProcessId.Value) : "<none>";
-            sb.Append($"Target OS: {OperatingSystem} Architecture: {Architecture} ProcessId: {process}");
-            if (_dumpPath != null)
-            {
-                sb.Append($" {_dumpPath}");
-            }
-            return sb.ToString();
-        }
+        return sb.ToString();
     }
 }

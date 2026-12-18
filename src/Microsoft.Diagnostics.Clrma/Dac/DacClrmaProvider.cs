@@ -127,8 +127,7 @@ internal sealed class DacClrmaProvider : ICLRManagedAnalysis
 
         _associated = true;
         WeakReference<DacClrmaProvider> weakSelf = new(this);
-        _flushRegistration = _target.OnFlushEvent.RegisterOneShot(() =>
-        {
+        _flushRegistration = _target.OnFlushEvent.RegisterOneShot(() => {
             if (weakSelf.TryGetTarget(out DacClrmaProvider? self))
             {
                 self.Reset();
@@ -276,8 +275,7 @@ internal sealed class DacClrmaProvider : ICLRManagedAnalysis
             return null;
         }
 
-        return ReadComString((count, buffer, needed) =>
-        {
+        return ReadComString((count, buffer, needed) => {
             int hr = SosDac.GetObjectStringData(stringObject, count, buffer, needed);
             if (*needed > MaxStringLength)
             {

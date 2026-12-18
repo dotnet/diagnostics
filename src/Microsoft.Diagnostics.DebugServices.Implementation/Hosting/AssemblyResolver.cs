@@ -6,83 +6,82 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
-{
-    /// <summary>
-    /// Used to enable app-local assembly unification.
-    /// </summary>
-    public static class AssemblyResolver
-    {
-        private static readonly string _defaultAssembliesPath = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-        private static bool _initialized;
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
 
-        /// <summary>
-        /// Call to enable the assembly resolver for the current AppDomain.
-        /// </summary>
-        public static void Enable()
+/// <summary>
+/// Used to enable app-local assembly unification.
+/// </summary>
+public static class AssemblyResolver
+{
+    private static readonly string _defaultAssembliesPath = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+    private static bool _initialized;
+
+    /// <summary>
+    /// Call to enable the assembly resolver for the current AppDomain.
+    /// </summary>
+    public static void Enable()
+    {
+        if (!_initialized)
         {
-            if (!_initialized)
-            {
-                _initialized = true;
-                AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
-            }
+            _initialized = true;
+            AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
+        }
+    }
+
+    private static Assembly CurrentDomain_AssemblyResolve(object sender, ResolveEventArgs args)
+    {
+        // Apply any existing policy
+        AssemblyName referenceName = new(AppDomain.CurrentDomain.ApplyPolicy(args.Name));
+        string fileName = referenceName.Name + ".dll";
+        string assemblyPath;
+        string probingPath;
+        Assembly assembly;
+
+        // Look next to the executing assembly
+        probingPath = Path.Combine(_defaultAssembliesPath, fileName);
+        Trace.TraceInformation($"Considering {probingPath} based on ExecutingAssembly");
+        if (Probe(probingPath, referenceName.Version, out assembly))
+        {
+            Trace.TraceInformation($"Matched {probingPath} based on ExecutingAssembly");
+            return assembly;
         }
 
-        private static Assembly CurrentDomain_AssemblyResolve(object sender, ResolveEventArgs args)
+        // Look next to requesting assembly
+        assemblyPath = args.RequestingAssembly?.Location;
+        if (!string.IsNullOrEmpty(assemblyPath))
         {
-            // Apply any existing policy
-            AssemblyName referenceName = new(AppDomain.CurrentDomain.ApplyPolicy(args.Name));
-            string fileName = referenceName.Name + ".dll";
-            string assemblyPath;
-            string probingPath;
-            Assembly assembly;
-
-            // Look next to the executing assembly
-            probingPath = Path.Combine(_defaultAssembliesPath, fileName);
-            Trace.TraceInformation($"Considering {probingPath} based on ExecutingAssembly");
+            probingPath = Path.Combine(Path.GetDirectoryName(assemblyPath), fileName);
+            Trace.TraceInformation($"Considering {probingPath} based on RequestingAssembly");
             if (Probe(probingPath, referenceName.Version, out assembly))
             {
-                Trace.TraceInformation($"Matched {probingPath} based on ExecutingAssembly");
+                Trace.TraceInformation($"Matched {probingPath} based on RequestingAssembly");
                 return assembly;
             }
-
-            // Look next to requesting assembly
-            assemblyPath = args.RequestingAssembly?.Location;
-            if (!string.IsNullOrEmpty(assemblyPath))
-            {
-                probingPath = Path.Combine(Path.GetDirectoryName(assemblyPath), fileName);
-                Trace.TraceInformation($"Considering {probingPath} based on RequestingAssembly");
-                if (Probe(probingPath, referenceName.Version, out assembly))
-                {
-                    Trace.TraceInformation($"Matched {probingPath} based on RequestingAssembly");
-                    return assembly;
-                }
-            }
-
-            return null;
         }
 
-        /// <summary>
-        /// Considers a path to load for satisfying an assembly ref and loads it
-        /// if the file exists and version is sufficient.
-        /// </summary>
-        /// <param name="filePath">Path to consider for load</param>
-        /// <param name="minimumVersion">Minimum version to consider</param>
-        /// <param name="assembly">loaded assembly</param>
-        /// <returns>true if assembly was loaded</returns>
-        private static bool Probe(string filePath, Version minimumVersion, out Assembly assembly)
+        return null;
+    }
+
+    /// <summary>
+    /// Considers a path to load for satisfying an assembly ref and loads it
+    /// if the file exists and version is sufficient.
+    /// </summary>
+    /// <param name="filePath">Path to consider for load</param>
+    /// <param name="minimumVersion">Minimum version to consider</param>
+    /// <param name="assembly">loaded assembly</param>
+    /// <returns>true if assembly was loaded</returns>
+    private static bool Probe(string filePath, Version minimumVersion, out Assembly assembly)
+    {
+        if (File.Exists(filePath))
         {
-            if (File.Exists(filePath))
+            AssemblyName name = AssemblyName.GetAssemblyName(filePath);
+            if (name.Version >= minimumVersion)
             {
-                AssemblyName name = AssemblyName.GetAssemblyName(filePath);
-                if (name.Version >= minimumVersion)
-                {
-                    assembly = Assembly.LoadFile(filePath);
-                    return true;
-                }
+                assembly = Assembly.LoadFile(filePath);
+                return true;
             }
-            assembly = null;
-            return false;
         }
+        assembly = null;
+        return false;
     }
 }

@@ -3,12 +3,11 @@
 
 using System;
 
-namespace Microsoft.SymbolStore
+namespace Microsoft.SymbolStore;
+
+public class InvalidChecksumException : Exception
 {
-    public class InvalidChecksumException : Exception
+    public InvalidChecksumException(string message) : base(message)
     {
-        public InvalidChecksumException(string message) : base(message)
-        {
-        }
     }
 }

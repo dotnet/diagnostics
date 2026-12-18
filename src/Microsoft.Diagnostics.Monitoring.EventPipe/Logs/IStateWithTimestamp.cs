@@ -3,10 +3,9 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+internal interface IStateWithTimestamp
 {
-    internal interface IStateWithTimestamp
-    {
-        public DateTime Timestamp { get; }
-    }
+    public DateTime Timestamp { get; }
 }

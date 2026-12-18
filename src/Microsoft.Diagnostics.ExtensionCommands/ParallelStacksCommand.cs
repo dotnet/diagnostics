@@ -6,51 +6,51 @@ using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime;
 using ParallelStacks.Runtime;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = "parallelstacks", Aliases = new string[] { "pstacks" }, Help = "Displays the merged threads stack similarly to the Visual Studio 'Parallel Stacks' panel.")]
+public class ParallelStacksCommand : ClrMDHelperCommandBase
 {
-    [Command(Name = "parallelstacks", Aliases = new string[] { "pstacks" }, Help = "Displays the merged threads stack similarly to the Visual Studio 'Parallel Stacks' panel.")]
-    public class ParallelStacksCommand : ClrMDHelperCommandBase
+    public ParallelStacksCommand(IServiceProvider services, ClrRuntime runtime = null)
+        : base(services)
     {
-        public ParallelStacksCommand(IServiceProvider services, ClrRuntime runtime = null)
-            : base(services)
+        Runtime = runtime;
+    }
+
+    public ClrRuntime Runtime { get; }
+
+    [Option<bool>(Name = "--allthreads", Aliases = new string[] { "-a" }, Help = "Displays all threads per group instead of at most 4 by default.")]
+    public bool AllThreads { get; set; }
+
+    [Option<bool>(Name = "--runtime", Aliases = new string[] { "-r" }, Help = "Displays runtime stacks in addition to managed ones.")]
+    public bool IncludeRuntimeStacks { get; set; }
+
+    public override void Invoke()
+    {
+        ParallelStack ps = ParallelStack.Build(Runtime, IncludeRuntimeStacks);
+        if (ps == null)
         {
-            Runtime = runtime;
+            return;
         }
 
-        public ClrRuntime Runtime { get; }
+        int threadIDsCountLimit = AllThreads ? -1 : 4;  // by default, show at most 4 thread ID per group
 
-        [Option<bool>(Name = "--allthreads", Aliases = new string[] { "-a" }, Help = "Displays all threads per group instead of at most 4 by default.")]
-        public bool AllThreads { get; set; }
-
-        [Option<bool>(Name = "--runtime", Aliases = new string[] { "-r" }, Help = "Displays runtime stacks in addition to managed ones.")]
-        public bool IncludeRuntimeStacks { get; set; }
-
-        public override void Invoke()
+        MonoColorConsoleRenderer visitor = new(Console, limit: threadIDsCountLimit);
+        WriteLine("");
+        foreach (ParallelStack stack in ps.Stacks)
         {
-            ParallelStack ps = ParallelStack.Build(Runtime, IncludeRuntimeStacks);
-            if (ps == null)
-            {
-                return;
-            }
-
-            int threadIDsCountLimit = AllThreads ? -1 : 4;  // by default, show at most 4 thread ID per group
-
-            MonoColorConsoleRenderer visitor = new(Console, limit: threadIDsCountLimit);
+            Write("________________________________________________");
+            stack.Render(visitor);
             WriteLine("");
-            foreach (ParallelStack stack in ps.Stacks)
-            {
-                Write("________________________________________________");
-                stack.Render(visitor);
-                WriteLine("");
-                WriteLine("");
-                WriteLine("");
-            }
-
-            WriteLine($"==> {ps.ThreadIds.Count} threads with {ps.Stacks.Count} roots{Environment.NewLine}");
+            WriteLine("");
+            WriteLine("");
         }
 
-        [HelpInvoke]
-        public static string GetDetailedHelp() =>
+        WriteLine($"==> {ps.ThreadIds.Count} threads with {ps.Stacks.Count} roots{Environment.NewLine}");
+    }
+
+    [HelpInvoke]
+    public static string GetDetailedHelp() =>
 @"-------------------------------------------------------------------------------
 ParallelStacks
 
@@ -85,5 +85,4 @@ ________________________________________________
 
 ==> 8 threads with 2 roots
 ";
-    }
 }

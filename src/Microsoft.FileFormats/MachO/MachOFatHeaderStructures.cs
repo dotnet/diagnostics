@@ -1,66 +1,64 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-namespace Microsoft.FileFormats.MachO
+namespace Microsoft.FileFormats.MachO;
+
+public static class MachFatHeaderLayoutManagerExtensions
 {
-    public static class MachFatHeaderLayoutManagerExtensions
+    public static LayoutManager AddMachFatHeaderTypes(this LayoutManager layoutManager, bool isBigEndian)
     {
-        public static LayoutManager AddMachFatHeaderTypes(this LayoutManager layoutManager, bool isBigEndian)
+        return layoutManager
+            .AddPrimitives(isBigEndian)
+            .AddEnumTypes()
+            .RegisterMachFat();
+    }
+}
+
+public enum MachFatHeaderMagicKind : uint
+{
+    LittleEndian = 0xcafebabe,
+    BigEndian = 0xbebafeca
+}
+
+public class MachFatHeaderMagic : TStruct
+{
+    public MachFatHeaderMagicKind Magic;
+
+    #region Validation Rules
+    public ValidationRule IsMagicValid
+    {
+        get
         {
-            return layoutManager
-                .AddPrimitives(isBigEndian)
-                .AddEnumTypes()
-                .RegisterMachFat();
+            return new ValidationRule("Invalid MachO Fat Header Magic", () => {
+                return Magic == MachFatHeaderMagicKind.BigEndian ||
+                       Magic == MachFatHeaderMagicKind.LittleEndian;
+            });
         }
     }
+    #endregion
+}
 
-    public enum MachFatHeaderMagicKind : uint
+public class MachFatHeader : MachFatHeaderMagic
+{
+    public uint CountFatArches;
+
+    #region Validation Rules
+    public ValidationRule IsCountFatArchesReasonable
     {
-        LittleEndian = 0xcafebabe,
-        BigEndian = 0xbebafeca
-    }
-
-    public class MachFatHeaderMagic : TStruct
-    {
-        public MachFatHeaderMagicKind Magic;
-
-        #region Validation Rules
-        public ValidationRule IsMagicValid
+        get
         {
-            get
-            {
-                return new ValidationRule("Invalid MachO Fat Header Magic", () =>
-                {
-                    return Magic == MachFatHeaderMagicKind.BigEndian ||
-                           Magic == MachFatHeaderMagicKind.LittleEndian;
-                });
-            }
+            return new ValidationRule("Unreasonable MachO Fat Header CountFatArches",
+                () => CountFatArches <= 20);
         }
-        #endregion
     }
+    #endregion
+}
 
-    public class MachFatHeader : MachFatHeaderMagic
-    {
-        public uint CountFatArches;
-
-        #region Validation Rules
-        public ValidationRule IsCountFatArchesReasonable
-        {
-            get
-            {
-                return new ValidationRule("Unreasonable MachO Fat Header CountFatArches",
-                    () => CountFatArches <= 20);
-            }
-        }
-        #endregion
-    }
-
-    public class MachFatArch : TStruct
-    {
-        public uint CpuType;
-        public uint CpuSubType;
-        public uint Offset;
-        public uint Size;
-        public uint Align;
-    }
+public class MachFatArch : TStruct
+{
+    public uint CpuType;
+    public uint CpuSubType;
+    public uint Offset;
+    public uint Size;
+    public uint Align;
 }

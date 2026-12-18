@@ -3,18 +3,17 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.DebugServices
+namespace Microsoft.Diagnostics.DebugServices;
+
+/// <summary>
+/// Attaches to live processes.
+/// </summary>
+public interface ILiveTargetFactory
 {
     /// <summary>
-    /// Attaches to live processes.
+    /// Attaches to a live process and suspends it until the target is destroyed/closed.
     /// </summary>
-    public interface ILiveTargetFactory
-    {
-        /// <summary>
-        /// Attaches to a live process and suspends it until the target is destroyed/closed.
-        /// </summary>
-        /// <returns>target instance</returns>
-        /// <exception cref="DiagnosticsException">can not construct target instance</exception>
-        ITarget Attach(int processId);
-    }
+    /// <returns>target instance</returns>
+    /// <exception cref="DiagnosticsException">can not construct target instance</exception>
+    ITarget Attach(int processId);
 }

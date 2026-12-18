@@ -5,53 +5,52 @@ using System;
 using System.Runtime.InteropServices;
 using Microsoft.FileFormats.ELF;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+/// <summary>
+/// ELFModule service that provides downloaded module ELFFile wrapper.
+/// </summary>
+public class ELFModule : IDisposable
 {
+    private readonly IModule _module;
+    private readonly ISymbolService _symbolService;
+    private readonly IDisposable _onChangeEvent;
+    private ELFFile _elfFile;
+
     /// <summary>
-    /// ELFModule service that provides downloaded module ELFFile wrapper.
+    /// Creates a ELFModule service instance of the downloaded or local (if exists) module file.
     /// </summary>
-    public class ELFModule : IDisposable
+    public static ELFModule CreateELFModule(IModule module, ISymbolService symbolService)
     {
-        private readonly IModule _module;
-        private readonly ISymbolService _symbolService;
-        private readonly IDisposable _onChangeEvent;
-        private ELFFile _elfFile;
-
-        /// <summary>
-        /// Creates a ELFModule service instance of the downloaded or local (if exists) module file.
-        /// </summary>
-        public static ELFModule CreateELFModule(IModule module, ISymbolService symbolService)
+        if (module.Target.OperatingSystem == OSPlatform.Linux)
         {
-            if (module.Target.OperatingSystem == OSPlatform.Linux)
+            if (!module.BuildId.IsDefaultOrEmpty)
             {
-                if (!module.BuildId.IsDefaultOrEmpty)
-                {
-                    return new ELFModule(module, symbolService);
-                }
+                return new ELFModule(module, symbolService);
             }
-            return null;
         }
+        return null;
+    }
 
-        private ELFModule(IModule module, ISymbolService symbolService)
-        {
-            _module = module;
-            _symbolService = symbolService;
-            _onChangeEvent = symbolService.OnChangeEvent.Register(() => {
-                _elfFile?.Dispose();
-                _elfFile = null;
-            });
-        }
-
-        public ELFFile GetELFFile()
-        {
-            _elfFile ??= Utilities.OpenELFFile(_symbolService.DownloadModuleFile(_module));
-            return _elfFile;
-        }
-
-        public void Dispose()
-        {
+    private ELFModule(IModule module, ISymbolService symbolService)
+    {
+        _module = module;
+        _symbolService = symbolService;
+        _onChangeEvent = symbolService.OnChangeEvent.Register(() => {
             _elfFile?.Dispose();
-            _onChangeEvent.Dispose();
-        }
+            _elfFile = null;
+        });
+    }
+
+    public ELFFile GetELFFile()
+    {
+        _elfFile ??= Utilities.OpenELFFile(_symbolService.DownloadModuleFile(_module));
+        return _elfFile;
+    }
+
+    public void Dispose()
+    {
+        _elfFile?.Dispose();
+        _onChangeEvent.Dispose();
     }
 }

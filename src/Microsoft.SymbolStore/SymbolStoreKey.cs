@@ -8,127 +8,126 @@ using System.IO;
 using System.Linq;
 using Microsoft.FileFormats.PE;
 
-namespace Microsoft.SymbolStore
+namespace Microsoft.SymbolStore;
+
+/// <summary>
+/// Symbol store key information
+/// </summary>
+public sealed class SymbolStoreKey
 {
     /// <summary>
-    /// Symbol store key information
+    /// Symbol server index
     /// </summary>
-    public sealed class SymbolStoreKey
+    public readonly string Index;
+
+    /// <summary>
+    /// Full path name
+    /// </summary>
+    public readonly string FullPathName;
+
+    /// <summary>
+    /// If true, this file is one of the clr special files like the DAC or SOS, but
+    /// the key is the normal identity key for this file.
+    /// </summary>
+    public readonly bool IsClrSpecialFile;
+
+    /// <summary>
+    /// Empty array of keys
+    /// </summary>
+    public static SymbolStoreKey[] EmptyArray = Array.Empty<SymbolStoreKey>();
+
+    /// <summary>
+    /// The checksums of the pdb file (if any)
+    /// </summary>
+    /// <remarks>
+    /// Checksum validation uses algorithm names supported by IncrementalHash.
+    /// Unsupported algorithms are skipped; at least one supplied checksum must match.
+    /// Null or empty algorithm names throw.
+    /// </remarks>
+    public readonly IEnumerable<PdbChecksum> PdbChecksums;
+
+    /// <summary>
+    /// Create key instance.
+    /// </summary>
+    /// <param name="index">index to lookup on symbol server</param>
+    /// <param name="fullPathName">the full path name of the file</param>
+    /// <param name="clrSpecialFile">if true, the file is one the clr special files</param>
+    /// <param name="pdbChecksums">if true, the file is one the clr special files</param>
+    public SymbolStoreKey(string index, string fullPathName, bool clrSpecialFile = false, IEnumerable<PdbChecksum> pdbChecksums = null)
     {
-        /// <summary>
-        /// Symbol server index
-        /// </summary>
-        public readonly string Index;
+        Index = index ?? throw new ArgumentNullException(nameof(index));
+        FullPathName = fullPathName ?? throw new ArgumentNullException(nameof(fullPathName));
+        IsClrSpecialFile = clrSpecialFile;
+        PdbChecksums = pdbChecksums ?? Enumerable.Empty<PdbChecksum>();
+    }
 
-        /// <summary>
-        /// Full path name
-        /// </summary>
-        public readonly string FullPathName;
+    /// <summary>
+    /// Returns the first two or three parts of the index. Allows a different file name
+    /// to be appended to this symbol key. Includes the trailing "/".
+    /// </summary>
+    [Obsolete]
+    public string IndexPrefix
+    {
+        get { return Index.Substring(0, Index.LastIndexOf("/") + 1); }
+    }
 
-        /// <summary>
-        /// If true, this file is one of the clr special files like the DAC or SOS, but
-        /// the key is the normal identity key for this file.
-        /// </summary>
-        public readonly bool IsClrSpecialFile;
+    /// <summary>
+    /// Returns the hash of the index.
+    /// </summary>
+    public override int GetHashCode()
+    {
+        return Index.GetHashCode();
+    }
 
-        /// <summary>
-        /// Empty array of keys
-        /// </summary>
-        public static SymbolStoreKey[] EmptyArray = Array.Empty<SymbolStoreKey>();
+    /// <summary>
+    /// Only the index is compared or hashed. The FileName is already
+    /// part of the index.
+    /// </summary>
+    public override bool Equals(object obj)
+    {
+        SymbolStoreKey right = (SymbolStoreKey)obj;
+        return string.Equals(Index, right.Index);
+    }
 
-        /// <summary>
-        /// The checksums of the pdb file (if any)
-        /// </summary>
-        /// <remarks>
-        /// Checksum validation uses algorithm names supported by IncrementalHash.
-        /// Unsupported algorithms are skipped; at least one supplied checksum must match.
-        /// Null or empty algorithm names throw.
-        /// </remarks>
-        public readonly IEnumerable<PdbChecksum> PdbChecksums;
+    private static HashSet<char> s_invalidChars = new(Path.GetInvalidFileNameChars());
 
-        /// <summary>
-        /// Create key instance.
-        /// </summary>
-        /// <param name="index">index to lookup on symbol server</param>
-        /// <param name="fullPathName">the full path name of the file</param>
-        /// <param name="clrSpecialFile">if true, the file is one the clr special files</param>
-        /// <param name="pdbChecksums">if true, the file is one the clr special files</param>
-        public SymbolStoreKey(string index, string fullPathName, bool clrSpecialFile = false, IEnumerable<PdbChecksum> pdbChecksums = null)
+    /// <summary>
+    /// Validates a symbol index.
+    ///
+    /// SSQP theoretically supports a broader set of keys, but in order to ensure that all the keys
+    /// play well with the caching scheme we enforce additional requirements (that all current key
+    /// conventions also meet).
+    /// </summary>
+    /// <param name="index">symbol key index</param>
+    /// <returns>true if valid</returns>
+    public static bool IsKeyValid(string index)
+    {
+        string[] parts = index.Split(new char[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 3 || parts.Length > 4)
         {
-            Index = index ?? throw new ArgumentNullException(nameof(index));
-            FullPathName = fullPathName ?? throw new ArgumentNullException(nameof(fullPathName));
-            IsClrSpecialFile = clrSpecialFile;
-            PdbChecksums = pdbChecksums ?? Enumerable.Empty<PdbChecksum>();
+            return false;
         }
-
-        /// <summary>
-        /// Returns the first two or three parts of the index. Allows a different file name
-        /// to be appended to this symbol key. Includes the trailing "/".
-        /// </summary>
-        [Obsolete]
-        public string IndexPrefix
+        for (int i = 0; i < parts.Length; i++)
         {
-            get { return Index.Substring(0, Index.LastIndexOf("/") + 1); }
-        }
-
-        /// <summary>
-        /// Returns the hash of the index.
-        /// </summary>
-        public override int GetHashCode()
-        {
-            return Index.GetHashCode();
-        }
-
-        /// <summary>
-        /// Only the index is compared or hashed. The FileName is already
-        /// part of the index.
-        /// </summary>
-        public override bool Equals(object obj)
-        {
-            SymbolStoreKey right = (SymbolStoreKey)obj;
-            return string.Equals(Index, right.Index);
-        }
-
-        private static HashSet<char> s_invalidChars = new(Path.GetInvalidFileNameChars());
-
-        /// <summary>
-        /// Validates a symbol index.
-        ///
-        /// SSQP theoretically supports a broader set of keys, but in order to ensure that all the keys
-        /// play well with the caching scheme we enforce additional requirements (that all current key
-        /// conventions also meet).
-        /// </summary>
-        /// <param name="index">symbol key index</param>
-        /// <returns>true if valid</returns>
-        public static bool IsKeyValid(string index)
-        {
-            string[] parts = index.Split(new char[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 3 || parts.Length > 4)
+            foreach (char c in parts[i])
+            {
+                if (char.IsLetterOrDigit(c))
+                {
+                    continue;
+                }
+                if (!s_invalidChars.Contains(c))
+                {
+                    continue;
+                }
+                return false;
+            }
+            // We need to support files with . in the name, but we don't want identifiers that
+            // are meaningful to the filesystem
+            if (parts[i] == "." || parts[i] == "..")
             {
                 return false;
             }
-            for (int i = 0; i < parts.Length; i++)
-            {
-                foreach (char c in parts[i])
-                {
-                    if (char.IsLetterOrDigit(c))
-                    {
-                        continue;
-                    }
-                    if (!s_invalidChars.Contains(c))
-                    {
-                        continue;
-                    }
-                    return false;
-                }
-                // We need to support files with . in the name, but we don't want identifiers that
-                // are meaningful to the filesystem
-                if (parts[i] == "." || parts[i] == "..")
-                {
-                    return false;
-                }
-            }
-            return true;
         }
+        return true;
     }
 }

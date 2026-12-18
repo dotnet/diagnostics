@@ -14,131 +14,130 @@ using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using BOOL = Microsoft.Diagnostics.DataContractReader.Legacy.Interop.BOOL;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = "rcwcleanuplist", Help = "Displays runtime callable wrappers awaiting cleanup on Windows targets.")]
+public sealed class RcwCleanupListCommand(IServiceProvider services, RuntimeWrapper runtime, ITarget target, IMemoryService memory)
+    : SosDacCommandBase(services, runtime)
 {
-    [Command(Name = "rcwcleanuplist", Help = "Displays runtime callable wrappers awaiting cleanup on Windows targets.")]
-    public sealed class RcwCleanupListCommand(IServiceProvider services, RuntimeWrapper runtime, ITarget target, IMemoryService memory)
-        : SosDacCommandBase(services, runtime)
+    [Argument<string[]>(Name = "address", Help = "Cleanup list address in hexadecimal or as a debugger expression. Defaults to the runtime's cleanup list.")]
+    public string[]? Address { get; set; }
+
+    public override unsafe void Invoke()
     {
-        [Argument<string[]>(Name = "address", Help = "Cleanup list address in hexadecimal or as a debugger expression. Defaults to the runtime's cleanup list.")]
-        public string[]? Address { get; set; }
-
-        public override unsafe void Invoke()
+        if (WarnIfMinidumpSafeMode())
         {
-            if (WarnIfMinidumpSafeMode())
+            return;
+        }
+        if (target.OperatingSystem != OSPlatform.Windows)
+        {
+            WriteLine("This command is only supported for Windows targets");
+            return;
+        }
+
+        ulong address = 0;
+        if (Address is { Length: > 0 })
+        {
+            string expression = string.Join(" ", Address);
+            if (!TryParseAddressOrExpression(expression, out address) || AsTargetAddress(address) == 0)
             {
+                WriteLine($"Invalid parameter {expression}");
                 return;
             }
-            if (target.OperatingSystem != OSPlatform.Windows)
-            {
-                WriteLine("This command is only supported for Windows targets");
-                return;
-            }
+        }
 
-            ulong address = 0;
-            if (Address is { Length: > 0 })
-            {
-                string expression = string.Join(" ", Address);
-                if (!TryParseAddressOrExpression(expression, out address) || AsTargetAddress(address) == 0)
-                {
-                    WriteLine($"Invalid parameter {expression}");
-                    return;
-                }
-            }
+        CleanupList list = new(Console.CancellationToken);
+        GCHandle handle = GCHandle.Alloc(list);
+        int hr;
+        try
+        {
+            // Match the native callback default: /Gz selects stdcall on Windows x86.
+            hr = Dac.TraverseRCWCleanupList(AsDacAddress(address),
+                &CollectEntry, (void*)GCHandle.ToIntPtr(handle));
+        }
+        finally
+        {
+            handle.Free();
+        }
+        if (list.Error is not null)
+        {
+            ExceptionDispatchInfo.Throw(list.Error);
+        }
+        list.Cancellation.ThrowIfCancellationRequested();
 
-            CleanupList list = new(Console.CancellationToken);
-            GCHandle handle = GCHandle.Alloc(list);
-            int hr;
-            try
-            {
-                // Match the native callback default: /Gz selects stdcall on Windows x86.
-                hr = Dac.TraverseRCWCleanupList(AsDacAddress(address),
-                    &CollectEntry, (void*)GCHandle.ToIntPtr(handle));
-            }
-            finally
-            {
-                handle.Free();
-            }
-            if (list.Error is not null)
-            {
-                ExceptionDispatchInfo.Throw(list.Error);
-            }
+        int pointerSize = memory.PointerSize;
+        int width = pointerSize * 2;
+        int freeThreaded = 0;
+        int mta = 0;
+        int sta = 0;
+        if (list.Entries.Count != 0)
+        {
+            WriteLine("RuntimeCallableWrappers (RCW) to be cleaned:");
+            WriteLine($"{"RCW".PadLeft(width)} {"CONTEXT".PadLeft(width)} {"THREAD".PadLeft(width)} Apartment");
+        }
+        foreach (CleanupEntry entry in list.Entries)
+        {
             list.Cancellation.ThrowIfCancellationRequested();
-
-            int pointerSize = memory.PointerSize;
-            int width = pointerSize * 2;
-            int freeThreaded = 0;
-            int mta = 0;
-            int sta = 0;
-            if (list.Entries.Count != 0)
+            string apartment;
+            if (entry.IsFreeThreaded)
             {
-                WriteLine("RuntimeCallableWrappers (RCW) to be cleaned:");
-                WriteLine($"{"RCW".PadLeft(width)} {"CONTEXT".PadLeft(width)} {"THREAD".PadLeft(width)} Apartment");
+                apartment = "(FreeThreaded)";
+                freeThreaded++;
             }
-            foreach (CleanupEntry entry in list.Entries)
+            else if (entry.Thread == 0)
             {
-                list.Cancellation.ThrowIfCancellationRequested();
-                string apartment;
-                if (entry.IsFreeThreaded)
-                {
-                    apartment = "(FreeThreaded)";
-                    freeThreaded++;
-                }
-                else if (entry.Thread == 0)
-                {
-                    apartment = "(MTA)";
-                    mta++;
-                }
-                else
-                {
-                    apartment = "(STA)";
-                    sta++;
-                }
-                WriteLine($"{Pointer(entry.Rcw)} {Pointer(entry.Context)} {Pointer(entry.Thread)} {apartment,9}");
-            }
-
-            if (hr >= 0)
-            {
-                WriteLine($"Free-Threaded Interfaces to be released: {freeThreaded}");
-                WriteLine($"MTA Interfaces to be released: {mta}");
-                WriteLine($"STA Interfaces to be released: {sta}");
+                apartment = "(MTA)";
+                mta++;
             }
             else
             {
-                WriteLine("An error occurred while traversing the cleanup list.");
+                apartment = "(STA)";
+                sta++;
             }
-
-            string Pointer(ulong value) => DacCommandHelpers.FormatDacAddress(value, pointerSize, upperCase: true);
+            WriteLine($"{Pointer(entry.Rcw)} {Pointer(entry.Context)} {Pointer(entry.Thread)} {apartment,9}");
         }
 
-        private readonly record struct CleanupEntry(ulong Rcw, ulong Context, ulong Thread, bool IsFreeThreaded);
-
-        private sealed class CleanupList(CancellationToken cancellation)
+        if (hr >= 0)
         {
-            public readonly CancellationToken Cancellation = cancellation;
-            public readonly List<CleanupEntry> Entries = new();
-            public Exception? Error;
+            WriteLine($"Free-Threaded Interfaces to be released: {freeThreaded}");
+            WriteLine($"MTA Interfaces to be released: {mta}");
+            WriteLine($"STA Interfaces to be released: {sta}");
+        }
+        else
+        {
+            WriteLine("An error occurred while traversing the cleanup list.");
         }
 
-        [UnmanagedCallersOnly]
-        private static unsafe BOOL CollectEntry(ulong rcw, ulong context, ulong thread, BOOL isFreeThreaded, void* token)
+        string Pointer(ulong value) => DacCommandHelpers.FormatDacAddress(value, pointerSize, upperCase: true);
+    }
+
+    private readonly record struct CleanupEntry(ulong Rcw, ulong Context, ulong Thread, bool IsFreeThreaded);
+
+    private sealed class CleanupList(CancellationToken cancellation)
+    {
+        public readonly CancellationToken Cancellation = cancellation;
+        public readonly List<CleanupEntry> Entries = new();
+        public Exception? Error;
+    }
+
+    [UnmanagedCallersOnly]
+    private static unsafe BOOL CollectEntry(ulong rcw, ulong context, ulong thread, BOOL isFreeThreaded, void* token)
+    {
+        CleanupList list = (CleanupList)GCHandle.FromIntPtr((nint)token).Target!;
+        if (list.Error is not null || list.Cancellation.IsCancellationRequested)
         {
-            CleanupList list = (CleanupList)GCHandle.FromIntPtr((nint)token).Target!;
-            if (list.Error is not null || list.Cancellation.IsCancellationRequested)
-            {
-                return BOOL.FALSE;
-            }
-            try
-            {
-                list.Entries.Add(new(rcw, context, thread, isFreeThreaded != BOOL.FALSE));
-                return BOOL.TRUE;
-            }
-            catch (Exception ex)
-            {
-                // A managed exception cannot escape the native traversal callback.
-                list.Error = ex;
-                return BOOL.FALSE;
-            }
+            return BOOL.FALSE;
+        }
+        try
+        {
+            list.Entries.Add(new(rcw, context, thread, isFreeThreaded != BOOL.FALSE));
+            return BOOL.TRUE;
+        }
+        catch (Exception ex)
+        {
+            // A managed exception cannot escape the native traversal callback.
+            list.Error = ex;
+            return BOOL.FALSE;
         }
     }
 }

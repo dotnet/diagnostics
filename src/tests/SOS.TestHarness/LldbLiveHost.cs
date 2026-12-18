@@ -62,8 +62,7 @@ public sealed class LldbLiveHost : LldbHostBase, ILiveDebuggerHost
         // Capture the host's stdout/stderr for diagnosability, but do NOT enable crash-dump collection
         // here: the env would be inherited by the launched debuggee and dump on every intentional crash a
         // "run to crash" test triggers. Only the post-mortem lldb host (no debuggee) opts into dumps.
-        StartLldb(psi =>
-        {
+        StartLldb(psi => {
             psi.Environment["DOTNET_EnableWriteXorExecute"] = "0";
             if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
             {

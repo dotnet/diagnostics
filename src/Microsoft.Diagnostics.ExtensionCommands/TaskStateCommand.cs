@@ -4,66 +4,66 @@
 using System;
 using Microsoft.Diagnostics.DebugServices;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = "taskstate", Aliases = new string[] { "tks" }, Help = "Displays a Task state in a human readable format.")]
+public class TaskStateCommand : ClrMDHelperCommandBase
 {
-    [Command(Name = "taskstate", Aliases = new string[] { "tks" }, Help = "Displays a Task state in a human readable format.")]
-    public class TaskStateCommand : ClrMDHelperCommandBase
+    public TaskStateCommand(IServiceProvider services)
+        : base(services)
     {
-        public TaskStateCommand(IServiceProvider services)
-            : base(services)
+    }
+
+    [Argument<string>(Help = "The Task instance address.")]
+    public string Address { get; set; }
+
+    [Option<ulong?>(Name = "--value", Aliases = new string[] { "-v" }, Help = "<value> is the value of a Task m_stateFlags field.")]
+    public ulong? Value { get; set; }
+
+    public override void Invoke()
+    {
+        if (string.IsNullOrEmpty(Address) && !Value.HasValue)
         {
+            WriteLine("Missing Task reference address or state value..." + Environment.NewLine);
+            return;
         }
 
-        [Argument<string>(Help = "The Task instance address.")]
-        public string Address { get; set; }
+        ulong stateFlag = Value.GetValueOrDefault();
 
-        [Option<ulong?>(Name = "--value", Aliases = new string[] { "-v" }, Help = "<value> is the value of a Task m_stateFlags field.")]
-        public ulong? Value { get; set; }
-
-        public override void Invoke()
+        // access the Task state field if the flag is not given as a parameter
+        if (!Value.HasValue)
         {
-            if (string.IsNullOrEmpty(Address) && !Value.HasValue)
+            if (!TryParseAddress(Address, out ulong address))
             {
-                WriteLine("Missing Task reference address or state value..." + Environment.NewLine);
+                WriteLine("Numeric value expected: either a task address or -v <state value>..." + Environment.NewLine);
                 return;
             }
 
-            ulong stateFlag = Value.GetValueOrDefault();
-
-            // access the Task state field if the flag is not given as a parameter
-            if (!Value.HasValue)
+            // check if it is a task address
+            stateFlag = Helper.GetTaskStateFromAddress(address);
+            if (stateFlag == 0)
             {
-                if (!TryParseAddress(Address, out ulong address))
-                {
-                    WriteLine("Numeric value expected: either a task address or -v <state value>..." + Environment.NewLine);
-                    return;
-                }
-
-                // check if it is a task address
-                stateFlag = Helper.GetTaskStateFromAddress(address);
-                if (stateFlag == 0)
-                {
-                    WriteLine("Either a valid task address or -v <state value> is expected..." + Environment.NewLine);
-                    return;
-                }
+                WriteLine("Either a valid task address or -v <state value> is expected..." + Environment.NewLine);
+                return;
             }
-
-            string state = ClrMDHelper.GetTaskState(stateFlag);
-            if (state != null)
-            {
-                WriteLine(state);
-            }
-            else
-            {
-                WriteLine("Either a task address or a valid state is expected..." + Environment.NewLine);
-            }
-
-            WriteLine("");
         }
 
+        string state = ClrMDHelper.GetTaskState(stateFlag);
+        if (state != null)
+        {
+            WriteLine(state);
+        }
+        else
+        {
+            WriteLine("Either a task address or a valid state is expected..." + Environment.NewLine);
+        }
 
-        [HelpInvoke]
-        public static string GetDetailedHelp() =>
+        WriteLine("");
+    }
+
+
+    [HelpInvoke]
+    public static string GetDetailedHelp() =>
 @"-------------------------------------------------------------------------------
 TaskState translates a Task m_stateFlags field value into human readable format.
 It supports hexadecimal address corresponding to a task instance or -v <decimal state value>.
@@ -74,5 +74,4 @@ Running
 {prompt}tks -v 73728
 WaitingToRun
 ";
-    }
 }

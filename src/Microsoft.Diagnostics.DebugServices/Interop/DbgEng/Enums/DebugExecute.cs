@@ -3,14 +3,13 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+
+[Flags]
+public enum DEBUG_EXECUTE : uint
 {
-    [Flags]
-    public enum DEBUG_EXECUTE : uint
-    {
-        DEFAULT = 0,
-        ECHO = 1,
-        NOT_LOGGED = 2,
-        NO_REPEAT = 4
-    }
+    DEFAULT = 0,
+    ECHO = 1,
+    NOT_LOGGED = 2,
+    NO_REPEAT = 4
 }

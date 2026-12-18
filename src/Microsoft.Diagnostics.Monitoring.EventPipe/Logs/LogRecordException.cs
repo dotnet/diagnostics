@@ -3,24 +3,23 @@
 
 #nullable enable
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+internal readonly record struct LogRecordException
 {
-    internal readonly record struct LogRecordException
+    public LogRecordException(
+        string? exceptionType,
+        string? message,
+        string? stackTrace)
     {
-        public LogRecordException(
-            string? exceptionType,
-            string? message,
-            string? stackTrace)
-        {
-            ExceptionType = exceptionType;
-            Message = message;
-            StackTrace = stackTrace;
-        }
-
-        public readonly string? ExceptionType;
-
-        public readonly string? Message;
-
-        public readonly string? StackTrace;
+        ExceptionType = exceptionType;
+        Message = message;
+        StackTrace = stackTrace;
     }
+
+    public readonly string? ExceptionType;
+
+    public readonly string? Message;
+
+    public readonly string? StackTrace;
 }
