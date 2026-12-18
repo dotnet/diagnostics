@@ -42,8 +42,7 @@ internal static unsafe partial class DbgEngExports
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial uint GetModuleFileNameW(IntPtr hModule, char* lpFilename, uint nSize);
 
-    // WinDbg's !analyze probes both exports to recognize SOS and locate CLRMACreateInstance.
-    // The legacy object inspection APIs themselves are not implemented.
+    // These exports are used to identify the DLL that provides CLRMA.
     [UnmanagedCallersOnly(EntryPoint = "_EFN_GetManagedObjectName", CallConvs = [typeof(CallConvStdcall)])]
     private static int GetManagedObjectName(void* client, ulong objectAddress, byte* name, uint nameLength) => HResult.E_NOTIMPL;
 
