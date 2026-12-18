@@ -5,25 +5,22 @@ using System;
 using System.Linq;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using SOS.Hosting;
 
 namespace Microsoft.Diagnostics.Tools.Dump
 {
     [Command(Name = "sos", Aliases = new string[] { "ext" }, Help = "Executes various SOS debugging commands.")]
     public class SOSCommand : CommandBase
     {
-        [ServiceImport]
-        public CommandService CommandService { get; set; }
-
-        [ServiceImport(Optional = true)]
-        public SOSHost SOSHost { get; set; }
-
-        [Argument(Name = "command_and_arguments", Help = "SOS command and arguments.")]
-        public string[] Arguments { get; set; }
-
-        public SOSCommand()
+        public SOSCommand(IServiceProvider services, CommandService commandService)
+            : base(services)
         {
+            CommandService = commandService;
         }
+
+        public CommandService CommandService { get; }
+
+        [Argument<string[]>(Name = "command_and_arguments", Help = "SOS command and arguments.")]
+        public string[] Arguments { get; set; }
 
         public override void Invoke()
         {
@@ -39,18 +36,7 @@ namespace Microsoft.Diagnostics.Tools.Dump
                 command = "help";
                 arguments = null;
             }
-            try
-            {
-                CommandService.Execute(command, arguments, Services);
-            }
-            catch (CommandNotFoundException)
-            {
-                if (SOSHost is null)
-                {
-                    throw;
-                }
-                SOSHost.ExecuteCommand(command, arguments);
-            }
+            CommandService.Execute(command.ToLowerInvariant(), arguments, Services);
         }
     }
 }

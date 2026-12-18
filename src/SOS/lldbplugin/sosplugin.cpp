@@ -12,15 +12,14 @@ namespace lldb {
 bool g_arm64_atomics_present = false;
 #endif
 
-LLDBServices* g_services = nullptr;
+LldbDebuggerServices* g_services = nullptr;
 
 bool lldb::PluginInitialize(lldb::SBDebugger debugger)
 {
-    g_services = new LLDBServices(debugger);
+    g_services = new LldbDebuggerServices(debugger);
     PluginExtensions::Initialize();
     debugger.GetCommandInterpreter().SetCommandOverrideCallback("quit", PluginExtensions::Uninitialize, nullptr);
     sosCommandInitialize(debugger);
     setsostidCommandInitialize(debugger);
-    sethostruntimeCommandInitialize(debugger);
     return true;
 }

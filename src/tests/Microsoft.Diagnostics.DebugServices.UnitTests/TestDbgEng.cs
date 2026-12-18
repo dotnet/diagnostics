@@ -6,17 +6,20 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
+using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.ExtensionCommands;
 using Microsoft.Diagnostics.Runtime;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.TestHelpers;
-using SOS.Extensions;
-using SOS.Hosting;
-using SOS.Hosting.DbgEng.Interop;
+using Microsoft.Diagnostics.DebugServices;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests
 {
-    public class TestDbgEng : TestHost
+    public partial class TestDbgEng : TestHost
     {
         private static DbgEngController _controller;
 
@@ -36,7 +39,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             return contextService.GetCurrentTarget();
         }
 
-        private static IHost Host => HostServices.Instance.Host;
+        private static IHost Host => HostServices.Instance;
 
         private string DbgEngPath => TestConfiguration.MakeCanonicalPath(Config.AllSettings["DbgEngPath"]);
 
@@ -44,19 +47,19 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
 
         public override string ToString() => "DbgEng: " + DumpFile;
 
-        private class DbgEngController : IDebugOutputCallbacks
+        [GeneratedComClass]
+        private sealed unsafe partial class DbgEngController : INativeDebugOutputCallbacks
         {
             [UnmanagedFunctionPointer(CallingConvention.Winapi)]
             private delegate int DebugCreateDelegate(
                 ref Guid interfaceId,
-                [MarshalAs(UnmanagedType.IUnknown)] out object iinterface);
+                out IntPtr iinterface);
 
-            private static readonly Guid _iidClient = new("e3acb9d7-7ec2-4f0c-a0da-e81e0cbbe628");
             private readonly CharToLineConverter _converter;
 
-            internal readonly IDebugClient Client;
-            internal readonly IDebugControl Control;
-            internal readonly IDebugSymbols2 Symbols;
+            internal readonly INativeDebugClient Client;
+            internal readonly INativeDebugControl Control;
+            internal readonly INativeDebugSymbols Symbols;
 
             internal DbgEngController(string dbgengPath, string dumpPath, string sosPath)
             {
@@ -65,22 +68,37 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                     Trace.TraceInformation(text);
                 });
                 IntPtr dbgengLibrary = DataTarget.PlatformFunctions.LoadLibrary(dbgengPath);
-                DebugCreateDelegate debugCreate = SOSHost.GetDelegateFunction<DebugCreateDelegate>(dbgengLibrary, "DebugCreate");
+                DebugCreateDelegate debugCreate = NativeInteropHelpers.GetDelegateFunction<DebugCreateDelegate>(dbgengLibrary, "DebugCreate");
                 if (debugCreate == null)
                 {
                     throw new DiagnosticsException($"DebugCreate export not found");
                 }
-                Guid iid = _iidClient;
-                HResult hr = debugCreate(ref iid, out object client);
-                if (hr != HResult.S_OK)
+                Guid iid = typeof(INativeDebugClient).GUID;
+                HResult hr = debugCreate(ref iid, out IntPtr clientPtr);
+                if (hr != HResult.S_OK || clientPtr == IntPtr.Zero)
                 {
                     throw new DiagnosticsException($"DebugCreate FAILED {hr:X8}");
                 }
-                Client = (IDebugClient)client;
-                Control = (IDebugControl)client;
-                Symbols = (IDebugSymbols2)client;
+                try
+                {
+                    Client = ComInterfaceMarshaller<INativeDebugClient>.ConvertToManaged((void*)clientPtr);
+                    Control = (INativeDebugControl)Client;
+                    Symbols = (INativeDebugSymbols)Client;
+                }
+                finally
+                {
+                    Marshal.Release(clientPtr);
+                }
 
-                hr = Client.SetOutputCallbacks(this);
+                IntPtr callbacksPtr = (IntPtr)ComInterfaceMarshaller<INativeDebugOutputCallbacks>.ConvertToUnmanaged(this);
+                try
+                {
+                    hr = Client.SetOutputCallbacks(callbacksPtr);
+                }
+                finally
+                {
+                    Marshal.Release(callbacksPtr);
+                }
                 if (hr != HResult.S_OK)
                 {
                     throw new DiagnosticsException($"SetOutputCallbacks FAILED {hr:X8}");
@@ -90,14 +108,22 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 // the cache isn't created in the debugger binaries .nuget package cache directory.
                 string cachePath = Path.Combine(Environment.GetEnvironmentVariable("PROGRAMDATA"), "dbg", "sym");
                 string sympath = $"{Path.GetDirectoryName(dumpPath)};cache*{cachePath};SRV*https://msdl.microsoft.com/download/symbols";
-                hr = Symbols.SetSymbolPath(sympath);
+                byte[] sympathBytes = System.Text.Encoding.ASCII.GetBytes(sympath + "\0");
+                fixed (byte* sympathPtr = sympathBytes)
+                {
+                    hr = Symbols.SetSymbolPath(sympathPtr);
+                }
                 if (hr != HResult.S_OK)
                 {
                     Trace.TraceError($"SetSymbolPath({sympath}) FAILED {hr:X8}");
                 }
 
                 // Load dump file
-                hr = Client.OpenDumpFile(dumpPath);
+                byte[] dumpPathBytes = System.Text.Encoding.ASCII.GetBytes(dumpPath + "\0");
+                fixed (byte* dumpPathPtr = dumpPathBytes)
+                {
+                    hr = Client.OpenDumpFile(dumpPathPtr);
+                }
                 if (hr != HResult.S_OK)
                 {
                     throw new DiagnosticsException($"OpenDumpFile({dumpPath} FAILED {hr:X8}");
@@ -105,7 +131,11 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 ProcessEvents();
 
                 // Load the sos extensions
-                hr = Control.Execute(DEBUG_OUTCTL.ALL_CLIENTS, $".load {sosPath}", DEBUG_EXECUTE.DEFAULT);
+                byte[] loadCmdBytes = System.Text.Encoding.ASCII.GetBytes($".load {sosPath}\0");
+                fixed (byte* loadCmdPtr = loadCmdBytes)
+                {
+                    hr = Control.Execute(DEBUG_OUTCTL.ALL_CLIENTS, loadCmdPtr, DEBUG_EXECUTE.DEFAULT);
+                }
                 if (hr != HResult.S_OK)
                 {
                     throw new DiagnosticsException($"Loading {sosPath} FAILED {hr:X8}");
@@ -116,10 +146,10 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 HostServices.DefaultRetryCount = 5;
 
                 // Initialize the extension host
-                hr = HostServices.Initialize(sosPath);
+                hr = DbgEngHostServices.Initialize(Client, sosPath, new IDiagnosticsModule[] { new AnalysisModule(), new ClrmaModule() });
                 if (hr != HResult.S_OK)
                 {
-                    throw new DiagnosticsException($"HostServices.Initialize({sosPath}) FAILED {hr:X8}");
+                    throw new DiagnosticsException($"DbgEngHostServices.Initialize({sosPath}) FAILED {hr:X8}");
                 }
 
                 ISymbolService symbolService = Host.Services.GetService<ISymbolService>();
@@ -191,13 +221,16 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                 }
             }
 
-            #region IDebugOutputCallbacks
+            #region INativeDebugOutputCallbacks
 
-            int IDebugOutputCallbacks.Output(DEBUG_OUTPUT mask, string text)
+            int INativeDebugOutputCallbacks.Output(DEBUG_OUTPUT mask, byte* text)
             {
                 try
                 {
-                    _converter.Input(text);
+                    if (text != null)
+                    {
+                        _converter.Input(Marshal.PtrToStringAnsi((IntPtr)text));
+                    }
                 }
                 catch (Exception)
                 {

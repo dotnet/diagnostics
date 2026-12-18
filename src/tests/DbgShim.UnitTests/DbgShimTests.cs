@@ -8,16 +8,21 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.TestHelpers;
-using SOS.Hosting;
+using Microsoft.Diagnostics.DebugServices.Implementation;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop;
+using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
 using Xunit;
-using Xunit.Abstractions;
-using Xunit.Extensions;
 
 // Newer SDKs flag MemberData(nameof(Configurations)) with this error
 // Avoid unnecessary zero-length array allocations.  Use Array.Empty<object>() instead.
@@ -42,6 +47,115 @@ namespace Microsoft.Diagnostics
         }
 
         public static IEnumerable<object[]> Configurations => GetConfigurations("TestName", null);
+
+        [Fact]
+        public void VerifyCoreProviderLibrarySignature()
+        {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                Assert.Skip("Authenticode verification is Windows-only");
+            }
+
+            string dbiPath = Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "mscordbi.dll");
+            string dacPath = Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "mscordaccore.dll");
+            if (!File.Exists(dbiPath) || !File.Exists(dacPath))
+            {
+                Assert.Skip($"Runtime DAC/DBI not found: {dacPath}, {dbiPath}");
+            }
+            SkipIfUnsigned(dbiPath);
+            SkipIfUnsigned(dacPath);
+            Assert.True(AuthenticodeUtil.VerifyDacDll(dbiPath, out IDisposable fileLock));
+            fileLock.Dispose();
+            Assert.True(AuthenticodeUtil.VerifyDacDll(dacPath, out fileLock));
+            fileLock.Dispose();
+
+            Assert.False(AuthenticodeUtil.VerifyDacDll(typeof(object).Assembly.Location, out fileLock));
+            fileLock?.Dispose();
+
+            Assert.False(AuthenticodeUtil.VerifyDacDll(typeof(DbgShimTests).Assembly.Location, out fileLock));
+            fileLock?.Dispose();
+        }
+
+        [Fact]
+        public void VerifyDesktopProviderLibrarySignature()
+        {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                Assert.Skip("Authenticode verification is Windows-only");
+            }
+            string frameworkDirectoryName = RuntimeInformation.ProcessArchitecture switch
+            {
+                Architecture.Arm64 => "FrameworkArm64",
+                Architecture.X64 => "Framework64",
+                _ => "Framework"
+            };
+            string frameworkDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                "Microsoft.NET",
+                frameworkDirectoryName,
+                "v4.0.30319");
+            string desktopDbiPath = Path.Combine(frameworkDirectory, "mscordbi.dll");
+            string desktopDacPath = Path.Combine(frameworkDirectory, "mscordacwks.dll");
+            if (!File.Exists(desktopDbiPath) || !File.Exists(desktopDacPath))
+            {
+                Assert.Skip($"Desktop DAC/DBI not found: {desktopDacPath}, {desktopDbiPath}");
+            }
+            SkipIfUnsigned(desktopDbiPath);
+            SkipIfUnsigned(desktopDacPath);
+            Assert.True(AuthenticodeUtil.VerifyDacDll(desktopDbiPath, out IDisposable fileLock));
+            fileLock.Dispose();
+            Assert.True(AuthenticodeUtil.VerifyDacDll(desktopDacPath, out fileLock));
+            fileLock.Dispose();
+
+            IntPtr dbiHandle = RuntimeWrapper.LoadLibraryWithSignatureVerification(desktopDbiPath, verifySignature: true, out VerifiedLibraryCopy dbiCopy);
+            Assert.NotEqual(IntPtr.Zero, dbiHandle);
+            AssertLoadedFromPrivateCopy(dbiHandle, dbiCopy, desktopDbiPath);
+            NativeLibrary.Free(dbiHandle);
+            dbiCopy.Dispose();
+            Assert.False(File.Exists(dbiCopy.FilePath));
+
+            IntPtr dacHandle = RuntimeWrapper.LoadLibraryWithSignatureVerification(desktopDacPath, verifySignature: true, out VerifiedLibraryCopy dacCopy);
+            Assert.NotEqual(IntPtr.Zero, dacHandle);
+            AssertLoadedFromPrivateCopy(dacHandle, dacCopy, desktopDacPath);
+            NativeLibrary.Free(dacHandle);
+            dacCopy.Dispose();
+            Assert.False(File.Exists(dacCopy.FilePath));
+
+            Assert.Equal(
+                IntPtr.Zero,
+                RuntimeWrapper.LoadLibraryWithSignatureVerification(
+                    typeof(object).Assembly.Location,
+                    verifySignature: true,
+                    out VerifiedLibraryCopy unsignedCopy));
+            Assert.Null(unsignedCopy);
+        }
+
+        private static void AssertLoadedFromPrivateCopy(IntPtr handle, VerifiedLibraryCopy copy, string originalPath)
+        {
+            Assert.NotNull(copy);
+            Assert.NotEqual(Path.GetDirectoryName(originalPath), Path.GetDirectoryName(copy.FilePath), StringComparer.OrdinalIgnoreCase);
+            Assert.Equal(Path.GetFileName(originalPath), Path.GetFileName(copy.FilePath), StringComparer.OrdinalIgnoreCase);
+            StringBuilder loadedPath = new(1024);
+            Assert.NotEqual(0u, GetModuleFileNameW(handle, loadedPath, (uint)loadedPath.Capacity));
+            Assert.Equal(copy.FilePath, loadedPath.ToString(), StringComparer.OrdinalIgnoreCase);
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern uint GetModuleFileNameW(IntPtr module, StringBuilder fileName, uint size);
+
+        private static void SkipIfUnsigned(string path)
+        {
+            try
+            {
+#pragma warning disable SYSLIB0057 // Test-only probe for an embedded Authenticode certificate.
+                using X509Certificate certificate = X509Certificate.CreateFromSignedFile(path);
+#pragma warning restore SYSLIB0057
+            }
+            catch (CryptographicException)
+            {
+                Assert.Skip($"Signed test binary not available: {path}");
+            }
+        }
 
         public static IEnumerable<object[]> OpenVirtualProcessLoadPolicyConfigurations
         {
@@ -113,7 +227,7 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test RegisterForRuntimeStartup for launch
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task Launch1(TestConfiguration config)
         {
             await RemoteInvoke(config, nameof(Launch1), static async (string configXml) => {
@@ -129,7 +243,7 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test RegisterForRuntimeStartupEx for launch
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task Launch2(TestConfiguration config)
         {
             await RemoteInvoke(config, nameof(Launch2), static async (string configXml) => {
@@ -145,17 +259,17 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test RegisterForRuntimeStartup3 for launch
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task Launch3(TestConfiguration config)
         {
             if (OS.Kind == OSKind.OSX && config.PublishSingleFile)
             {
-                throw new SkipTestException("Launch3 single-file on MacOS");
+                Assert.Skip("Launch3 single-file on MacOS");
             }
             DbgShimAPI.Initialize(config.DbgShimPath());
             if (!DbgShimAPI.IsRegisterForRuntimeStartup3Supported)
             {
-                throw new SkipTestException("IsRegisterForRuntimeStartup3 not supported");
+                Assert.Skip("IsRegisterForRuntimeStartup3 not supported");
             }
             await RemoteInvoke(config, nameof(Launch3), static async (string configXml) => {
                 using DebuggeeInfo debuggeeInfo = await StartDebuggee(configXml, launch: true);
@@ -170,7 +284,7 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test RegisterForRuntimeStartup for attach
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task Attach1(TestConfiguration config)
         {
             await RemoteInvoke(config, nameof(Attach1), static async (string configXml) => {
@@ -183,7 +297,7 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test RegisterForRuntimeStartupEx for attach
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task Attach2(TestConfiguration config)
         {
             await RemoteInvoke(config, nameof(Attach2), static async (string configXml) => {
@@ -196,17 +310,17 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test RegisterForRuntimeStartup3 for attach
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task Attach3(TestConfiguration config)
         {
             if (OS.Kind == OSKind.OSX && config.PublishSingleFile)
             {
-                throw new SkipTestException("Attach3 single-file on MacOS");
+                Assert.Skip("Attach3 single-file on MacOS");
             }
             DbgShimAPI.Initialize(config.DbgShimPath());
             if (!DbgShimAPI.IsRegisterForRuntimeStartup3Supported)
             {
-                throw new SkipTestException("IsRegisterForRuntimeStartup3 not supported");
+                Assert.Skip("IsRegisterForRuntimeStartup3 not supported");
             }
             await RemoteInvoke(config, nameof(Attach3), static async (string configXml) => {
                 using DebuggeeInfo debuggeeInfo = await StartDebuggee(configXml, launch: false);
@@ -218,7 +332,7 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test EnumerateCLRs/CloseCLREnumeration
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task EnumerateCLRs(TestConfiguration config)
         {
             await RemoteInvoke(config, nameof(EnumerateCLRs), static async (string configXml) => {
@@ -242,7 +356,7 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test CreateVersionStringFromModule/CreateDebuggingInterfaceFromVersion
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task CreateDebuggingInterfaceFromVersion(TestConfiguration config)
         {
             await RemoteInvoke(config, nameof(CreateDebuggingInterfaceFromVersion), static async (string configXml) => {
@@ -255,7 +369,7 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test CreateVersionStringFromModule/CreateDebuggingInterfaceFromVersionEx
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task CreateDebuggingInterfaceFromVersionEx(TestConfiguration config)
         {
             await RemoteInvoke(config, nameof(CreateDebuggingInterfaceFromVersionEx), static async (string configXml) => {
@@ -268,7 +382,7 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test CreateVersionStringFromModule/CreateDebuggingInterfaceFromVersion2
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task CreateDebuggingInterfaceFromVersion2(TestConfiguration config)
         {
             await RemoteInvoke(config, nameof(CreateDebuggingInterfaceFromVersion2), static async (string configXml) => {
@@ -281,17 +395,17 @@ namespace Microsoft.Diagnostics
         /// <summary>
         /// Test CreateVersionStringFromModule/CreateDebuggingInterfaceFromVersion3
         /// </summary>
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public async Task CreateDebuggingInterfaceFromVersion3(TestConfiguration config)
         {
             if (OS.Kind == OSKind.OSX && config.PublishSingleFile)
             {
-                throw new SkipTestException("CreateDebuggingInterfaceFromVersion3 single-file on MacOS");
+                Assert.Skip("CreateDebuggingInterfaceFromVersion3 single-file on MacOS");
             }
             DbgShimAPI.Initialize(config.DbgShimPath());
             if (!DbgShimAPI.IsCreateDebuggingInterfaceFromVersion3Supported)
             {
-                throw new SkipTestException("CreateDebuggingInterfaceFromVersion3 not supported");
+                Assert.Skip("CreateDebuggingInterfaceFromVersion3 not supported");
             }
             await RemoteInvoke(config, nameof(CreateDebuggingInterfaceFromVersion3), static async (string configXml) => {
                 using DebuggeeInfo debuggeeInfo = await StartDebuggee(configXml, launch: false);
@@ -304,7 +418,7 @@ namespace Microsoft.Diagnostics
         /// Test that the SetCDacLoadPolicy export gates the cDAC/legacy fallback for the
         /// CreateDebuggingInterfaceFromVersion3 live path.
         /// </summary>
-        [SkippableTheory, MemberData(nameof(LiveLoadPolicyConfigurations))]
+        [Theory, MemberData(nameof(LiveLoadPolicyConfigurations))]
         public async Task CreateDebuggingInterfaceFromVersion3LoadPolicy(
             TestConfiguration config,
             DbgShimCDacLoadPolicy policy,
@@ -313,16 +427,16 @@ namespace Microsoft.Diagnostics
         {
             if (OS.Kind == OSKind.OSX && config.PublishSingleFile)
             {
-                throw new SkipTestException("CreateDebuggingInterfaceFromVersion3 single-file on MacOS");
+                Assert.Skip("CreateDebuggingInterfaceFromVersion3 single-file on MacOS");
             }
             DbgShimAPI.Initialize(config.DbgShimPath());
             if (!DbgShimAPI.IsCreateDebuggingInterfaceFromVersion3Supported)
             {
-                throw new SkipTestException("CreateDebuggingInterfaceFromVersion3 not supported");
+                Assert.Skip("CreateDebuggingInterfaceFromVersion3 not supported");
             }
             if (!DbgShimAPI.IsSetCDacLoadPolicySupported)
             {
-                throw new SkipTestException("SetCDacLoadPolicy not supported");
+                Assert.Skip("SetCDacLoadPolicy not supported");
             }
             TestConfiguration policyConfig = new(new Dictionary<string, string>(config.AllSettings)
             {
@@ -348,7 +462,7 @@ namespace Microsoft.Diagnostics
         /// Test that the SetCDacLoadPolicy export gates the cDAC/legacy fallback for the
         /// RegisterForRuntimeStartup3 live path.
         /// </summary>
-        [SkippableTheory, MemberData(nameof(LiveLoadPolicyConfigurations))]
+        [Theory, MemberData(nameof(LiveLoadPolicyConfigurations))]
         public async Task RegisterForRuntimeStartup3LoadPolicy(
             TestConfiguration config,
             DbgShimCDacLoadPolicy policy,
@@ -357,16 +471,16 @@ namespace Microsoft.Diagnostics
         {
             if (OS.Kind == OSKind.OSX && config.PublishSingleFile)
             {
-                throw new SkipTestException("RegisterForRuntimeStartup3 single-file on MacOS");
+                Assert.Skip("RegisterForRuntimeStartup3 single-file on MacOS");
             }
             DbgShimAPI.Initialize(config.DbgShimPath());
             if (!DbgShimAPI.IsRegisterForRuntimeStartup3Supported)
             {
-                throw new SkipTestException("RegisterForRuntimeStartup3 not supported");
+                Assert.Skip("RegisterForRuntimeStartup3 not supported");
             }
             if (!DbgShimAPI.IsSetCDacLoadPolicySupported)
             {
-                throw new SkipTestException("SetCDacLoadPolicy not supported");
+                Assert.Skip("SetCDacLoadPolicy not supported");
             }
             TestConfiguration policyConfig = new(new Dictionary<string, string>(config.AllSettings)
             {
@@ -393,7 +507,7 @@ namespace Microsoft.Diagnostics
         /// with the runtime module reported by EnumerateCLRs, and that SetCDacLoadPolicy still gates
         /// the cDAC/legacy fallback when no library provider is supplied.
         /// </summary>
-        [SkippableTheory, MemberData(nameof(LiveSideBySideConfigurations))]
+        [Theory, MemberData(nameof(LiveSideBySideConfigurations))]
         public async Task CreateDebuggingInterfaceFromVersion3SideBySide(
             TestConfiguration config,
             DbgShimCDacLoadPolicy policy,
@@ -401,16 +515,16 @@ namespace Microsoft.Diagnostics
         {
             if (OS.Kind == OSKind.OSX && config.PublishSingleFile)
             {
-                throw new SkipTestException("CreateDebuggingInterfaceFromVersion3 single-file on MacOS");
+                Assert.Skip("CreateDebuggingInterfaceFromVersion3 single-file on MacOS");
             }
             DbgShimAPI.Initialize(config.DbgShimPath());
             if (!DbgShimAPI.IsCreateDebuggingInterfaceFromVersion3Supported)
             {
-                throw new SkipTestException("CreateDebuggingInterfaceFromVersion3 not supported");
+                Assert.Skip("CreateDebuggingInterfaceFromVersion3 not supported");
             }
             if (!DbgShimAPI.IsSetCDacLoadPolicySupported)
             {
-                throw new SkipTestException("SetCDacLoadPolicy not supported");
+                Assert.Skip("SetCDacLoadPolicy not supported");
             }
             TestConfiguration policyConfig = new(new Dictionary<string, string>(config.AllSettings)
             {
@@ -430,17 +544,17 @@ namespace Microsoft.Diagnostics
                 });
         }
 
-        [SkippableTheory, MemberData(nameof(GetConfigurations), "TestName", "OpenVirtualProcess")]
+        [Theory, MemberData(nameof(GetConfigurations), "TestName", "OpenVirtualProcess")]
         public async Task OpenVirtualProcess(TestConfiguration config)
         {
             // The current Linux test assets are not alpine/musl
             if (OS.IsAlpine)
             {
-                throw new SkipTestException("Not supported on Alpine Linux (musl)");
+                Assert.Skip("Not supported on Alpine Linux (musl)");
             }
             if (!config.AllSettings.ContainsKey("DumpFile"))
             {
-                throw new SkipTestException("OpenVirtualProcessTest: No dump file");
+                Assert.Skip("OpenVirtualProcessTest: No dump file");
             }
             await RemoteInvoke(config, nameof(OpenVirtualProcess), static (string configXml) => {
                 AfterInvoke(configXml, out TestConfiguration cfg, out ITestOutputHelper output);
@@ -454,7 +568,7 @@ namespace Microsoft.Diagnostics
                 IRuntimeService runtimeService = target.Services.GetService<IRuntimeService>();
                 IRuntime runtime = runtimeService.EnumerateRuntimes().Single();
 
-                CorDebugDataTargetWrapper dataTarget = new(target.Services, runtime);
+                DataTargetWrapper dataTarget = new(target.Services, runtime);
                 LibraryProviderWrapper libraryProvider = new(target.OperatingSystem, runtime.RuntimeModule.BuildId, runtime.GetDbiFilePath(), runtime.GetDacFilePath(out bool verifySignature));
                 ClrDebuggingVersion maxDebuggerSupportedVersion = new()
                 {
@@ -464,15 +578,28 @@ namespace Microsoft.Diagnostics
                     Build = 0,
                     Revision = 0,
                 };
-                HResult hr = clrDebugging.OpenVirtualProcess(
-                    runtime.RuntimeModule.ImageBase,
-                    dataTarget.ICorDebugDataTarget,
-                    libraryProvider.ILibraryProvider,
-                    maxDebuggerSupportedVersion,
-                    in RuntimeWrapper.IID_ICorDebugProcess,
-                    out IntPtr corDebugProcess,
-                    out ClrDebuggingVersion version,
-                    out ClrDebuggingProcessFlags flags);
+                HResult hr;
+                IntPtr corDebugProcess;
+                unsafe
+                {
+                    void* nativeDataTarget = ComInterfaceMarshaller<ICorDebugDataTarget>.ConvertToUnmanaged(dataTarget);
+                    try
+                    {
+                        hr = clrDebugging.OpenVirtualProcess(
+                            runtime.RuntimeModule.ImageBase,
+                            (IntPtr)nativeDataTarget,
+                            libraryProvider.ILibraryProvider,
+                            maxDebuggerSupportedVersion,
+                            typeof(ICorDebugProcess).GUID,
+                            out corDebugProcess,
+                            out ClrDebuggingVersion version,
+                            out ClrDebuggingProcessFlags flags);
+                    }
+                    finally
+                    {
+                        ComInterfaceMarshaller<ICorDebugDataTarget>.Free(nativeDataTarget);
+                    }
+                }
 
                 AssertResult(hr);
                 Assert.NotEqual(IntPtr.Zero, corDebugProcess);
@@ -483,16 +610,16 @@ namespace Microsoft.Diagnostics
             });
         }
 
-        [SkippableTheory, MemberData(nameof(GetConfigurations), "TestName", "OpenVirtualProcess")]
+        [Theory, MemberData(nameof(GetConfigurations), "TestName", "OpenVirtualProcess")]
         public async Task OpenVirtualProcessWithClrDataTarget(TestConfiguration config)
         {
             if (OS.IsAlpine)
             {
-                throw new SkipTestException("Not supported on Alpine Linux (musl)");
+                Assert.Skip("Not supported on Alpine Linux (musl)");
             }
             if (!config.AllSettings.ContainsKey("DumpFile"))
             {
-                throw new SkipTestException("OpenVirtualProcessTest: No dump file");
+                Assert.Skip("OpenVirtualProcessTest: No dump file");
             }
             await RemoteInvoke(config, nameof(OpenVirtualProcessWithClrDataTarget), static (string configXml) => {
                 AfterInvoke(configXml, out TestConfiguration cfg, out ITestOutputHelper output);
@@ -520,15 +647,28 @@ namespace Microsoft.Diagnostics
                     Build = 0,
                     Revision = 0,
                 };
-                HResult hr = clrDebugging.OpenVirtualProcess(
-                    runtime.RuntimeModule.ImageBase,
-                    dataTarget.IDataTarget,
-                    libraryProvider.ILibraryProvider,
-                    maxDebuggerSupportedVersion,
-                    in RuntimeWrapper.IID_IXCLRDataProcess,
-                    out IntPtr dataProcess,
-                    out _,
-                    out _);
+                HResult hr;
+                IntPtr dataProcess;
+                unsafe
+                {
+                    void* nativeDataTarget = ComInterfaceMarshaller<ICLRDataTarget>.ConvertToUnmanaged(dataTarget);
+                    try
+                    {
+                        hr = clrDebugging.OpenVirtualProcess(
+                            runtime.RuntimeModule.ImageBase,
+                            (IntPtr)nativeDataTarget,
+                            libraryProvider.ILibraryProvider,
+                            maxDebuggerSupportedVersion,
+                            typeof(IXCLRDataProcess).GUID,
+                            out dataProcess,
+                            out _,
+                            out _);
+                    }
+                    finally
+                    {
+                        ComInterfaceMarshaller<ICLRDataTarget>.Free(nativeDataTarget);
+                    }
+                }
 
                 AssertResult(hr);
                 Assert.NotEqual(IntPtr.Zero, dataProcess);
@@ -538,7 +678,7 @@ namespace Microsoft.Diagnostics
             });
         }
 
-        [SkippableTheory, MemberData(nameof(OpenVirtualProcessLoadPolicyConfigurations))]
+        [Theory, MemberData(nameof(OpenVirtualProcessLoadPolicyConfigurations))]
         public async Task OpenVirtualProcessLoadPolicy(
             TestConfiguration config,
             string route,
@@ -548,11 +688,11 @@ namespace Microsoft.Diagnostics
         {
             if (OS.IsAlpine)
             {
-                throw new SkipTestException("Not supported on Alpine Linux (musl)");
+                Assert.Skip("Not supported on Alpine Linux (musl)");
             }
             if (!config.AllSettings.ContainsKey("DumpFile"))
             {
-                throw new SkipTestException("OpenVirtualProcessTest: No dump file");
+                Assert.Skip("OpenVirtualProcessTest: No dump file");
             }
             Dictionary<string, string> settings = new(config.AllSettings)
             {
@@ -582,14 +722,10 @@ namespace Microsoft.Diagnostics
             ITarget target = testDump.Target;
             IRuntimeService runtimeService = target.Services.GetService<IRuntimeService>();
             IRuntime runtime = runtimeService.EnumerateRuntimes().Single();
-            DataTargetWrapper clrDataTarget = new(target.Services, runtime);
-            CorDebugDataTargetWrapper corDebugDataTarget = new(target.Services, runtime);
-            IntPtr dataTarget = route == DataAccessRoute
-                ? clrDataTarget.IDataTarget
-                : corDebugDataTarget.ICorDebugDataTarget;
+            DataTargetWrapper dataTargetWrapper = new(target.Services, runtime);
             Guid requestedInterface = route == DataAccessRoute
-                ? RuntimeWrapper.IID_IXCLRDataProcess
-                : RuntimeWrapper.IID_ICorDebugProcess;
+                ? typeof(IXCLRDataProcess).GUID
+                : typeof(ICorDebugProcess).GUID;
             ClrDebuggingVersion maxDebuggerSupportedVersion = new()
             {
                 StructVersion = 0,
@@ -622,15 +758,37 @@ namespace Microsoft.Diagnostics
                     runtime.RuntimeModule.BuildId,
                     runtime.GetDbiFilePath(),
                     runtime.GetDacFilePath(out _));
-                HResult hr = clrDebugging.OpenVirtualProcess(
-                    runtime.RuntimeModule.ImageBase,
-                    dataTarget,
-                    libraryProvider.ILibraryProvider,
-                    maxDebuggerSupportedVersion,
-                    in requestedInterface,
-                    out IntPtr process,
-                    out _,
-                    out _);
+                HResult hr;
+                IntPtr process;
+                unsafe
+                {
+                    void* nativeDataTarget = route == DataAccessRoute
+                        ? ComInterfaceMarshaller<ICLRDataTarget>.ConvertToUnmanaged(dataTargetWrapper)
+                        : ComInterfaceMarshaller<ICorDebugDataTarget>.ConvertToUnmanaged(dataTargetWrapper);
+                    try
+                    {
+                        hr = clrDebugging.OpenVirtualProcess(
+                            runtime.RuntimeModule.ImageBase,
+                            (IntPtr)nativeDataTarget,
+                            libraryProvider.ILibraryProvider,
+                            maxDebuggerSupportedVersion,
+                            in requestedInterface,
+                            out process,
+                            out _,
+                            out _);
+                    }
+                    finally
+                    {
+                        if (route == DataAccessRoute)
+                        {
+                            ComInterfaceMarshaller<ICLRDataTarget>.Free(nativeDataTarget);
+                        }
+                        else
+                        {
+                            ComInterfaceMarshaller<ICorDebugDataTarget>.Free(nativeDataTarget);
+                        }
+                    }
+                }
 
                 if (successExpected)
                 {
@@ -640,7 +798,7 @@ namespace Microsoft.Diagnostics
                 }
                 else
                 {
-                    Assert.True(hr != HResult.S_OK);
+                    Assert.Equal((HResult)unchecked((int)0x80131c3c), hr); // CORDBG_E_DEBUG_COMPONENT_MISSING
                     Assert.Equal(IntPtr.Zero, process);
                 }
 
@@ -1048,8 +1206,6 @@ namespace Microsoft.Diagnostics
             Trace.TraceInformation("TestCreateDebuggingInterfaceSideBySide pid {0} DONE", debuggeeInfo.ProcessId);
         }
 
-        private static readonly Guid IID_ICorDebugProcess = new("3D6F5F64-7538-11D3-8D5B-00104B35E7EF");
-
         private static void TestICorDebug(DebuggeeInfo debuggeeInfo, ICorDebug corDebug)
         {
             Assert.NotNull(corDebug);
@@ -1059,7 +1215,7 @@ namespace Microsoft.Diagnostics
             Trace.TraceInformation("TestICorDebug pid before DebugActiveProcess {0}", debuggeeInfo.ProcessId);
             AssertResult(corDebug.DebugActiveProcess(debuggeeInfo.ProcessId, out IntPtr process));
             Trace.TraceInformation("TestICorDebug pid after DebugActiveProcess {0}", debuggeeInfo.ProcessId);
-            AssertResult(COMHelper.QueryInterface(process, IID_ICorDebugProcess, out IntPtr icdp));
+            AssertResult(COMHelper.QueryInterface(process, typeof(ICorDebugProcess).GUID, out IntPtr icdp));
             Assert.True(icdp != IntPtr.Zero);
             COMHelper.Release(icdp);
         }

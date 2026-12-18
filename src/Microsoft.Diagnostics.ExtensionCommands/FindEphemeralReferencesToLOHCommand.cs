@@ -1,6 +1,7 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -14,12 +15,17 @@ namespace Microsoft.Diagnostics.ExtensionCommands
     [Command(Name = "ephtoloh", Help = "Finds ephemeral objects which reference the large object heap.")]
     public class FindEphemeralReferencesToLOHCommand : ClrRuntimeCommandBase
     {
+        public FindEphemeralReferencesToLOHCommand(IServiceProvider services)
+            : base(services)
+        {
+        }
+
         // IComparer for binary search
         private readonly IComparer<(ClrObject, ClrObject)> _firstObjectComparer = Comparer<(ClrObject, ClrObject)>.Create((x, y) => x.Item1.Address.CompareTo(y.Item1.Address));
 
         public override void Invoke()
         {
-            int segments = Runtime.Heap.Segments.Count(seg => seg.Kind is not GCSegmentKind.Frozen or GCSegmentKind.Pinned);
+            int segments = Runtime.Heap.Segments.Count(seg => seg.Kind is not (GCSegmentKind.Frozen or GCSegmentKind.Pinned));
             if (segments > 50)
             {
                 string gcSegKind = Runtime.Heap.SubHeaps[0].HasRegions ? "regions" : "segments";
@@ -121,7 +127,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
 
                     // This handles both regions and segments
                     Generation gen = seg.GetGeneration(obj);
-                    if (gen is not Generation.Generation0 or Generation.Generation1)
+                    if (gen is not (Generation.Generation0 or Generation.Generation1))
                     {
                         continue;
                     }

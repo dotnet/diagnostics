@@ -15,20 +15,24 @@ parameters:
   - default
   - custom
   - dotnetclimsrc-sas-token-base64
+- name: configuration
+  displayName: Build configuration
+  type: string
+  default: Release
+  values:
+  - Debug
+  - Release
 - name: buildOnly
   displayName: Build only (skip tests)
   type: boolean
   default: false
-
 trigger: none
 
 pr:
   autoCancel: true
   branches:
     include:
-    - main
-    - release/*
-    - internal/*
+    - '*'
   paths:
     exclude:
     - documentation/*
@@ -42,25 +46,31 @@ variables:
 - ${{ else }}:
   - name: isOfficialBuild
     value: false
+- name: buildConfiguration
+  ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
+    value: Debug
+  ${{ elseif eq(variables.isOfficialBuild, true) }}:
+    value: Release
+  ${{ else }}:
+    value: ${{ parameters.configuration }}
 - template : /eng/pipelines/global-variables.yml
   parameters:
     runtimeFeed: ${{ parameters.runtimeFeed }}
     runtimeFeedToken: ${{ parameters.runtimeFeedToken }}
+- template: /eng/pipelines/helix-platforms.yml
 
 extends:
   template: /eng/pipelines/pipeline-resources.yml
   parameters:
     stages:
+    ########################
+    # Build stage
+    ########################
+
     - stage: build
-      displayName: Build Diagnostics
       jobs:
 
-        ############################
-        #                          #
-        #    Source Build leg      #
-        #                          #
-        ############################
-
+      # Source-build validation
       - template: ${{ variables.sourceBuildTemplate }}
         parameters:
           enableInternalSources: true
@@ -68,321 +78,131 @@ extends:
             name: Complete
             buildScript: ./eng/common/build.sh
 
-      ############################
-      #                          #
-      #        Build legs        #
-      #                          #
-      ############################
-
-      - template: /eng/pipelines/build.yml
+      # Cross-platform product builds
+      - template: /eng/pipelines/platform-matrix.yml
         parameters:
-          jobTemplate: ${{ variables.jobTemplate }}
-          name: Windows
-          osGroup: Windows_NT
-          buildOnly: true
-          publishTestArtifacts: true
-          buildConfigs:
-          - configuration: Debug
-            architecture: x64
-            artifactUploadPath: bin/Windows_NT.x64.Debug
-          - configuration: Release
-            architecture: x64
-            artifactUploadPath: bin
-          - configuration: Release
-            architecture: x86
-            artifactUploadPath: bin/Windows_NT.x86.Release
-          - ${{ if ne(variables['System.TeamProject'], 'public') }}:
-            - configuration: Release
-              architecture: arm64
-              artifactUploadPath: bin/Windows_NT.arm64.Release
+          jobTemplate: /eng/pipelines/build.yml
+          isOfficialBuild: ${{ variables.isOfficialBuild }}
+          configurations:
+          - ${{ variables.buildConfiguration }}
+          platforms:
+          - win-x64
+          - win-x86
+          - win-arm64
+          - linux-x64
+          - linux-arm64
+          - linux-musl-x64
+          - linux-arm
+          - linux-musl-arm
+          - linux-musl-arm64
+          - osx-x64
+          - osx-arm64
+          jobParameters:
+            pipelineJobTemplate: ${{ variables.jobTemplate }}
 
-      - template: /eng/pipelines/build.yml
-        parameters:
-          jobTemplate: ${{ variables.jobTemplate }}
-          osGroup: Linux
-          container: linux_x64
-          crossBuild: true
-          buildOnly: true
-          publishTestArtifacts: true
-          buildConfigs:
-          - configuration: Release
-            architecture: x64
-            artifactUploadPath: bin/linux.x64.Release
-          - ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
-            - configuration: Debug
-              architecture: x64
-              artifactUploadPath: bin/linux.x64.Debug
+      # PR test legs
+      - ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
+        - ${{ if ne(parameters.buildOnly, true) }}:
+          - template: /eng/pipelines/standard-tests.yml
+            parameters:
+              configuration: ${{ variables.buildConfiguration }}
+              pipelineJobTemplate: ${{ variables.jobTemplate }}
+              isOfficialBuild: ${{ variables.isOfficialBuild }}
 
-      - template: /eng/pipelines/build.yml
-        parameters:
-          jobTemplate: ${{ variables.jobTemplate }}
-          name: Linux_musl
-          osGroup: Linux
-          osSuffix: -musl
-          container: linux_musl_x64
-          crossBuild: true
-          buildOnly: true
-          publishTestArtifacts: true
-          buildConfigs:
-          - configuration: Release
-            architecture: x64
-            artifactUploadPath: bin/linux.x64.Release
-            artifactTargetPath: bin/linux-musl.x64.Release
-          - ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
-            - configuration: Debug
-              architecture: x64
-              artifactUploadPath: bin/linux.x64.Debug
-              artifactTargetPath: bin/linux-musl.x64.Debug
-
-      - template: /eng/pipelines/build.yml
-        parameters:
-          jobTemplate: ${{ variables.jobTemplate }}
-          osGroup: MacOS
-          buildOnly: true
-          publishTestArtifacts: true
-          buildConfigs:
-          - configuration: Release
-            architecture: x64
-            artifactUploadPath: bin/osx.x64.Release
-          - ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
-            - configuration: Debug
-              architecture: x64
-              artifactUploadPath: bin/osx.x64.Debug
-
-      - template: /eng/pipelines/build.yml
-        parameters:
-          jobTemplate: ${{ variables.jobTemplate }}
-          osGroup: MacOS
-          crossBuild: true
-          buildOnly: true
-          buildConfigs:
-          - configuration: Release
-            architecture: arm64
-            artifactUploadPath: bin/osx.arm64.Release
-          - ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
-            - configuration: Debug
-              architecture: arm64
-
-      - ${{ if ne(variables['System.TeamProject'], 'public') }}:
-        - template: /eng/pipelines/build.yml
+        # PR packaging
+        - template: /eng/pipelines/package-sign-publish.yml
           parameters:
-            jobTemplate: ${{ variables.jobTemplate }}
-            osGroup: Linux
-            container: linux_arm
-            crossBuild: true
-            buildOnly: true
-            buildConfigs:
-            - configuration: Release
-              architecture: arm
-              artifactUploadPath: bin/linux.arm.Release
+            configuration: ${{ variables.buildConfiguration }}
+            pipelineJobTemplate: ${{ variables.jobTemplate }}
+            isOfficialBuild: ${{ variables.isOfficialBuild }}
+            dependsOn:
+            - Windows_x64_${{ variables.buildConfiguration }}
+            - Windows_x86_${{ variables.buildConfiguration }}
+            - Windows_arm64_${{ variables.buildConfiguration }}
+            - Linux_x64_${{ variables.buildConfiguration }}
+            - Linux_arm64_${{ variables.buildConfiguration }}
+            - Linux_musl_x64_${{ variables.buildConfiguration }}
+            - MacOS_x64_${{ variables.buildConfiguration }}
+            - MacOS_arm64_${{ variables.buildConfiguration }}
+            - Linux_arm_${{ variables.buildConfiguration }}
+            - Linux_musl_arm_${{ variables.buildConfiguration }}
+            - Linux_musl_arm64_${{ variables.buildConfiguration }}
 
-        - template: /eng/pipelines/build.yml
-          parameters:
-            jobTemplate: ${{ variables.jobTemplate }}
-            osGroup: Linux
-            container: linux_arm64
-            crossBuild: true
-            buildOnly: true
-            buildConfigs:
-            - configuration: Release
-              architecture: arm64
-              artifactUploadPath: bin/linux.arm64.Release
+    ########################
+    # Non-PR Tests stage
+    ########################
 
-        - template: /eng/pipelines/build.yml
-          parameters:
-            jobTemplate: ${{ variables.jobTemplate }}
-            name: Linux_musl
-            osGroup: Linux
-            osSuffix: -musl
-            container: linux_musl_arm
-            crossBuild: true
-            buildOnly: true
-            buildConfigs:
-            - configuration: Release
-              architecture: arm
-              artifactUploadPath: bin/linux.arm.Release
-              artifactTargetPath: bin/linux-musl.arm.Release
-
-        - template: /eng/pipelines/build.yml
-          parameters:
-            jobTemplate: ${{ variables.jobTemplate }}
-            name: Linux_musl
-            osGroup: Linux
-            osSuffix: -musl
-            container: linux_musl_arm64
-            crossBuild: true
-            buildOnly: true
-            buildConfigs:
-            - configuration: Release
-              architecture: arm64
-              artifactUploadPath: bin/linux.arm64.Release
-              artifactTargetPath: bin/linux-musl.arm64.Release
-
-    ############################
-    #                          #
-    #        Test stage        #
-    #                          #
-    ############################
-
-    - ${{ if ne(parameters.buildOnly, true) }}:
+    - ${{ if and(notin(variables['Build.Reason'], 'PullRequest'), ne(parameters.buildOnly, true)) }}:
       - stage: test
-        displayName: Test Diagnostics
+        displayName: Tests
         dependsOn: build
         jobs:
-
-        - template: /eng/pipelines/build.yml
+        - template: /eng/pipelines/standard-tests.yml
           parameters:
-            jobTemplate: ${{ variables.jobTemplate }}
-            name: Windows_Test
-            osGroup: Windows_NT
-            dependsOn: Windows
-            testOnly: true
-            buildConfigs:
-            - configuration: Debug
-              architecture: x64
-            - configuration: Release
-              architecture: x64
-            - configuration: Release
-              architecture: x86
+            configuration: ${{ variables.buildConfiguration }}
+            pipelineJobTemplate: ${{ variables.jobTemplate }}
+            isOfficialBuild: ${{ variables.isOfficialBuild }}
+            dependsOnBuild: false
+            fullMatrix: true
 
-        - template: /eng/pipelines/build.yml
-          parameters:
-            jobTemplate: ${{ variables.jobTemplate }}
-            name: MacOS_Test
-            osGroup: MacOS
-            dependsOn: MacOS
-            testOnly: true
-            buildConfigs:
-            - configuration: Release
-              architecture: x64
-            - ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
-              - configuration: Debug
-                architecture: x64
+    ########################
+    # Package/Publish stage
+    ########################
 
-        - template: /eng/pipelines/build.yml
-          parameters:
-            jobTemplate: ${{ variables.jobTemplate }}
-            name: Ubuntu_22_04
-            osGroup: Linux
-            container: test_ubuntu_22_04
-            dependsOn: Linux
-            testOnly: true
-            buildConfigs:
-            - configuration: Release
-              architecture: x64
-            - ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
-              - configuration: Debug
-                architecture: x64
-
-        - template: /eng/pipelines/build.yml
-          parameters:
-            jobTemplate: ${{ variables.jobTemplate }}
-            name: Alpine3_23
-            osGroup: Linux
-            osSuffix: -musl
-            container: test_linux_musl_x64
-            dependsOn: Linux_musl
-            testOnly: true
-            disableComponentGovernance: true
-            buildConfigs:
-            - configuration: Release
-              architecture: x64
-            - ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
-              - configuration: Debug
-                architecture: x64
-
-        # - ${{ if ne(variables['System.TeamProject'], 'public') }}:
-        #   - template: /eng/pipelines/build.yml
-        #     parameters:
-        #       jobTemplate: ${{ variables.jobTemplate }}
-        #       name: Fedora_43
-        #       osGroup: Linux
-        #       container: test_fedora
-        #       dependsOn: Linux
-        #       testOnly: true
-        #       buildConfigs:
-        #       - configuration: Release
-        #         architecture: x64
-        #       - ${{ if in(variables['Build.Reason'], 'PullRequest') }}:
-        #         - configuration: Debug
-        #           architecture: x64
-
-    ############################
-    #                          #
-    #      Package stage       #
-    #                          #
-    ############################
-
-    - ${{ if and(ne(variables['System.TeamProject'], 'public'), notin(variables['Build.Reason'], 'PullRequest')) }}:
+    - ${{ if notin(variables['Build.Reason'], 'PullRequest') }}:
       - stage: package
-        displayName: Package, Sign, and Generate BAR Manifests
+        displayName: Package, Sign, and Publish
         dependsOn: build
         jobs:
-        - template: /eng/common/templates-official/job/job.yml
+        # Package and sign build artifacts
+        - template: /eng/pipelines/package-sign-publish.yml
           parameters:
-            name: Package_Sign_Publish
-            displayName: Packaging
-            condition: succeeded()
-            enablePublishUsingPipelines: true
-            enableMicrobuild: true
-            templateContext:
-              outputs:
-              - output: pipelineArtifact
-                artifact: BundledTools
-                path: '$(Build.SourcesDirectory)/artifacts/bundledtools'
-                displayName: 'Publish Bundled Tools'
-                condition: succeeded()
-              - output: pipelineArtifact
-                artifact: Logs_Packaging_Signing_Attempt$(System.JobAttempt)
-                path: '$(Build.SourcesDirectory)/artifacts/log'
-                displayName: 'Publish Signing and Packaging Logs'
-                condition: always()
-                continueOnError: true
-                sbomEnabled: false # we don't need SBOM for logs
-            steps:
-            - task: DownloadPipelineArtifact@2
-              displayName: 'Download release builds'
-              inputs:
-                patterns: |
-                  Build_Linux_*_Release/bin/**
-                  Build_Linux_musl_*_Release/bin/**
-                  Build_Windows_*_Release/bin/**
-                  Build_MacOS_*_Release/bin/**
-                downloadPath: '$(Build.ArtifactStagingDirectory)/__download__'
-                checkDownloadedFiles: true
-                cleanDestinationFolder: true
+            configuration: ${{ variables.buildConfiguration }}
+            pipelineJobTemplate: ${{ variables.jobTemplate }}
+            isOfficialBuild: ${{ variables.isOfficialBuild }}
 
-            - powershell: |
-                cd $(Build.ArtifactStagingDirectory)/__download__
+        # Register official build assets in BAR
+        - ${{ if ne(variables['System.TeamProject'], 'public') }}:
+          - template: /eng/common/templates-official/job/publish-build-assets.yml
+            parameters:
+              configuration: ${{ variables.buildConfiguration }}
+              dependsOn: Package_Sign_Publish
+              publishUsingPipelines: true
 
-                $dirs = Get-ChildItem -Directory
-                if ($dirs.Count -ne 11) {
-                  throw "Expected 11 release platforms to be present. 3 Linux glibc, 3 Linux musl, 3 Windows, and 2 macOS."
-                }
+    ########################
+    # Installed Tests stage
+    ########################
 
-                $targetDir = "$(Build.SourcesDirectory)/artifacts/bin"
-                if (!(Test-Path $targetDir)) {
-                  New-Item $targetDir -ItemType Directory
-                }
-
-                $dirs | ForEach-Object {
-                  $sourceDir = "$($_.FullName)/bin"
-                  Move-Item -Path $sourceDir/* -Destination $targetDir -Verbose
-                }
-              displayName: 'Setup layout for packaging'
-
-            # Create nuget packages, sign binaries and publish to blob feed
-            - script: $(Build.SourcesDirectory)\eng\ci-prepare-artifacts.cmd /p:DotNetSignType=$(_SignType) /p:TeamName=$(_TeamName) /p:DotNetPublishUsingPipelines=true /p:OfficialBuildId=$(BUILD.BUILDNUMBER)
-              displayName: Package, Sign, and Publish
-              continueOnError: false
-              condition: succeeded()
-
-        - template: /eng/common/templates-official/job/publish-build-assets.yml
+    - ${{ if and(notin(variables['Build.Reason'], 'PullRequest'), eq(variables.isOfficialBuild, true), ne(parameters.buildOnly, true)) }}:
+      - stage: test_packaged
+        displayName: Test installed build artifacts
+        dependsOn: package
+        jobs:
+        # Test tools installed from the signed packages
+        - template: /eng/pipelines/platform-matrix.yml
           parameters:
-            configuration: Release
-            dependsOn: Package_Sign_Publish
-            publishUsingPipelines: true
+            jobTemplate: /eng/pipelines/tests-packaged-sos.yml
+            isOfficialBuild: ${{ variables.isOfficialBuild }}
+            configurations:
+            - ${{ variables.buildConfiguration }}
+            platforms:
+            - win-x64
+            - win-x86
+            - win-arm64
+            - linux-x64
+            - linux-arm64
+            - linux-musl-x64
+            - osx-x64
+            - osx-arm64
+            jobParameters:
+              pipelineJobTemplate: ${{ variables.jobTemplate }}
 
+    ########################
+    # Validate/Publish stages
+    ########################
+
+    # Validate build assets, then publish using Darc
+    - ${{ if and(ne(variables['System.TeamProject'], 'public'), notin(variables['Build.Reason'], 'PullRequest')) }}:
       - template: /eng/common/templates-official/post-build/post-build.yml@self
         parameters:
           # This is to enable SDL runs part of Post-Build Validation Stage.
@@ -397,13 +217,17 @@ extends:
           symbolPublishingAdditionalParameters: '/p:PublishSpecialClrFiles=false'
           publishInstallersAndChecksums: true
 
-    # This sets up the bits to do a Release.
+    ########################
+    # Prepare Release stage
+    ########################
+
     - template: /eng/pipelines/prepare-release.yml
       parameters:
         isOfficialBuild: ${{ variables['isOfficialBuild'] }}
         repoAllowList: https://github.com/dotnet/diagnostics https://dev.azure.com/dnceng/internal/_git/dotnet-diagnostics
         productAllowList: diagnostics dotnet-diagnostics
-        ${{ if eq(variables['isOfficialBuild'], 'true') }}:
+        skipFileList: MergedManifest.xml
+        ${{ if eq(variables.isOfficialBuild, true) }}:
           dependsOn: [ publish_using_darc ]
         ${{ else }}:
           dependsOn: [ build ]

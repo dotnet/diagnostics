@@ -17,9 +17,6 @@ namespace Microsoft.Diagnostics.Tools.GCDump
 {
     public static class EventPipeDotNetHeapDumper
     {
-        internal static volatile bool eventPipeDataPresent;
-        internal static volatile bool dumpComplete;
-
         /// <summary>
         /// Given a nettrace file from a EventPipe session with the appropriate provider and keywords turned on,
         /// generate a GCHeapDump using the resulting events.
@@ -33,6 +30,8 @@ namespace Microsoft.Diagnostics.Tools.GCDump
         {
             DateTime start = DateTime.Now;
             Func<TimeSpan> getElapsed = () => DateTime.Now - start;
+            DumpState dumpState = new();
+            bool success = false;
 
             DotNetHeapDumpGraphReader dumper = new(log)
             {
@@ -49,7 +48,7 @@ namespace Microsoft.Diagnostics.Tools.GCDump
 
                 source.Clr.GCStart += delegate (GCStartTraceData data)
                 {
-                    eventPipeDataPresent = true;
+                    dumpState.EventPipeDataPresent = true;
 
                     if (gcNum < 0 && data.Depth == 2 && data.Type != GCType.BackgroundGC)
                     {
@@ -63,13 +62,13 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                     if (data.Count == gcNum)
                     {
                         log.WriteLine("{0,5:n1}s: .NET GC Complete.", getElapsed().TotalSeconds);
-                        dumpComplete = true;
+                        dumpState.DumpComplete = true;
                     }
                 };
 
                 source.Clr.GCBulkNode += delegate (GCBulkNodeTraceData data)
                 {
-                    eventPipeDataPresent = true;
+                    dumpState.EventPipeDataPresent = true;
 
                     if ((getElapsed() - lastEventPipeUpdate).TotalMilliseconds > 500)
                     {
@@ -88,9 +87,10 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                 source.Process();
                 log.WriteLine("{0,5:n1}s: Finished processing events", getElapsed().TotalSeconds);
 
-                if (eventPipeDataPresent)
+                if (dumpState.EventPipeDataPresent)
                 {
                     dumper.ConvertHeapDataToGraph();
+                    success = dumpState.DumpComplete;
                 }
             }
             catch (Exception e)
@@ -98,9 +98,9 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                 log.WriteLine($"{getElapsed().TotalSeconds,5:n1}s: [Error] Exception processing events: {e}");
             }
 
-            log.WriteLine("[{0,5:n1}s: Done Dumping .NET heap success={1}]", getElapsed().TotalSeconds, dumpComplete);
+            log.WriteLine("[{0,5:n1}s: Done Dumping .NET heap success={1}]", getElapsed().TotalSeconds, success);
 
-            return dumpComplete;
+            return success;
         }
 
         /// <summary>
@@ -111,7 +111,7 @@ namespace Microsoft.Diagnostics.Tools.GCDump
         /// <param name="processId"></param>
         /// <param name="diagnosticPort"></param>
         /// <param name="memoryGraph"></param>
-        /// <param name="log"></param>
+        /// <param name="log">A writer that supports concurrent writes. This method may log from multiple tasks.</param>
         /// <param name="timeout"></param>
         /// <param name="dotNetInfo"></param>
         /// <returns></returns>
@@ -119,6 +119,8 @@ namespace Microsoft.Diagnostics.Tools.GCDump
         {
             DateTime start = DateTime.Now;
             Func<TimeSpan> getElapsed = () => DateTime.Now - start;
+            DumpState dumpState = new();
+            bool success = false;
 
             DotNetHeapDumpGraphReader dumper = new(log)
             {
@@ -174,7 +176,7 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                         return;
                     }
 
-                    eventPipeDataPresent = true;
+                    dumpState.EventPipeDataPresent = true;
 
                     if (gcNum < 0 && data.Depth == 2 && data.Type != GCType.BackgroundGC)
                     {
@@ -193,7 +195,7 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                     if (data.Count == gcNum)
                     {
                         log.WriteLine("{0,5:n1}s: .NET GC Complete.", getElapsed().TotalSeconds);
-                        dumpComplete = true;
+                        dumpState.DumpComplete = true;
                     }
                 };
 
@@ -204,7 +206,7 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                         return;
                     }
 
-                    eventPipeDataPresent = true;
+                    dumpState.EventPipeDataPresent = true;
 
                     if ((getElapsed() - lastEventPipeUpdate).TotalMilliseconds > 500)
                     {
@@ -245,7 +247,7 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                         break;
                     }
 
-                    if (!eventPipeDataPresent && getElapsed().TotalSeconds > 5)      // Assume it started within 5 seconds.
+                    if (!dumpState.EventPipeDataPresent && getElapsed().TotalSeconds > 5)      // Assume it started within 5 seconds.
                     {
                         log.WriteLine("{0,5:n1}s: Assume no .NET Heap", getElapsed().TotalSeconds);
                         break;
@@ -257,7 +259,7 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                         break;
                     }
 
-                    if (dumpComplete)
+                    if (dumpState.DumpComplete)
                     {
                         break;
                     }
@@ -294,9 +296,10 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                     return false;
                 }
 
-                if (eventPipeDataPresent)
+                if (dumpState.EventPipeDataPresent)
                 {
                     dumper.ConvertHeapDataToGraph();        // Finish the conversion.
+                    success = dumpState.DumpComplete;
                 }
             }
             catch (Exception e)
@@ -304,9 +307,15 @@ namespace Microsoft.Diagnostics.Tools.GCDump
                 log.WriteLine($"{getElapsed().TotalSeconds,5:n1}s: [Error] Exception during gcdump: {e}");
             }
 
-            log.WriteLine("[{0,5:n1}s: Done Dumping .NET heap success={1}]", getElapsed().TotalSeconds, dumpComplete);
+            log.WriteLine("[{0,5:n1}s: Done Dumping .NET heap success={1}]", getElapsed().TotalSeconds, success);
 
-            return dumpComplete;
+            return success;
+        }
+
+        private sealed class DumpState
+        {
+            public volatile bool EventPipeDataPresent;
+            public volatile bool DumpComplete;
         }
     }
 
@@ -318,30 +327,19 @@ namespace Microsoft.Diagnostics.Tools.GCDump
         private EventPipeEventSource _source;
         private int _pid;
         private IpcEndpointConfig _diagnosticPort;
+        private bool _useWildcardProcessId;
 
         public IReadOnlyList<EventPipeProvider> Providers => _providers.AsReadOnly();
         public EventPipeEventSource Source => _source;
 
-        public bool UseWildcardProcessId => _diagnosticPort != null;
+        public bool UseWildcardProcessId => _useWildcardProcessId;
 
         public EventPipeSessionController(int pid, string diagnosticPort, List<EventPipeProvider> providers, bool requestRundown = true, EventPipeBufferingMode bufferingMode = EventPipeBufferingMode.Drop)
         {
-            if (string.IsNullOrEmpty(diagnosticPort))
-            {
-                try
-                {
-                    string defaultAddress = PidIpcEndpoint.GetDefaultAddress(pid);
-                    if (!string.IsNullOrEmpty(defaultAddress) && PidIpcEndpoint.IsDefaultAddressDSRouter(pid, defaultAddress))
-                    {
-                        diagnosticPort = defaultAddress + ",connect";
-                    }
-                }
-                catch { }
-            }
-
             if (!string.IsNullOrEmpty(diagnosticPort))
             {
                 _diagnosticPort = IpcEndpointConfig.Parse(diagnosticPort);
+                _useWildcardProcessId = true;
                 if (!_diagnosticPort.IsConnectConfig)
                 {
                     throw new ArgumentException("DiagnosticPort is only supporting connect mode.");
@@ -358,6 +356,16 @@ namespace Microsoft.Diagnostics.Tools.GCDump
             else
             {
                 _client = new DiagnosticsClient(pid);
+                try
+                {
+                    _useWildcardProcessId = _client.GetProcessInfo().ProcessId != (ulong)pid;
+                }
+                catch (UnsupportedCommandException)
+                {
+                    // ProcessInfo is unavailable before .NET 5. Those runtimes cannot
+                    // be mobile targets behind dsrouter, so PID filtering remains valid.
+                    _useWildcardProcessId = false;
+                }
             }
 
             EventPipeSessionConfiguration sessionConfig = new(providers, 1024, rundownKeyword: requestRundown ? EventPipeSession.DefaultRundownKeyword : 0, requestStackwalk: true, bufferingMode: bufferingMode);

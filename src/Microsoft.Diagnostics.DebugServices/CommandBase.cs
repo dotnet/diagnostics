@@ -10,17 +10,21 @@ namespace Microsoft.Diagnostics.DebugServices
     /// </summary>
     public abstract class CommandBase
     {
+        protected CommandBase(IServiceProvider services)
+        {
+            Services = services ?? throw new ArgumentNullException(nameof(services));
+            Console = services.GetRequiredService<IConsoleService>();
+        }
+
         /// <summary>
         /// The services provided to this command
         /// </summary>
-        [ServiceImport]
-        public IServiceProvider Services { get; set; }
+        public IServiceProvider Services { get; }
 
         /// <summary>
         /// Console service
         /// </summary>
-        [ServiceImport]
-        public IConsoleService Console { get; set; }
+        public IConsoleService Console { get; }
 
         /// <summary>
         /// Execute the command
@@ -103,19 +107,16 @@ namespace Microsoft.Diagnostics.DebugServices
                 return false;
             }
 
-            // skip 0x or leading 0000 if needed
-            if (addressInHexa.StartsWith("0x"))
+            if (addressInHexa.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
             {
                 addressInHexa = addressInHexa.Substring(2);
             }
-
-            addressInHexa = addressInHexa.TrimStart('0');
 
             int index = addressInHexa.IndexOf('`');
             if (index >= 0 && index < addressInHexa.Length - 1)
             {
                 // Remove up to one instance of ` since that's what WinDbg adds to its x64 addresses.
-                addressInHexa = addressInHexa.Substring(0, index) + addressInHexa.Substring(index + 1);
+                addressInHexa = string.Concat(addressInHexa.AsSpan(0, index), addressInHexa.AsSpan(index + 1));
             }
 
             return ulong.TryParse(addressInHexa, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out address);

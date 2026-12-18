@@ -15,17 +15,20 @@ namespace Microsoft.Diagnostics.ExtensionCommands
     /// A class to print output similar in the same way !dumpheap does to share the
     /// printing implementation and format.
     /// </summary>
-    [ServiceExport(Scope = ServiceScope.Runtime)]
     public class DumpHeapService
     {
         private const ulong FragmentationBlockMinSize = 512 * 1024;
         private const char StringReplacementCharacter = '.';
 
-        [ServiceImport]
-        public IConsoleService Console { get; set; }
+        public DumpHeapService(IConsoleService console, IMemoryService memory)
+        {
+            Console = console;
+            Memory = memory;
+        }
 
-        [ServiceImport]
-        public IMemoryService Memory { get; set; }
+        public IConsoleService Console { get; }
+
+        public IMemoryService Memory { get; }
 
         public enum DisplayKind
         {
@@ -111,7 +114,7 @@ namespace Microsoft.Diagnostics.ExtensionCommands
                             // Also, don't report fragmentation for Large/Pinned/Frozen segments.  This check
                             // is a little slow, so we do this last.
                             ClrSegment seg = obj.Type.Heap.GetSegmentByAddress(obj);
-                            if (seg is not null && seg.Kind is not GCSegmentKind.Large or GCSegmentKind.Pinned or GCSegmentKind.Frozen)
+                            if (seg is not null && seg.Kind is not (GCSegmentKind.Large or GCSegmentKind.Pinned or GCSegmentKind.Frozen))
                             {
                                 fragmentation ??= new();
                                 fragmentation.Add((lastFreeObject, obj));

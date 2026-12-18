@@ -1,0 +1,298 @@
+if(CLR_CMAKE_TARGET_APPLE OR CLR_CMAKE_TARGET_FREEBSD OR CLR_CMAKE_TARGET_OPENBSD OR CLR_CMAKE_TARGET_HAIKU)
+  # On OSX and *BSD, we use the libunwind that's part of the OS
+  # On Haiku, we used a special port of libunwind
+  set(CLR_CMAKE_USE_SYSTEM_LIBUNWIND 1)
+endif(CLR_CMAKE_TARGET_APPLE OR CLR_CMAKE_TARGET_FREEBSD OR CLR_CMAKE_TARGET_OPENBSD OR CLR_CMAKE_TARGET_HAIKU)
+
+if(NOT DEFINED ENV{ROOTFS_DIR})
+  include_directories(SYSTEM /usr/local/include)
+elseif (CLR_CMAKE_TARGET_FREEBSD OR CLR_CMAKE_TARGET_OPENBSD)
+  include_directories(SYSTEM $ENV{ROOTFS_DIR}/usr/local/include)
+endif()
+
+if(NOT CLR_CMAKE_USE_SYSTEM_LIBUNWIND AND NOT CLR_CMAKE_HOST_ARCH_WASMARCH)
+  include_directories(${CLR_SRC_NATIVE_DIR}/external/libunwind/include)
+  include_directories(${CLR_SRC_NATIVE_DIR}/external/libunwind/include/tdep)
+  include_directories(${CLR_ARTIFACTS_OBJ_DIR}/external/libunwind/include)
+  include_directories(${CLR_ARTIFACTS_OBJ_DIR}/external/libunwind/include/tdep)
+
+  add_subdirectory(${CLR_SRC_NATIVE_DIR}/external/libunwind_extras ${CLR_ARTIFACTS_OBJ_DIR}/external/libunwind)
+elseif(NOT CLR_CMAKE_TARGET_APPLE AND NOT CLR_CMAKE_HOST_ARCH_WASMARCH)
+  find_unwind_libs(UNWIND_LIBS)
+elseif(CLR_CMAKE_TARGET_APPLE)
+  add_subdirectory(${CLR_SRC_NATIVE_DIR}/external/libunwind_extras ${CLR_ARTIFACTS_OBJ_DIR}/external/libunwind)
+endif(NOT CLR_CMAKE_USE_SYSTEM_LIBUNWIND AND NOT CLR_CMAKE_HOST_ARCH_WASMARCH)
+
+include(configure.cmake)
+
+project(coreclrpal)
+
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
+
+if(CORECLR_SET_RPATH)
+    # Enable @rpath support for shared libraries.
+    set(MACOSX_RPATH ON)
+endif(CORECLR_SET_RPATH)
+
+# Include directories
+
+include_directories(include)
+include_directories(${RUNTIME_DIR})
+
+# Compile options
+
+if(CLR_CMAKE_HOST_ARCH_AMD64)
+  set(PAL_ARCH_SOURCES_DIR amd64)
+elseif(CLR_CMAKE_HOST_ARCH_ARM)
+  set(PAL_ARCH_SOURCES_DIR arm)
+elseif(CLR_CMAKE_HOST_ARCH_ARMV6)
+  set(PAL_ARCH_SOURCES_DIR arm)
+  add_definitions(-D__armv6__)
+elseif(CLR_CMAKE_HOST_ARCH_ARM64)
+  set(PAL_ARCH_SOURCES_DIR arm64)
+elseif(CLR_CMAKE_HOST_ARCH_LOONGARCH64)
+  set(PAL_ARCH_SOURCES_DIR loongarch64)
+elseif(CLR_CMAKE_HOST_ARCH_RISCV64)
+  set(PAL_ARCH_SOURCES_DIR riscv64)
+elseif(CLR_CMAKE_HOST_ARCH_S390X)
+  set(PAL_ARCH_SOURCES_DIR s390x)
+elseif(CLR_CMAKE_HOST_ARCH_POWERPC64)
+  set(PAL_ARCH_SOURCES_DIR ppc64le)
+elseif(CLR_CMAKE_HOST_ARCH_WASMARCH)
+  set(PAL_ARCH_SOURCES_DIR wasm)
+endif()
+
+if(CLR_CMAKE_USE_SYSTEM_LIBUNWIND)
+  add_definitions(-DFEATURE_USE_SYSTEM_LIBUNWIND)
+endif(CLR_CMAKE_USE_SYSTEM_LIBUNWIND)
+
+if(CLR_CMAKE_TARGET_OSX)
+  add_definitions(-DTARGET_OSX)
+  if(CLR_CMAKE_HOST_ARCH_AMD64)
+    add_definitions(-DXSTATE_SUPPORTED)
+  endif()
+endif()
+
+if(CLR_CMAKE_TARGET_APPLE)
+  set(PLATFORM_SOURCES
+    arch/${PAL_ARCH_SOURCES_DIR}/context.S
+    arch/${PAL_ARCH_SOURCES_DIR}/dispatchexceptionwrapper.S
+    exception/machexception.cpp
+    exception/machmessage.cpp
+  )
+endif(CLR_CMAKE_TARGET_APPLE)
+
+if (FEATURE_ENABLE_NO_ADDRESS_SPACE_RANDOMIZATION)
+  add_definitions(-DFEATURE_ENABLE_NO_ADDRESS_SPACE_RANDOMIZATION)
+endif(FEATURE_ENABLE_NO_ADDRESS_SPACE_RANDOMIZATION)
+if(NOT CLR_CMAKE_HOST_ARCH_WASMARCH OR FEATURE_MULTITHREADING)
+  add_definitions(-DFEATURE_MULTITHREADING)
+endif(NOT CLR_CMAKE_HOST_ARCH_WASMARCH OR FEATURE_MULTITHREADING)
+add_definitions(-DLP64COMPATIBLE)
+add_definitions(-DCORECLR)
+add_definitions(-DPIC)
+
+if(CLR_CMAKE_HOST_ARCH_AMD64 AND CLR_CMAKE_TARGET_LINUX AND NOT CLR_CMAKE_TARGET_LINUX_MUSL)
+  # Currently the _xstate is not available on Alpine Linux
+  add_definitions(-DXSTATE_SUPPORTED)
+endif(CLR_CMAKE_HOST_ARCH_AMD64 AND CLR_CMAKE_TARGET_LINUX AND NOT CLR_CMAKE_TARGET_LINUX_MUSL)
+
+if(CLR_CMAKE_HOST_ARCH_ARM64 AND CLR_CMAKE_TARGET_LINUX AND NOT CLR_CMAKE_TARGET_LINUX_MUSL)
+  # Currently the _xstate is not available on Alpine Linux
+  add_definitions(-DXSTATE_SUPPORTED)
+endif(CLR_CMAKE_HOST_ARCH_ARM64 AND CLR_CMAKE_TARGET_LINUX AND NOT CLR_CMAKE_TARGET_LINUX_MUSL)
+
+if(CLR_CMAKE_TARGET_LINUX_MUSL)
+  # On Alpine Linux, we need to ensure that the reported stack range for the primary thread is
+  # larger than the initial committed stack size.
+  add_definitions(-DENSURE_PRIMARY_STACK_SIZE)
+endif(CLR_CMAKE_TARGET_LINUX_MUSL)
+
+if(CLR_CMAKE_TARGET_HAIKU)
+  add_definitions(-D_GNU_SOURCE)
+endif(CLR_CMAKE_TARGET_HAIKU)
+
+# turn off capability to remove unused functions (which was enabled in debug build with sanitizers)
+set(CMAKE_SHARED_LINKER_FLAGS_DEBUG "${CMAKE_SHARED_LINKER_FLAGS_DEBUG} -Wl,--no-gc-sections")
+
+if (NOT CLR_CMAKE_HOST_ARCH_WASMARCH)
+  set(ARCH_SOURCES
+    arch/${PAL_ARCH_SOURCES_DIR}/context2.S
+    arch/${PAL_ARCH_SOURCES_DIR}/debugbreak.S
+    arch/${PAL_ARCH_SOURCES_DIR}/exceptionhelper.S
+  )
+endif()
+
+if (CLR_CMAKE_HOST_ARCH_WASMARCH)
+  set(PLATFORM_SOURCES
+  arch/${PAL_ARCH_SOURCES_DIR}/stubs.cpp
+  )
+endif()
+
+if(NOT CLR_CMAKE_TARGET_APPLE AND NOT CLR_CMAKE_HOST_ARCH_WASMARCH)
+  list(APPEND PLATFORM_SOURCES
+    arch/${PAL_ARCH_SOURCES_DIR}/callsignalhandlerwrapper.S
+    arch/${PAL_ARCH_SOURCES_DIR}/signalhandlerhelper.cpp
+  )
+endif(NOT CLR_CMAKE_TARGET_APPLE AND NOT CLR_CMAKE_HOST_ARCH_WASMARCH)
+
+if(CLR_CMAKE_HOST_ARCH_ARM)
+  if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    set_source_files_properties(exception/seh.cpp PROPERTIES COMPILE_FLAGS -Wno-error=inline-asm)
+  endif()
+endif(CLR_CMAKE_HOST_ARCH_ARM)
+
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU" AND (CLR_CMAKE_HOST_ARCH_AMD64 OR CLR_CMAKE_HOST_ARCH_I386))
+  add_compile_options(-Wa,--divide)
+endif()
+
+set(SOURCES
+  com/guid.cpp
+  exception/seh.cpp
+  handlemgr/handleapi.cpp
+  handlemgr/handlemgr.cpp
+  init/pal.cpp
+  init/sxs.cpp
+  loader/module.cpp
+  misc/dbgmsg.cpp
+  misc/error.cpp
+  misc/utils.cpp
+  objmgr/palobjbase.cpp
+  objmgr/listedobject.cpp
+  objmgr/listedobjectmanager.cpp
+  thread/process.cpp
+  ${RUNTIME_DIR}/unix/CreateDumpLauncher.cpp
+  thread/thread.cpp
+  thread/threadsusp.cpp
+)
+
+if (NOT CLR_CMAKE_TARGET_WASI)
+  list(APPEND SOURCES
+    debug/debug.cpp
+    exception/signal.cpp
+    thread/context.cpp
+  )
+endif()
+
+set_source_files_properties(
+    com/guid.cpp
+    PROPERTIES
+    INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/../inc/rt
+)
+
+if(NOT CLR_CMAKE_USE_SYSTEM_LIBUNWIND AND NOT CLR_CMAKE_HOST_ARCH_WASMARCH)
+  set(LIBUNWIND_OBJECTS $<TARGET_OBJECTS:libunwind>)
+endif(NOT CLR_CMAKE_USE_SYSTEM_LIBUNWIND AND NOT CLR_CMAKE_HOST_ARCH_WASMARCH)
+
+add_library(coreclrpal_objects
+  OBJECT
+  ${SOURCES}
+  ${ARCH_SOURCES}
+  ${PLATFORM_SOURCES}
+)
+
+add_library(coreclrpal STATIC
+  $<TARGET_OBJECTS:coreclrpal_objects>
+  ${LIBUNWIND_OBJECTS}
+)
+if(CLR_CMAKE_TARGET_OSX)
+  find_library(COREFOUNDATION CoreFoundation)
+  find_library(CORESERVICES CoreServices)
+  find_library(SECURITY Security)
+  find_library(SYSTEM System)
+  target_link_libraries(coreclrpal
+    PUBLIC
+    ${COREFOUNDATION}
+    ${CORESERVICES}
+    ${SECURITY}
+    ${SYSTEM}
+  )
+endif(CLR_CMAKE_TARGET_OSX)
+
+if(CLR_CMAKE_TARGET_FREEBSD)
+  target_link_libraries(coreclrpal
+    PUBLIC
+    pthread
+    rt
+    ${UNWIND_LIBS}
+  )
+endif(CLR_CMAKE_TARGET_FREEBSD)
+
+if(CLR_CMAKE_TARGET_OPENBSD)
+  target_link_libraries(coreclrpal
+    PUBLIC
+    pthread
+    ${UNWIND_LIBS}
+  )
+endif(CLR_CMAKE_TARGET_OPENBSD)
+
+if(CLR_CMAKE_TARGET_HAIKU)
+  target_link_libraries(coreclrpal
+    PUBLIC
+    bsd
+    ${UNWIND_LIBS}
+  )
+endif(CLR_CMAKE_TARGET_HAIKU)
+
+if(CLR_CMAKE_TARGET_LINUX)
+  # On Android and OpenHarmony, we don't need to link with gcc_s, pthread and rt
+  if(NOT CLR_CMAKE_TARGET_ANDROID AND NOT CLR_CMAKE_TARGET_OPENHARMONY)
+    target_link_libraries(coreclrpal
+      PUBLIC
+      gcc_s
+      pthread
+      rt
+    )
+  else()
+    target_link_libraries(coreclrpal
+      PUBLIC
+      ${ANDROID_GLOB})
+  endif()
+
+  target_link_libraries(coreclrpal
+    PUBLIC
+    dl
+  )
+
+  if(CLR_CMAKE_USE_SYSTEM_LIBUNWIND)
+    target_link_libraries(coreclrpal PUBLIC ${UNWIND_LIBS})
+  endif(CLR_CMAKE_USE_SYSTEM_LIBUNWIND)
+
+  # bundled libunwind requires using libucontext on alpine and ppc64le
+  if(CLR_CMAKE_TARGET_LINUX_MUSL AND CLR_CMAKE_TARGET_ARCH_POWERPC64)
+    target_link_libraries(coreclrpal PUBLIC ucontext)
+  endif(CLR_CMAKE_TARGET_LINUX_MUSL AND CLR_CMAKE_TARGET_ARCH_POWERPC64)
+
+endif(CLR_CMAKE_TARGET_LINUX)
+
+if(CLR_CMAKE_TARGET_NETBSD)
+  if (CLR_CMAKE_USE_SYSTEM_LIBUNWIND)
+    find_library(UNWIND unwind)
+  endif()
+  add_definitions(-D_KMEMUSER)
+  find_library(KVM kvm)
+  target_link_libraries(coreclrpal
+    PUBLIC
+    pthread
+    rt
+    ${UNWIND}
+    ${KVM}
+  )
+endif(CLR_CMAKE_TARGET_NETBSD)
+
+if(CLR_CMAKE_TARGET_SUNOS)
+  target_link_libraries(coreclrpal
+    PUBLIC
+    pthread
+    rt
+  )
+endif(CLR_CMAKE_TARGET_SUNOS)
+
+target_link_libraries(coreclrpal
+  PRIVATE minipal)
+# Install the static PAL library for VS
+install_clr (TARGETS coreclrpal DESTINATIONS lib)
+
+if (CLR_CMAKE_TARGET_ARCH_WASMARCH)
+  install_clr(TARGETS coreclrpal DESTINATIONS sharedFramework COMPONENT runtime)
+endif (CLR_CMAKE_TARGET_ARCH_WASMARCH)

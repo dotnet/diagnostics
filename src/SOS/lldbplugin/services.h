@@ -18,7 +18,7 @@ struct SectionRange
     lldb::SBSection section;
 };
 
-class LLDBServices : public ILLDBServices, public ILLDBServices2, public IDebuggerServices
+class LldbDebuggerServices : public ILldbDebuggerServices
 {
 private:
     LONG m_ref;
@@ -65,15 +65,37 @@ private:
 
     void InitializeThreadInfo(lldb::SBProcess process);
     uint32_t GetProcessId(lldb::SBProcess process);
-    uint32_t GetThreadId(lldb::SBThread thread);
+    HRESULT GetThreadId(lldb::SBThread thread, PULONG threadId);
     lldb::SBThread GetThreadBySystemId(ULONG sysId);
     lldb::SBProcess GetCurrentProcess();
     lldb::SBThread GetCurrentThread();
     lldb::SBFrame GetCurrentFrame();
 
 public:
-    LLDBServices(lldb::SBDebugger debugger);
-    ~LLDBServices();
+    class CurrentResultScope
+    {
+        LldbDebuggerServices* m_services;
+        lldb::SBCommandReturnObject* m_previousResult;
+
+    public:
+        CurrentResultScope(LldbDebuggerServices* services, lldb::SBCommandReturnObject* result) :
+            m_services(services),
+            m_previousResult(services->m_currentResult)
+        {
+            m_services->m_currentResult = result;
+        }
+
+        ~CurrentResultScope()
+        {
+            m_services->m_currentResult = m_previousResult;
+        }
+
+        CurrentResultScope(const CurrentResultScope&) = delete;
+        CurrentResultScope& operator=(const CurrentResultScope&) = delete;
+    };
+
+    LldbDebuggerServices(lldb::SBDebugger debugger);
+    ~LldbDebuggerServices();
 
     std::vector<SpecialThreadInfoEntry>& ThreadInfos() { return m_threadInfos; }
 
@@ -102,7 +124,7 @@ public:
     ULONG STDMETHODCALLTYPE Release();
 
     //----------------------------------------------------------------------------
-    // ILLDBServices
+    // ILldbDebuggerServices
     //----------------------------------------------------------------------------
 
     PCSTR STDMETHODCALLTYPE GetCoreClrDirectory();
@@ -114,6 +136,14 @@ public:
         DWORD threadId,
         ULONG32 contextSize,
         PBYTE context);
+
+    HRESULT STDMETHODCALLTYPE EvaluateExpression(PCSTR expression, PULONG64 value);
+
+    HRESULT STDMETHODCALLTYPE GetDebuggerStackTrace(
+        ULONG32 sysId,
+        PDEBUGGER_STACK_FRAME frames,
+        ULONG framesSize,
+        PULONG framesFilled);
 
     HRESULT STDMETHODCALLTYPE SetExceptionCallback(
         PFN_EXCEPTION_CALLBACK callback);
@@ -334,7 +364,7 @@ public:
         PULONG64 offset);
 
     //----------------------------------------------------------------------------
-    // ILLDBServices2
+    // ILldbDebuggerServices
     //----------------------------------------------------------------------------
 
     HRESULT STDMETHODCALLTYPE LoadNativeSymbols(
@@ -368,7 +398,7 @@ public:
     //----------------------------------------------------------------------------
 
     HRESULT STDMETHODCALLTYPE GetOperatingSystem(
-        IDebuggerServices::OperatingSystem* operatingSystem);
+        ILldbDebuggerServices::OperatingSystem* operatingSystem);
 
     HRESULT STDMETHODCALLTYPE AddCommand(
         PCSTR command,
@@ -444,7 +474,7 @@ public:
         BOOL* dacSignatureVerificationEnabled);
 
     //----------------------------------------------------------------------------
-    // LLDBServices (internal)
+    // LldbDebuggerServices (internal)
     //----------------------------------------------------------------------------
 
     PCSTR GetPluginModuleDirectory();
@@ -454,9 +484,6 @@ public:
     void AddManagedCommand(const char* name, const char* help);
 
     bool ExecuteCommand( const char* commandName, char** arguments, lldb::SBCommandReturnObject &result);
-
-    void SetCurrentResult(lldb::SBCommandReturnObject *result) { m_currentResult = result; }
-    void ClearCurrentResult() { m_currentResult = nullptr; }
 
     HRESULT InternalOutputVaList(ULONG mask, PCSTR format, va_list args);
 };

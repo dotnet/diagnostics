@@ -197,7 +197,7 @@ Make sure that 'Microsoft Symbol Servers' is enabled in VS symbol options and th
 
 ### Setting an initial breakpoint
 
-From the git repo we just synced, open the file src\SOS\Strike\strike.cpp in Visual Studio. Search in the file for a line that looks like `DECLARE_API(PrintException)`. This DECLARE_API macro defines an exported function that gets invoked by windbg when running a command. The !PrintException command will invoke the PrintException exported function. Set a breakpoint on the first line of code in this funtion. At the moment it is this macro INIT_API_PROBE_MANAGED().
+From the git repo we just synced, open the historical native file [src/SOS/Strike/strike.cpp](https://github.com/dotnet/diagnostics/blob/6af4ee4ccef5899e38e4a0f522b38ec0c850c612/src/SOS/Strike/strike.cpp) (removed after SOS migrated to managed NativeAOT). Search in the file for a line that looks like `DECLARE_API(PrintException)`. This DECLARE_API macro defines an exported function that gets invoked by windbg when running a command. The !PrintException command will invoke the PrintException exported function. Set a breakpoint on the first line of code in this funtion. At the moment it is this macro INIT_API_PROBE_MANAGED().
 
 ```
 DECLARE_API(PrintException)
@@ -287,7 +287,7 @@ A lot of initialization steps are happening in this macro:
 
 3. After unwinding out of all the C# intitialization ArchQuery() uses windbg interfaces to request the hardware architecture of the debuggee and returns an error if the architecture is unsupported.
 4. INIT_API_EE() initializes the g_pRuntime field. This interface encapsulates SOS's knowledge about what .NET runtime it is debugging and where to find corresponding debug binaries like mscordaccore and mscordbi for this runtime.
-5. INIT_API_DAC() initializes the g_clrData field. This interface is SOS's entrypoint into DAC APIs from which it will QI all other DAC interfaces that it uses. This step also initializes the g_sos field with a reference to DAC's ISOSDacInterface. 
+5. INIT_API_DAC() initializes the g_clrData field. This interface is SOS's entrypoint into DAC APIs from which it will QI all other DAC interfaces that it uses. This step also initializes the g_sos field with a reference to DAC's ISOSDacInterface. (Note: `SOS.Extensions` and `SOS.Hosting` in these historical call stacks have since been consolidated into `Microsoft.Diagnostics.DebugServices.Implementation`.)
 
 ```
 >	mscordaccore.dll!CLRDataCreateInstance(const _GUID & iid, ICLRDataTarget * pLegacyTarget, void * * iface) Line 7109	C++

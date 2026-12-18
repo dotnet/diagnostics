@@ -13,8 +13,8 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Diagnostics.TestHelpers;
-using Xunit.Abstractions;
-using Xunit.Extensions;
+using Xunit;
+using Xunit.Sdk;
 
 public class SOSRunner : IDisposable
 {
@@ -148,6 +148,8 @@ public class SOSRunner : IDisposable
         public bool EnableSOSLogging { get; set; } = true;
 
         public bool EnableStressLog { get; set; }
+
+        public bool DisableDacSignatureVerification { get; set; }
 
         public bool TestCrashReport
         {
@@ -397,7 +399,7 @@ public class SOSRunner : IDisposable
                     {
                         if (string.IsNullOrWhiteSpace(config.DotNetDumpHost()) || string.IsNullOrWhiteSpace(config.DotNetDumpPath()))
                         {
-                            throw new SkipTestException("dotnet-dump collect needs DotNetDumpHost and DotNetDumpPath config variables");
+                            Assert.Skip("dotnet-dump collect needs DotNetDumpHost and DotNetDumpPath config variables");
                         }
 
                         // Wait until the debuggee gets started. It needs time to spin up before generating the core dump.
@@ -587,7 +589,8 @@ public class SOSRunner : IDisposable
 
                     bool shouldVerifyDacSignature = !config.IsPrivateBuildTesting()
                                                     && !config.IsNightlyBuild()
-                                                    && !"-none".Equals(config.SetHostRuntime(), StringComparison.OrdinalIgnoreCase);
+                                                    && !config.IsDesktop
+                                                    && !information.DisableDacSignatureVerification;
                     initialCommands.Add($"dx @Debugger.Settings.EngineInitialization.SecureLoadDotNetExtensions={(shouldVerifyDacSignature ? "true" : "false")}");
                     break;
 
@@ -599,7 +602,7 @@ public class SOSRunner : IDisposable
                     {
                         throw new ArgumentException("LLDB helper script path not set or does not exist: " + lldbHelperScript);
                     }
-                    arguments.Append(@"--no-lldbinit -o ""settings set target.disable-aslr false"" -o ""settings set interpreter.prompt-on-quit false""");
+                    arguments.Append(@"--no-lldbinit -o ""settings set target.disable-aslr false"" -o ""settings set interpreter.prompt-on-quit false"" -o ""settings set symbols.enable-external-lookup false""");
                     arguments.AppendFormat(@" -o ""command script import {0}"" -o ""version""", lldbHelperScript);
 
                     string debuggeeTarget = config.HostExe;
@@ -704,7 +707,9 @@ public class SOSRunner : IDisposable
                     initialCommands.Add("setsymbolserver -directory %DEBUG_ROOT%");
                     shouldVerifyDacSignature = OS.Kind == OSKind.Windows
                         && !config.IsPrivateBuildTesting()
-                        && !config.IsNightlyBuild();
+                        && !config.IsNightlyBuild()
+                        && !config.IsDesktop
+                        && !information.DisableDacSignatureVerification;
                     initialCommands.Add($"runtimes --DacSignatureVerification:{(shouldVerifyDacSignature ? "true" : "false")}");
                     arguments.Append(debuggerPath);
                     arguments.Append(@" analyze %DUMP_NAME%");
@@ -729,10 +734,6 @@ public class SOSRunner : IDisposable
             //    it cannot be issued as a pre-SOS initial debugger command.
             switch (config.DacMode)
             {
-                case DacMode.CDacFallback:
-                    // cDAC hosted by the in-box DAC, with per-API fallback to the legacy DAC.
-                    processRunner.WithEnvironmentVariable("DOTNET_ENABLE_CDAC", "1");
-                    break;
                 case DacMode.CDacVerify:
                     // cDAC hosted by the in-box DAC, with no fallback to the legacy DAC.
                     processRunner.WithEnvironmentVariable("DOTNET_ENABLE_CDAC", "1");
@@ -769,13 +770,6 @@ public class SOSRunner : IDisposable
             // Disable W^E so that the bpmd command and the tests pass
             // Issue: https://github.com/dotnet/diagnostics/issues/3126
             processRunner.WithRuntimeConfiguration("EnableWriteXorExecute", "0");
-
-            // Setup the extension environment variable
-            string extensions = config.DotNetDiagnosticExtensions();
-            if (!string.IsNullOrEmpty(extensions))
-            {
-                processRunner.WithEnvironmentVariable("DOTNET_DIAGNOSTIC_EXTENSIONS", extensions);
-            }
 
             string gcServerMode = config.GetValue("GCServer");
             if (!string.IsNullOrEmpty(gcServerMode))
@@ -1025,28 +1019,9 @@ public class SOSRunner : IDisposable
     public async Task LoadSosExtension()
     {
         string runtimeSymbolsPath = _config.RuntimeSymbolsPath;
-        string setHostRuntime = _config.SetHostRuntime();
         string setSymbolServer = _config.SetSymbolServer();
         string sosPath = _config.SOSPath();
         List<string> commands = new();
-        bool isHostRuntimeNone = false;
-
-        if (!string.IsNullOrEmpty(setHostRuntime))
-        {
-            switch (setHostRuntime)
-            {
-                case "-none":
-                    isHostRuntimeNone = true;
-                    break;
-                case "-netfx":
-                case "-netcore":
-                case "-clear":
-                    break;
-                default:
-                    setHostRuntime = TestConfiguration.MakeCanonicalPath(setHostRuntime);
-                    break;
-            }
-        }
         switch (Debugger)
         {
             case NativeDebugger.Cdb:
@@ -1066,10 +1041,6 @@ public class SOSRunner : IDisposable
                 commands.Add($".load {sosPath}");
                 commands.Add(".reload");
                 commands.Add(".chain");
-                if (!string.IsNullOrEmpty(setHostRuntime))
-                {
-                    commands.Add($"!SetHostRuntime {setHostRuntime}");
-                }
                 // If a single-file app or a triage dump, add the path to runtime so SOS can find DAC/DBI locally.
                 if (_config.PublishSingleFile || (_dumpType.HasValue && _dumpType.Value == DumpType.Triage))
                 {
@@ -1078,29 +1049,22 @@ public class SOSRunner : IDisposable
                         commands.Add($"!SetClrPath {runtimeSymbolsPath}");
                     }
                 }
-                if (!isHostRuntimeNone)
+                // If single-file app, add the debuggee directory containing the PDBs and
+                // add the symbol server so SOS can find DAC/DBI for single file apps which
+                // may not have been built with the runtime pointed by RuntimeSymbolsPath
+                // since we use the arcade provided SDK (in .dotnet) to build them.
+                if (_config.PublishSingleFile)
                 {
-                    // If single-file app, add the debuggee directory containing the PDBs and
-                    // add the symbol server so SOS can find DAC/DBI for single file apps which
-                    // may not have been built with the runtime pointed by RuntimeSymbolsPath
-                    // since we use the arcade provided SDK (in .dotnet) to build them.
-                    if (_config.PublishSingleFile)
-                    {
-                        string appRootDir = ReplaceVariables(_variables, "%DEBUG_ROOT%");
-                        commands.Add($"!SetSymbolServer -ms -timeout 10 -directory {appRootDir}");
-                    }
-                    if (!string.IsNullOrEmpty(setSymbolServer))
-                    {
-                        commands.Add($"!SetSymbolServer {setSymbolServer}");
-                    }
+                    string appRootDir = ReplaceVariables(_variables, "%DEBUG_ROOT%");
+                    commands.Add($"!SetSymbolServer -ms -timeout 10 -directory {appRootDir}");
+                }
+                if (!string.IsNullOrEmpty(setSymbolServer))
+                {
+                    commands.Add($"!SetSymbolServer {setSymbolServer}");
                 }
                 break;
             case NativeDebugger.Lldb:
                 commands.Add($"plugin load {sosPath}");
-                if (!string.IsNullOrEmpty(setHostRuntime))
-                {
-                    commands.Add($"sethostruntime {setHostRuntime}");
-                }
                 // Disabled until https://github.com/dotnet/diagnostics/issues/3265 is fixed.
 #if DISABLED
                 // If a single-file app, add the path to runtime so SOS can find DAC/DBI locally.
@@ -1112,21 +1076,18 @@ public class SOSRunner : IDisposable
                     }
                 }
 #endif
-                if (!isHostRuntimeNone)
+                // If single-file app, add the debuggee directory containing the PDBs and
+                // add the symbol server so SOS can find DAC/DBI for single file apps which
+                // may not have been built with the runtime pointed by RuntimeSymbolsPath
+                // since we use the arcade provided SDK (in .dotnet) to build them.
+                if (_config.PublishSingleFile)
                 {
-                    // If single-file app, add the debuggee directory containing the PDBs and
-                    // add the symbol server so SOS can find DAC/DBI for single file apps which
-                    // may not have been built with the runtime pointed by RuntimeSymbolsPath
-                    // since we use the arcade provided SDK (in .dotnet) to build them.
-                    if (_config.PublishSingleFile)
-                    {
-                        string appRootDir = ReplaceVariables(_variables, "%DEBUG_ROOT%");
-                        commands.Add($"setsymbolserver -ms -timeout 10 -directory {appRootDir}");
-                    }
-                    if (!string.IsNullOrEmpty(setSymbolServer))
-                    {
-                        commands.Add($"setsymbolserver {setSymbolServer}");
-                    }
+                    string appRootDir = ReplaceVariables(_variables, "%DEBUG_ROOT%");
+                    commands.Add($"setsymbolserver -ms -timeout 10 -directory {appRootDir}");
+                }
+                if (!string.IsNullOrEmpty(setSymbolServer))
+                {
+                    commands.Add($"setsymbolserver {setSymbolServer}");
                 }
                 SwitchToExceptionThread();
                 break;
@@ -1153,13 +1114,12 @@ public class SOSRunner : IDisposable
 
         // Apply the cDAC load policy selected by the test's DacMode now that SOS is loaded (the
         // "runtimes" command is unavailable before this) and before any runtime is accessed, so SOS
-        // uses the requested DAC/cDAC the first time it resolves the runtime. CDacFallback/CDacVerify
-        // instead rely on the in-box DAC via env vars set in StartDebugger and keep SOS's default
-        // policy (which does not load the standalone cDAC when DOTNET_ENABLE_CDAC is set).
+        // uses the requested DAC/cDAC the first time it resolves the runtime. CDacVerify explicitly
+        // selects the legacy DAC so DOTNET_ENABLE_CDAC affects only the DAC-hosted contract reader.
         string cdacPolicyCommand = _config.DacMode switch
         {
             DacMode.CDac => "runtimes --usecdac true",    // Force the standalone cDAC next to sos.dll.
-            DacMode.Dac => "runtimes --usecdac false",     // Force the legacy in-box DAC.
+            DacMode.CDacVerify or DacMode.Dac => "runtimes --usecdac false", // Force the legacy in-box DAC.
             _ => null,
         };
         if (cdacPolicyCommand is not null && Debugger != NativeDebugger.Gdb)
@@ -1576,7 +1536,7 @@ public class SOSRunner : IDisposable
                 defines.Add($"MAJOR_RUNTIME_VERSION_GE_{v}");
             }
         }
-        catch (SkipTestException)
+        catch (SkipException)
         {
         }
         if (_dumpType.HasValue)
@@ -1618,6 +1578,10 @@ public class SOSRunner : IDisposable
         {
             defines.Add("ALPINE");
         }
+        if (_config.IsDesktop)
+        {
+            defines.Add("DESKTOP");
+        }
         // This is a special "OR" of two conditions. Add this is easier than changing the parser to support "OR".
         if (_config.IsNETCore || Debugger == NativeDebugger.DotNetDump)
         {
@@ -1631,14 +1595,9 @@ public class SOSRunner : IDisposable
                 defines.Add("UNIX_SINGLE_FILE_APP");
             }
         }
-        string setHostRuntime = _config.SetHostRuntime();
-        if (!string.IsNullOrEmpty(setHostRuntime) && setHostRuntime == "-none")
+        if (_config.DacMode == DacMode.CDac)
         {
-            defines.Add("HOST_RUNTIME_NONE");
-        }
-        if (_config.DacMode == DacMode.CDacVerify)
-        {
-            defines.Add("CDAC_NO_FALLBACK_TESTING");
+            defines.Add("CDAC_ONLY");
         }
         return defines;
     }
@@ -1886,19 +1845,9 @@ public static class TestConfigurationExtensions
         return TestConfiguration.MakeCanonicalPath(dotnetDumpPath);
     }
 
-    public static string DotNetDiagnosticExtensions(this TestConfiguration config)
-    {
-        return TestConfiguration.MakeCanonicalPath(config.GetValue("DotNetDiagnosticExtensions"));
-    }
-
     public static string SOSPath(this TestConfiguration config)
     {
         return TestConfiguration.MakeCanonicalPath(config.GetValue("SOSPath"));
-    }
-
-    public static string SetHostRuntime(this TestConfiguration config)
-    {
-        return config.GetValue("SetHostRuntime");
     }
 
     public static string SetSymbolServer(this TestConfiguration config)

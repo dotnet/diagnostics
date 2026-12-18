@@ -29,7 +29,7 @@
 char *g_coreclrDirectory = nullptr;
 char *g_pluginModuleDirectory = nullptr;
 
-LLDBServices::LLDBServices(lldb::SBDebugger debugger) :
+LldbDebuggerServices::LldbDebuggerServices(lldb::SBDebugger debugger) :
     m_ref(1),
     m_debugger(debugger),
     m_interpreter(debugger.GetCommandInterpreter()),
@@ -50,7 +50,7 @@ LLDBServices::LLDBServices(lldb::SBDebugger debugger) :
     }
 }
 
-LLDBServices::~LLDBServices()
+LldbDebuggerServices::~LldbDebuggerServices()
 {
 }
 
@@ -59,27 +59,15 @@ LLDBServices::~LLDBServices()
 //----------------------------------------------------------------------------
 
 HRESULT
-LLDBServices::QueryInterface(
+LldbDebuggerServices::QueryInterface(
     REFIID InterfaceId,
     PVOID* Interface
     )
 {
     if (InterfaceId == __uuidof(IUnknown) ||
-        InterfaceId == __uuidof(ILLDBServices))
+        InterfaceId == __uuidof(ILldbDebuggerServices))
     {
-        *Interface = static_cast<ILLDBServices*>(this);
-        AddRef();
-        return S_OK;
-    }
-    else if (InterfaceId == __uuidof(ILLDBServices2))
-    {
-        *Interface = static_cast<ILLDBServices2*>(this);
-        AddRef();
-        return S_OK;
-    }
-    else if (InterfaceId == __uuidof(IDebuggerServices))
-    {
-        *Interface = static_cast<IDebuggerServices*>(this);
+        *Interface = static_cast<ILldbDebuggerServices*>(this);
         AddRef();
         return S_OK;
     }
@@ -91,14 +79,14 @@ LLDBServices::QueryInterface(
 }
 
 ULONG
-LLDBServices::AddRef()
+LldbDebuggerServices::AddRef()
 {
     LONG ref = InterlockedIncrement(&m_ref);
     return ref;
 }
 
 ULONG
-LLDBServices::Release()
+LldbDebuggerServices::Release()
 {
     LONG ref = InterlockedDecrement(&m_ref);
     if (ref == 0)
@@ -109,11 +97,11 @@ LLDBServices::Release()
 }
 
 //----------------------------------------------------------------------------
-// ILLDBServices
+// ILldbDebuggerServices
 //----------------------------------------------------------------------------
 
 PCSTR
-LLDBServices::GetCoreClrDirectory()
+LldbDebuggerServices::GetCoreClrDirectory()
 {
     if (g_coreclrDirectory == nullptr)
     {
@@ -139,18 +127,27 @@ LLDBServices::GetCoreClrDirectory()
 }
 
 ULONG64
-LLDBServices::GetExpression(
+LldbDebuggerServices::GetExpression(
     PCSTR exp)
 {
+    ULONG64 value = 0;
+    EvaluateExpression(exp, &value);
+    return value;
+}
+
+HRESULT STDMETHODCALLTYPE
+LldbDebuggerServices::EvaluateExpression(PCSTR exp, PULONG64 value)
+{
+    *value = 0;
     if (exp == nullptr)
     {
-        return 0;
+        return E_INVALIDARG;
     }
 
     lldb::SBFrame frame = GetCurrentFrame();
     if (!frame.IsValid())
     {
-        return 0;
+        return E_FAIL;
     }
 
     ULONG64 result = 0;
@@ -170,12 +167,15 @@ LLDBServices::GetExpression(
         result = GetExpression(frame, error, exp);
     }
 
-    return result;
+    if (error.Fail())
+        return E_FAIL;
+    *value = result;
+    return S_OK;
 }
 
 // Internal function
 ULONG64
-LLDBServices::GetExpression(
+LldbDebuggerServices::GetExpression(
     /* const */ lldb::SBFrame& frame,
     lldb::SBError& error,
     PCSTR exp)
@@ -183,9 +183,14 @@ LLDBServices::GetExpression(
     ULONG64 result = 0;
 
     lldb::SBValue value = frame.EvaluateExpression(exp, lldb::eNoDynamicValues);
+    error = value.GetError();
     if (value.IsValid())
     {
         result = value.GetValueAsUnsigned(error);
+    }
+    else if (error.Success())
+    {
+        error.SetErrorString("Invalid expression result");
     }
 
     return result;
@@ -197,7 +202,7 @@ LLDBServices::GetExpression(
 // lldb has found and find the closest frame to the incoming context SP.
 //
 HRESULT
-LLDBServices::VirtualUnwind(
+LldbDebuggerServices::VirtualUnwind(
     DWORD threadID,
     ULONG32 contextSize,
     PBYTE context)
@@ -281,6 +286,41 @@ LLDBServices::VirtualUnwind(
     return S_OK;
 }
 
+HRESULT
+LldbDebuggerServices::GetDebuggerStackTrace(
+    ULONG32 sysId,
+    PDEBUGGER_STACK_FRAME frames,
+    ULONG framesSize,
+    PULONG framesFilled)
+{
+    if (framesFilled == nullptr || (frames == nullptr && framesSize > 0))
+    {
+        return E_INVALIDARG;
+    }
+
+    *framesFilled = 0;
+    lldb::SBThread thread = GetThreadBySystemId(sysId);
+    if (!thread.IsValid())
+    {
+        return E_FAIL;
+    }
+
+    for (ULONG index = 0; index < framesSize; index++)
+    {
+        lldb::SBFrame frame = thread.GetFrameAtIndex(index);
+        if (!frame.IsValid())
+        {
+            break;
+        }
+
+        lldb::addr_t stackPointer = frame.GetSP();
+        frames[index].InstructionPointer = frame.GetPC();
+        frames[index].StackPointer = stackPointer != LLDB_INVALID_ADDRESS ? stackPointer : 0;
+        (*framesFilled)++;
+    }
+    return S_OK;
+}
+
 bool
 ExceptionBreakpointCallback(
     void *baton,
@@ -292,7 +332,11 @@ ExceptionBreakpointCallback(
     lldb::SBThread* savedThread = g_services->SetCurrentThread(&thread);
     g_services->FlushCheck();
 
-    bool result = ((PFN_EXCEPTION_CALLBACK)baton)(g_services) == S_OK;
+    HRESULT status = ((PFN_EXCEPTION_CALLBACK)baton)(g_services);
+
+    // S_OK requests a stop and S_FALSE requests continuation. Stop on errors so
+    // notification-processing failures remain visible to the debugger.
+    bool result = status != S_FALSE;
 
     g_services->SetCurrentProcess(savedProcess);
     g_services->SetCurrentThread(savedThread);
@@ -303,7 +347,7 @@ ExceptionBreakpointCallback(
 lldb::SBBreakpoint g_exceptionbp;
 
 HRESULT
-LLDBServices::SetExceptionCallback(
+LldbDebuggerServices::SetExceptionCallback(
     PFN_EXCEPTION_CALLBACK callback)
 {
     if (!g_exceptionbp.IsValid())
@@ -328,7 +372,7 @@ LLDBServices::SetExceptionCallback(
 }
 
 HRESULT
-LLDBServices::ClearExceptionCallback()
+LldbDebuggerServices::ClearExceptionCallback()
 {
     if (g_exceptionbp.IsValid())
     {
@@ -351,7 +395,7 @@ LLDBServices::ClearExceptionCallback()
 // or stop button.
 // This method is reentrant.
 HRESULT
-LLDBServices::GetInterrupt()
+LldbDebuggerServices::GetInterrupt()
 {
     return E_FAIL;
 }
@@ -362,7 +406,7 @@ LLDBServices::GetInterrupt()
 // according to the output distribution
 // settings.
 HRESULT
-LLDBServices::Output(
+LldbDebuggerServices::Output(
     ULONG mask,
     PCSTR format,
     ...)
@@ -375,7 +419,7 @@ LLDBServices::Output(
 }
 
 HRESULT
-LLDBServices::OutputVaList(
+LldbDebuggerServices::OutputVaList(
     ULONG mask,
     PCSTR format,
     va_list args)
@@ -392,7 +436,7 @@ LLDBServices::OutputVaList(
 // extra work in the engine so they should
 // only be used when necessary.
 HRESULT
-LLDBServices::ControlledOutput(
+LldbDebuggerServices::ControlledOutput(
     ULONG outputControl,
     ULONG mask,
     PCSTR format,
@@ -406,7 +450,7 @@ LLDBServices::ControlledOutput(
 }
 
 HRESULT
-LLDBServices::ControlledOutputVaList(
+LldbDebuggerServices::ControlledOutputVaList(
     ULONG outputControl,
     ULONG mask,
     PCSTR format,
@@ -418,7 +462,7 @@ LLDBServices::ControlledOutputVaList(
 // Returns information about the debuggee such
 // as user vs. kernel, dump vs. live, etc.
 HRESULT
-LLDBServices::GetDebuggeeType(
+LldbDebuggerServices::GetDebuggeeType(
     PULONG debugClass,
     PULONG qualifier)
 {
@@ -442,7 +486,7 @@ LLDBServices::GetDebuggeeType(
 // processor context.  The page size may vary between
 // processor types.
 HRESULT
-LLDBServices::GetPageSize(
+LldbDebuggerServices::GetPageSize(
     PULONG size)
 {
     *size = PAGE_SIZE;
@@ -450,7 +494,7 @@ LLDBServices::GetPageSize(
 }
 
 HRESULT
-LLDBServices::GetProcessorType(
+LldbDebuggerServices::GetProcessorType(
     PULONG type)
 {
 #ifdef TARGET_AMD64
@@ -472,7 +516,7 @@ LLDBServices::GetProcessorType(
 }
 
 HRESULT
-LLDBServices::Execute(
+LldbDebuggerServices::Execute(
     ULONG outputControl,
     PCSTR command,
     ULONG flags)
@@ -483,7 +527,7 @@ LLDBServices::Execute(
 }
 
 HRESULT
-LLDBServices::GetLastEventInformation(
+LldbDebuggerServices::GetLastEventInformation(
     PULONG type,
     PULONG processId,
     PULONG threadId,
@@ -535,7 +579,11 @@ LLDBServices::GetLastEventInformation(
     InitializeThreadInfo(process);
 
     *processId = GetProcessId(process);
-    *threadId = GetThreadId(thread);
+    HRESULT hr = GetThreadId(thread, threadId);
+    if (FAILED(hr))
+    {
+        return hr;
+    }
 
     SpecialDiagInfoHeader header;
     size_t read = process.ReadMemory(SpecialDiagInfoAddress, &header, sizeof(header), error);
@@ -573,7 +621,7 @@ LLDBServices::GetLastEventInformation(
 }
 
 HRESULT
-LLDBServices::Disassemble(
+LldbDebuggerServices::Disassemble(
     ULONG64 offset,
     ULONG flags,
     PSTR buffer,
@@ -686,7 +734,7 @@ exit:
 //----------------------------------------------------------------------------
 
 HRESULT
-LLDBServices::GetContextStackTrace(
+LldbDebuggerServices::GetContextStackTrace(
     PVOID startContext,
     ULONG startContextSize,
     PDEBUG_STACK_FRAME frames,
@@ -775,7 +823,7 @@ exit:
 //----------------------------------------------------------------------------
 
 HRESULT
-LLDBServices::ReadVirtual(
+LldbDebuggerServices::ReadVirtual(
     ULONG64 offset,
     PVOID buffer,
     ULONG bufferSize,
@@ -864,7 +912,7 @@ exit:
 }
 
 void
-LLDBServices::EnsureSectionRanges(lldb::SBTarget& target)
+LldbDebuggerServices::EnsureSectionRanges(lldb::SBTarget& target)
 {
     if (m_sectionCacheStopId == m_currentStopId)
     {
@@ -913,7 +961,7 @@ LLDBServices::EnsureSectionRanges(lldb::SBTarget& target)
 }
 
 bool
-LLDBServices::ReadFromSectionCache(
+LldbDebuggerServices::ReadFromSectionCache(
     lldb::SBTarget& target,
     uint64_t offset,
     uint32_t size,
@@ -960,7 +1008,7 @@ LLDBServices::ReadFromSectionCache(
 }
 
 HRESULT
-LLDBServices::WriteVirtual(
+LldbDebuggerServices::WriteVirtual(
     ULONG64 offset,
     PVOID buffer,
     ULONG bufferSize,
@@ -993,7 +1041,7 @@ exit:
 //----------------------------------------------------------------------------
 
 HRESULT
-LLDBServices::GetSymbolOptions(
+LldbDebuggerServices::GetSymbolOptions(
     PULONG options)
 {
     *options = SYMOPT_LOAD_LINES;
@@ -1001,7 +1049,7 @@ LLDBServices::GetSymbolOptions(
 }
 
 HRESULT
-LLDBServices::GetNameByOffset(
+LldbDebuggerServices::GetNameByOffset(
     ULONG64 offset,
     PSTR nameBuffer,
     ULONG nameBufferSize,
@@ -1012,7 +1060,7 @@ LLDBServices::GetNameByOffset(
 }
 
 HRESULT
-LLDBServices::GetNameByOffset(
+LldbDebuggerServices::GetNameByOffset(
     ULONG moduleIndex,
     ULONG64 offset,
     PSTR nameBuffer,
@@ -1087,6 +1135,32 @@ LLDBServices::GetNameByOffset(
     }
 
     symbol = address.GetSymbol();
+    if (!symbol.IsValid())
+    {
+        // Local Mach-O symbols in a separate dSYM are not exposed through the loaded module.
+        lldb::SBAddress moduleHeaderAddress = module.GetObjectFileHeaderAddress();
+        lldb::addr_t moduleFileAddress = moduleHeaderAddress.GetFileAddress();
+        lldb::addr_t moduleLoadAddress = moduleHeaderAddress.GetLoadAddress(target);
+        if (moduleHeaderAddress.IsValid() &&
+            moduleFileAddress != LLDB_INVALID_ADDRESS &&
+            moduleLoadAddress != LLDB_INVALID_ADDRESS &&
+            offset >= moduleLoadAddress)
+        {
+            lldb::SBModuleSpec moduleSpec;
+            moduleSpec.SetFileSpec(module.GetSymbolFileSpec());
+            lldb::SBModule symbolModule(moduleSpec);
+            if (symbolModule.IsValid())
+            {
+                lldb::addr_t symbolFileAddress = moduleFileAddress + offset - moduleLoadAddress;
+                lldb::SBAddress symbolAddress = symbolModule.ResolveFileAddress(symbolFileAddress);
+                if (symbolAddress.IsValid())
+                {
+                    address = symbolAddress;
+                    symbol = address.GetSymbol();
+                }
+            }
+        }
+    }
     if (symbol.IsValid())
     {
         lldb::SBAddress startAddress = symbol.GetStartAddress();
@@ -1125,7 +1199,7 @@ exit:
 }
 
 HRESULT
-LLDBServices::GetNumberModules(
+LldbDebuggerServices::GetNumberModules(
     PULONG loaded,
     PULONG unloaded)
 {
@@ -1153,7 +1227,7 @@ exit:
     return hr;
 }
 
-HRESULT LLDBServices::GetModuleByIndex(
+HRESULT LldbDebuggerServices::GetModuleByIndex(
     ULONG index,
     PULONG64 base)
 {
@@ -1185,7 +1259,7 @@ HRESULT LLDBServices::GetModuleByIndex(
 }
 
 HRESULT
-LLDBServices::GetModuleByModuleName(
+LldbDebuggerServices::GetModuleByModuleName(
     PCSTR name,
     ULONG startIndex,
     PULONG index,
@@ -1242,7 +1316,7 @@ LLDBServices::GetModuleByModuleName(
 }
 
 HRESULT
-LLDBServices::GetModuleByOffset(
+LldbDebuggerServices::GetModuleByOffset(
     ULONG64 offset,
     ULONG startIndex,
     PULONG index,
@@ -1301,7 +1375,7 @@ LLDBServices::GetModuleByOffset(
 }
 
 HRESULT
-LLDBServices::GetModuleNames(
+LldbDebuggerServices::GetModuleNames(
     ULONG index,
     ULONG64 base,
     PSTR imageNameBuffer,
@@ -1387,7 +1461,7 @@ LLDBServices::GetModuleNames(
 }
 
 HRESULT
-LLDBServices::GetLineByOffset(
+LldbDebuggerServices::GetLineByOffset(
     ULONG64 offset,
     PULONG fileLine,
     PSTR fileBuffer,
@@ -1474,7 +1548,7 @@ exit:
 }
 
 HRESULT
-LLDBServices::GetSourceFileLineOffsets(
+LldbDebuggerServices::GetSourceFileLineOffsets(
     PCSTR file,
     PULONG64 buffer,
     ULONG bufferLines,
@@ -1488,7 +1562,7 @@ LLDBServices::GetSourceFileLineOffsets(
 }
 
 HRESULT
-LLDBServices::FindSourceFile(
+LldbDebuggerServices::FindSourceFile(
     ULONG startElement,
     PCSTR file,
     ULONG flags,
@@ -1503,7 +1577,7 @@ LLDBServices::FindSourceFile(
 // Internal functions
 
 ULONG64
-LLDBServices::GetModuleBase(
+LldbDebuggerServices::GetModuleBase(
     /* const */ lldb::SBTarget& target,
     /* const */ lldb::SBModule& module)
 {
@@ -1539,7 +1613,7 @@ LLDBServices::GetModuleBase(
 }
 
 ULONG64
-LLDBServices::GetModuleSize(
+LldbDebuggerServices::GetModuleSize(
     /* const */ lldb::SBTarget& target,
     ULONG64 baseAddress,
     /* const */ lldb::SBModule& module)
@@ -1581,7 +1655,7 @@ LLDBServices::GetModuleSize(
 //----------------------------------------------------------------------------
 
 HRESULT
-LLDBServices::GetCurrentProcessSystemId(
+LldbDebuggerServices::GetCurrentProcessSystemId(
     PULONG sysId)
 {
     if (sysId == NULL)
@@ -1603,7 +1677,7 @@ LLDBServices::GetCurrentProcessSystemId(
 }
 
 HRESULT
-LLDBServices::GetCurrentThreadId(
+LldbDebuggerServices::GetCurrentThreadId(
     PULONG id)
 {
     if (id == NULL)
@@ -1623,7 +1697,7 @@ LLDBServices::GetCurrentThreadId(
 }
 
 HRESULT
-LLDBServices::SetCurrentThreadId(
+LldbDebuggerServices::SetCurrentThreadId(
     ULONG id)
 {
     lldb::SBProcess process = GetCurrentProcess();
@@ -1641,7 +1715,7 @@ LLDBServices::SetCurrentThreadId(
 }
 
 HRESULT
-LLDBServices::GetCurrentThreadSystemId(
+LldbDebuggerServices::GetCurrentThreadSystemId(
     PULONG sysId)
 {
     if (sysId == NULL)
@@ -1656,12 +1730,11 @@ LLDBServices::GetCurrentThreadSystemId(
         return E_FAIL;
     }
 
-    *sysId = GetThreadId(thread);
-    return S_OK;
+    return GetThreadId(thread, sysId);
 }
 
 HRESULT
-LLDBServices::GetThreadIdBySystemId(
+LldbDebuggerServices::GetThreadIdBySystemId(
     ULONG sysId,
     PULONG threadId)
 {
@@ -1683,7 +1756,7 @@ LLDBServices::GetThreadIdBySystemId(
 }
 
 HRESULT
-LLDBServices::GetThreadContextBySystemId(
+LldbDebuggerServices::GetThreadContextBySystemId(
     /* in */ ULONG32 sysId,
     /* in */ ULONG32 contextFlags,
     /* in */ ULONG32 contextSize,
@@ -1725,7 +1798,7 @@ exit:
 
 // Internal function
 void
-LLDBServices::GetContextFromFrame(
+LldbDebuggerServices::GetContextFromFrame(
     /* const */ lldb::SBFrame& frame,
     DT_CONTEXT *dtcontext)
 {
@@ -1870,7 +1943,7 @@ LLDBServices::GetContextFromFrame(
 
 // Internal function
 DWORD_PTR
-LLDBServices::GetRegister(
+LldbDebuggerServices::GetRegister(
     /* const */ lldb::SBFrame& frame,
     const char *name)
 {
@@ -1887,7 +1960,7 @@ LLDBServices::GetRegister(
 //----------------------------------------------------------------------------
 
 HRESULT
-LLDBServices::GetValueByName(
+LldbDebuggerServices::GetValueByName(
     PCSTR name,
     PDWORD_PTR debugValue)
 {
@@ -1910,7 +1983,7 @@ LLDBServices::GetValueByName(
 }
 
 HRESULT
-LLDBServices::GetInstructionOffset(
+LldbDebuggerServices::GetInstructionOffset(
     PULONG64 offset)
 {
     lldb::SBFrame frame = GetCurrentFrame();
@@ -1925,7 +1998,7 @@ LLDBServices::GetInstructionOffset(
 }
 
 HRESULT
-LLDBServices::GetStackOffset(
+LldbDebuggerServices::GetStackOffset(
     PULONG64 offset)
 {
     lldb::SBFrame frame = GetCurrentFrame();
@@ -1940,7 +2013,7 @@ LLDBServices::GetStackOffset(
 }
 
 HRESULT
-LLDBServices::GetFrameOffset(
+LldbDebuggerServices::GetFrameOffset(
     PULONG64 offset)
 {
     lldb::SBFrame frame = GetCurrentFrame();
@@ -1955,11 +2028,11 @@ LLDBServices::GetFrameOffset(
 }
 
 //----------------------------------------------------------------------------
-// ILLDBServices2
+// ILldbDebuggerServices
 //----------------------------------------------------------------------------
 
 void
-LLDBServices::LoadNativeSymbols(
+LldbDebuggerServices::LoadNativeSymbols(
     lldb::SBTarget target,
     lldb::SBModule module,
     PFN_MODULE_LOAD_CALLBACK callback)
@@ -2002,7 +2075,7 @@ LLDBServices::LoadNativeSymbols(
 }
 
 HRESULT
-LLDBServices::LoadNativeSymbols(
+LldbDebuggerServices::LoadNativeSymbols(
     bool runtimeOnly,
     PFN_MODULE_LOAD_CALLBACK callback)
 {
@@ -2040,7 +2113,7 @@ LLDBServices::LoadNativeSymbols(
 }
 
 HRESULT
-LLDBServices::AddModuleSymbol(
+LldbDebuggerServices::AddModuleSymbol(
     void* param,
     const char* symbolFileName)
 {
@@ -2051,7 +2124,7 @@ LLDBServices::AddModuleSymbol(
     return Execute(DEBUG_EXECUTE_NOT_LOGGED, command.c_str(), 0);
 }
 
-HRESULT LLDBServices::GetModuleInfo(
+HRESULT LldbDebuggerServices::GetModuleInfo(
     ULONG index,
     PULONG64 pBase,
     PULONG64 pSize,
@@ -2098,7 +2171,7 @@ HRESULT LLDBServices::GetModuleInfo(
 #define VersionBufferSize 1024
 
 HRESULT
-LLDBServices::GetModuleVersionInformation(
+LldbDebuggerServices::GetModuleVersionInformation(
     ULONG index,
     ULONG64 base,
     PCSTR item,
@@ -2227,7 +2300,7 @@ RuntimeLoadedBreakpointCallback(
 }
 
 HRESULT
-LLDBServices::SetRuntimeLoadedCallback(
+LldbDebuggerServices::SetRuntimeLoadedCallback(
     PFN_RUNTIME_LOADED_CALLBACK callback)
 {
     if (!g_runtimeLoadedBp.IsValid())
@@ -2256,19 +2329,19 @@ LLDBServices::SetRuntimeLoadedCallback(
 // IDebuggerServices
 //----------------------------------------------------------------------------
 
-HRESULT LLDBServices::GetOperatingSystem(
-    IDebuggerServices::OperatingSystem* operatingSystem)
+HRESULT LldbDebuggerServices::GetOperatingSystem(
+    ILldbDebuggerServices::OperatingSystem* operatingSystem)
 {
     if (operatingSystem == nullptr)
     {
         return E_INVALIDARG;
     }
 #if defined(__APPLE__)
-    *operatingSystem = IDebuggerServices::OperatingSystem::OSX;
+    *operatingSystem = ILldbDebuggerServices::OperatingSystem::OSX;
 #elif defined(__linux__)
-    *operatingSystem = IDebuggerServices::OperatingSystem::Linux;
+    *operatingSystem = ILldbDebuggerServices::OperatingSystem::Linux;
 #else
-    *operatingSystem = IDebuggerServices::OperatingSystem::Unknown;
+    *operatingSystem = ILldbDebuggerServices::OperatingSystem::Unknown;
 #endif
     return S_OK;
 }
@@ -2293,10 +2366,11 @@ public:
                char** arguments,
                lldb::SBCommandReturnObject &result)
     {
-        IHostServices* hostservices = GetHostServices();
+        LldbDebuggerServices::CurrentResultScope resultScope(g_services, &result);
+        ILldbHostServices* hostservices = GetHostServices();
         if (hostservices == nullptr)
         {
-            g_services->Output(DEBUG_OUTPUT_ERROR, "Unrecognized command '%s' because managed hosting failed or was disabled. See sethostruntime command for details.\n", m_commandName);
+            g_services->Output(DEBUG_OUTPUT_ERROR, "Unrecognized command '%s' because NativeAOT extension initialization failed.\n", m_commandName);
             result.SetStatus(lldb::eReturnStatusFailed);
             return false;
         }
@@ -2310,7 +2384,7 @@ public:
             }
         }
         g_services->FlushCheck();
-        HRESULT hr = hostservices->DispatchCommand(m_commandName, commandArguments.c_str(), /* displayCommandNotFound */ true);
+        HRESULT hr = hostservices->DispatchCommand(m_commandName, commandArguments.c_str());
         if (hr != S_OK)
         {
             result.SetStatus(lldb::eReturnStatusFailed);
@@ -2322,7 +2396,7 @@ public:
 };
 
 HRESULT
-LLDBServices::AddCommand(
+LldbDebuggerServices::AddCommand(
     PCSTR commandName,
     PCSTR help,
     PCSTR aliases[],
@@ -2366,7 +2440,7 @@ LLDBServices::AddCommand(
 }
 
 void
-LLDBServices::OutputString(
+LldbDebuggerServices::OutputString(
     ULONG mask,
     PCSTR str)
 {
@@ -2395,7 +2469,7 @@ LLDBServices::OutputString(
 }
 
 HRESULT
-LLDBServices::GetNumberThreads(
+LldbDebuggerServices::GetNumberThreads(
     PULONG number)
 {
     if (number == nullptr)
@@ -2413,7 +2487,7 @@ LLDBServices::GetNumberThreads(
 }
 
 HRESULT
-LLDBServices::GetThreadIdsByIndex(
+LldbDebuggerServices::GetThreadIdsByIndex(
     ULONG start,
     ULONG count,
     PULONG ids,
@@ -2429,7 +2503,7 @@ LLDBServices::GetThreadIdsByIndex(
     {
         return E_INVALIDARG;
     }
-    for (int index = start; index < start + count; index++)
+    for (uint32_t index = start; index < start + count; index++)
     {
         lldb::SBThread thread = process.GetThreadAtIndex(index);
         if (!thread.IsValid())
@@ -2438,18 +2512,24 @@ LLDBServices::GetThreadIdsByIndex(
         }
         if (ids != nullptr)
         {
-            ids[index] = thread.GetIndexID();
+            ids[index - start] = thread.GetIndexID();
         }
         if (sysIds != nullptr)
         {
-            sysIds[index] = GetThreadId(thread);
+            HRESULT hr = GetThreadId(thread, &sysIds[index - start]);
+            if (FAILED(hr))
+            {
+                // On macOS arm64 dumps without SpecialThreadInfo, individual threads can
+                // have unmappable IDs; report 0 so valid threads are still enumerated.
+                sysIds[index - start] = 0;
+            }
         }
     }
     return S_OK;
 }
 
 HRESULT
-LLDBServices::SetCurrentThreadSystemId(
+LldbDebuggerServices::SetCurrentThreadSystemId(
     ULONG sysId)
 {
     lldb::SBThread thread = GetThreadBySystemId(sysId);
@@ -2465,7 +2545,7 @@ LLDBServices::SetCurrentThreadSystemId(
 }
 
 HRESULT
-LLDBServices::GetThreadTeb(
+LldbDebuggerServices::GetThreadTeb(
     ULONG sysId,
     PULONG64 pteb)
 {
@@ -2473,7 +2553,7 @@ LLDBServices::GetThreadTeb(
 }
 
 HRESULT
-LLDBServices::GetSymbolPath(
+LldbDebuggerServices::GetSymbolPath(
     PSTR buffer,
     ULONG bufferSize,
     PULONG pathSize)
@@ -2482,7 +2562,7 @@ LLDBServices::GetSymbolPath(
 }
 
 HRESULT
-LLDBServices::GetSymbolByOffset(
+LldbDebuggerServices::GetSymbolByOffset(
     ULONG moduleIndex,
     ULONG64 offset,
     PSTR nameBuffer,
@@ -2494,7 +2574,7 @@ LLDBServices::GetSymbolByOffset(
 }
 
 HRESULT
-LLDBServices::GetOffsetBySymbol(
+LldbDebuggerServices::GetOffsetBySymbol(
     ULONG moduleIndex,
     PCSTR name,
     PULONG64 offset)
@@ -2505,6 +2585,7 @@ LLDBServices::GetOffsetBySymbol(
     lldb::SBModule module;
     lldb::SBSymbol symbol;
     lldb::SBAddress startAddress;
+    bool symbolFromSeparateFile = false;
 
     if (offset == nullptr)
     {
@@ -2526,8 +2607,20 @@ LLDBServices::GetOffsetBySymbol(
     symbol = module.FindSymbol(name);
     if (!symbol.IsValid())
     {
-        hr = E_INVALIDARG;
-        goto exit;
+        // Local Mach-O symbols in a separate dSYM are not exposed through the loaded module.
+        lldb::SBModuleSpec moduleSpec;
+        moduleSpec.SetFileSpec(module.GetSymbolFileSpec());
+        lldb::SBModule symbolModule(moduleSpec);
+        if (symbolModule.IsValid())
+        {
+            symbol = symbolModule.FindSymbol(name);
+            symbolFromSeparateFile = symbol.IsValid();
+        }
+        if (!symbol.IsValid())
+        {
+            hr = E_INVALIDARG;
+            goto exit;
+        }
     }
     startAddress = symbol.GetStartAddress();
     if (!startAddress.IsValid())
@@ -2535,13 +2628,33 @@ LLDBServices::GetOffsetBySymbol(
         hr = E_INVALIDARG;
         goto exit;
     }
-    *offset = startAddress.GetLoadAddress(target);
+    if (symbolFromSeparateFile)
+    {
+        lldb::SBAddress moduleHeaderAddress = module.GetObjectFileHeaderAddress();
+        lldb::addr_t symbolFileAddress = startAddress.GetFileAddress();
+        lldb::addr_t moduleFileAddress = moduleHeaderAddress.GetFileAddress();
+        lldb::addr_t moduleLoadAddress = moduleHeaderAddress.GetLoadAddress(target);
+        if (!moduleHeaderAddress.IsValid() ||
+            symbolFileAddress == LLDB_INVALID_ADDRESS ||
+            moduleFileAddress == LLDB_INVALID_ADDRESS ||
+            moduleLoadAddress == LLDB_INVALID_ADDRESS ||
+            symbolFileAddress < moduleFileAddress)
+        {
+            hr = E_INVALIDARG;
+            goto exit;
+        }
+        *offset = moduleLoadAddress + symbolFileAddress - moduleFileAddress;
+    }
+    else
+    {
+        *offset = startAddress.GetLoadAddress(target);
+    }
 exit:
     return hr;
 }
 
 HRESULT
-LLDBServices::GetTypeId(
+LldbDebuggerServices::GetTypeId(
     ULONG moduleIndex,
     PCSTR typeName,
     PULONG64 typeId)
@@ -2587,7 +2700,7 @@ exit:
 }
 
 HRESULT
-LLDBServices::GetFieldOffset(
+LldbDebuggerServices::GetFieldOffset(
     ULONG moduleIndex,
     PCSTR typeName,
     ULONG64 typeId,     // unused on lldb
@@ -2666,20 +2779,20 @@ exit:
 }
 
 ULONG
-LLDBServices::GetOutputWidth()
+LldbDebuggerServices::GetOutputWidth()
 {
     return m_debugger.GetTerminalWidth();
 }
 
 HRESULT
-LLDBServices::SupportsDml(PULONG supported)
+LldbDebuggerServices::SupportsDml(PULONG supported)
 {
     supported = 0;
     return S_OK;
 }
 
 void
-LLDBServices::OutputDmlString(
+LldbDebuggerServices::OutputDmlString(
     ULONG mask,
     PCSTR str)
 {
@@ -2687,7 +2800,7 @@ LLDBServices::OutputDmlString(
 }
 
 void
-LLDBServices::FlushCheck()
+LldbDebuggerServices::FlushCheck()
 {
     // The infrastructure expects a target to only be created if there is a valid process.
     lldb::SBProcess process = GetCurrentProcess();
@@ -2715,7 +2828,7 @@ LLDBServices::FlushCheck()
 }
 
 HRESULT
-LLDBServices::ExecuteHostCommand(
+LldbDebuggerServices::ExecuteHostCommand(
     PCSTR commandLine,
     PEXECUTE_COMMAND_OUTPUT_CALLBACK callback)
 {
@@ -2723,7 +2836,7 @@ LLDBServices::ExecuteHostCommand(
 }
 
 HRESULT
-LLDBServices::GetDacSignatureVerificationSettings(
+LldbDebuggerServices::GetDacSignatureVerificationSettings(
     BOOL* dacSignatureVerificationEnabled)
 {
     if (dacSignatureVerificationEnabled == nullptr)
@@ -2739,7 +2852,7 @@ LLDBServices::GetDacSignatureVerificationSettings(
 //----------------------------------------------------------------------------
 
 void
-LLDBServices::InitializeThreadInfo(lldb::SBProcess process)
+LldbDebuggerServices::InitializeThreadInfo(lldb::SBProcess process)
 {
 #ifdef __APPLE__
     if (m_threadInfoInitialized)
@@ -2756,7 +2869,17 @@ LLDBServices::InitializeThreadInfo(lldb::SBProcess process)
     }
     SpecialThreadInfoHeader header;
     lldb::SBError error;
-    size_t read = process.ReadMemory(SpecialThreadInfoAddress, &header, sizeof(SpecialThreadInfoHeader), error);
+    uint64_t threadInfoAddress = SpecialThreadInfoAddress;
+    size_t read = process.ReadMemory(threadInfoAddress, &header, sizeof(SpecialThreadInfoHeader), error);
+    if ((error.Fail() || read != sizeof(header) ||
+         strncmp(header.signature, SPECIAL_THREADINFO_SIGNATURE, sizeof(SPECIAL_THREADINFO_SIGNATURE)) != 0)
+        && SpecialThreadInfoAddress != SpecialThreadInfoLegacyAddress)
+    {
+        // Fall back to the legacy address for dumps produced by older createdump binaries.
+        error.Clear();
+        threadInfoAddress = SpecialThreadInfoLegacyAddress;
+        read = process.ReadMemory(threadInfoAddress, &header, sizeof(SpecialThreadInfoHeader), error);
+    }
     if (error.Fail() || read != sizeof(header))
     {
         return;
@@ -2775,7 +2898,7 @@ LLDBServices::InitializeThreadInfo(lldb::SBProcess process)
     m_processId = header.pid;
     m_threadInfos.clear();
 
-    uint64_t address = SpecialThreadInfoAddress + sizeof(header);
+    uint64_t address = threadInfoAddress + sizeof(header);
     for (int index = 0; index < number; index++)
     {
         SpecialThreadInfoEntry entry;
@@ -2813,7 +2936,7 @@ LLDBServices::InitializeThreadInfo(lldb::SBProcess process)
 }
 
 lldb::SBThread
-LLDBServices::GetThreadBySystemId(
+LldbDebuggerServices::GetThreadBySystemId(
     ULONG sysId)
 {
     lldb::SBProcess process;
@@ -2850,7 +2973,7 @@ exit:
 }
 
 void
-LLDBServices::AddThreadInfoEntry(uint32_t tid, uint32_t index)
+LldbDebuggerServices::AddThreadInfoEntry(uint32_t tid, uint32_t index)
 {
     // Make sure there is room in the thread infos vector
     if (m_threadInfos.empty())
@@ -2863,27 +2986,46 @@ LLDBServices::AddThreadInfoEntry(uint32_t tid, uint32_t index)
 }
 
 uint32_t
-LLDBServices::GetProcessId(lldb::SBProcess process)
+LldbDebuggerServices::GetProcessId(lldb::SBProcess process)
 {
     return m_processId != 0 ? m_processId : process.GetProcessID();
 }
 
-uint32_t
-LLDBServices::GetThreadId(lldb::SBThread thread)
+HRESULT
+LldbDebuggerServices::GetThreadId(lldb::SBThread thread, PULONG threadId)
 {
+    if (threadId == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
     uint32_t index = thread.GetIndexID() - 1;
+    ULONG id;
     if (m_threadInfos.size() > index && m_threadInfos[index].tid != 0)
     {
-        return m_threadInfos[index].tid;
+        id = m_threadInfos[index].tid;
     }
     else
     {
-        return thread.GetThreadID();
+        lldb::tid_t lldbId = thread.GetThreadID();
+        if (lldbId == LLDB_INVALID_THREAD_ID || lldbId > UINT32_MAX)
+        {
+            *threadId = 0;
+            return E_UNEXPECTED;
+        }
+        id = static_cast<ULONG>(lldbId);
     }
+    if (id == 0 || id == UINT32_MAX)
+    {
+        *threadId = 0;
+        return E_UNEXPECTED;
+    }
+    *threadId = id;
+    return S_OK;
 }
 
 lldb::SBProcess
-LLDBServices::GetCurrentProcess()
+LldbDebuggerServices::GetCurrentProcess()
 {
     lldb::SBProcess process;
 
@@ -2904,7 +3046,7 @@ LLDBServices::GetCurrentProcess()
 }
 
 lldb::SBThread
-LLDBServices::GetCurrentThread()
+LldbDebuggerServices::GetCurrentThread()
 {
     lldb::SBThread thread;
 
@@ -2925,7 +3067,7 @@ LLDBServices::GetCurrentThread()
 }
 
 lldb::SBFrame
-LLDBServices::GetCurrentFrame()
+LldbDebuggerServices::GetCurrentFrame()
 {
     lldb::SBFrame frame;
 
@@ -2944,7 +3086,7 @@ DummyFunction()
 }
 
 PCSTR
-LLDBServices::GetPluginModuleDirectory()
+LldbDebuggerServices::GetPluginModuleDirectory()
 {
     if (g_pluginModuleDirectory == nullptr)
     {
@@ -2967,7 +3109,7 @@ LLDBServices::GetPluginModuleDirectory()
 }
 
 bool
-LLDBServices::GetVersionStringFromSection(lldb::SBTarget& target, lldb::SBSection& section, char* versionBuffer)
+LldbDebuggerServices::GetVersionStringFromSection(lldb::SBTarget& target, lldb::SBSection& section, char* versionBuffer)
 {
     if (section.IsValid())
     {
@@ -3006,7 +3148,7 @@ LLDBServices::GetVersionStringFromSection(lldb::SBTarget& target, lldb::SBSectio
 static const char* g_versionString = "@(#)Version ";
 
 bool
-LLDBServices::SearchVersionString(
+LldbDebuggerServices::SearchVersionString(
     uint64_t address,
     int32_t size,
     char* versionBuffer,
@@ -3058,7 +3200,7 @@ LLDBServices::SearchVersionString(
 }
 
 bool
-LLDBServices::ReadVirtualCache(ULONG64 address, PVOID buffer, ULONG bufferSize, PULONG pcbBytesRead)
+LldbDebuggerServices::ReadVirtualCache(ULONG64 address, PVOID buffer, ULONG bufferSize, PULONG pcbBytesRead)
 {
     if (bufferSize == 0)
     {
@@ -3113,7 +3255,7 @@ LLDBServices::ReadVirtualCache(ULONG64 address, PVOID buffer, ULONG bufferSize, 
 }
 
 lldb::SBCommand
-LLDBServices::AddCommand(
+LldbDebuggerServices::AddCommand(
     const char* name,
     lldb::SBCommandPluginInterface* impl,
     const char* help)
@@ -3127,7 +3269,7 @@ LLDBServices::AddCommand(
 }
 
 void
-LLDBServices::AddManagedCommand(
+LldbDebuggerServices::AddManagedCommand(
     const char* name,
     const char* help)
 {
@@ -3139,20 +3281,25 @@ LLDBServices::AddManagedCommand(
 }
 
 bool
-LLDBServices::ExecuteCommand(
+LldbDebuggerServices::ExecuteCommand(
     const char* commandName,
     char** arguments,
     lldb::SBCommandReturnObject &result)
 {
+    CurrentResultScope resultScope(this, &result);
+
     // Build all the possible arguments into a string
     std::string commandArguments;
-    for (const char* arg = *arguments; arg != nullptr; arg = *(++arguments))
+    if (arguments != nullptr)
     {
-        commandArguments.append(arg);
-        commandArguments.append(" ");
+        for (const char* arg = *arguments; arg != nullptr; arg = *(++arguments))
+        {
+            commandArguments.append(arg);
+            commandArguments.append(" ");
+        }
     }
     // Load and initialize the managed extensions and commands before we check the m_commands list.
-    IHostServices* hostservices = GetHostServices();
+    ILldbHostServices* hostservices = GetHostServices();
 
     // If the command is a native SOS or managed extension command execute it through the lldb command added.
     if (m_commands.find(commandName) != m_commands.end())
@@ -3174,12 +3321,9 @@ LLDBServices::ExecuteCommand(
     if (hostservices != nullptr)
     {
         g_services->FlushCheck();
-        HRESULT hr = hostservices->DispatchCommand(commandName, commandArguments.c_str(), /* displayCommandNotFound */ false);
-        if (hr != E_NOTIMPL)
-        {
-            result.SetStatus(hr == S_OK ? lldb::eReturnStatusSuccessFinishResult : lldb::eReturnStatusFailed);
-            return true;
-        }
+        HRESULT hr = hostservices->DispatchCommand(commandName, commandArguments.c_str());
+        result.SetStatus(hr == S_OK ? lldb::eReturnStatusSuccessFinishResult : lldb::eReturnStatusFailed);
+        return true;
     }
 
     // Command not found; attempt dispatch to native SOS module
@@ -3187,7 +3331,7 @@ LLDBServices::ExecuteCommand(
 }
 
 HRESULT
-LLDBServices::InternalOutputVaList(
+LldbDebuggerServices::InternalOutputVaList(
     ULONG mask,
     PCSTR format,
     va_list args)

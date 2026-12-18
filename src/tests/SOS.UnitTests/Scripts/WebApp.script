@@ -6,15 +6,6 @@ CONTINUE
 
 LOADSOS
 
-!IFDEF:DOTNETDUMP
-IFDEF:WINDOWS
-SOSCOMMAND:SetHostRuntime
-ENDIF:WINDOWS
-!IFDEF:WINDOWS
-COMMAND:sethostruntime
-ENDIF:WINDOWS
-ENDIF:DOTNETDUMP
-
 EXTCOMMAND:clrmodules
 VERIFY:\s*<HEXVAL>.*
 
@@ -95,12 +86,10 @@ VERIFY:\s+eax=<HEXVAL>\s+ebx=<HEXVAL>\s+ecx=<HEXVAL>\s+
 ENDIF:X86
 
 # Verify that ClrStack with the ICorDebug options works
-!IFDEF:CDAC_NO_FALLBACK_TESTING
 SOSCOMMAND:ClrStack -i
 VERIFY:.*\s+Dumping managed stack and managed variables using ICorDebug.\s+
 VERIFY:.*\s+Child\s+SP\s+IP\s+Call Site\s+
 VERIFY:.*\s+Stack walk complete.\s+
-ENDIF:CDAC_NO_FALLBACK_TESTING
 
 # Verify that Threads (clrthreads) works
 SOSCOMMAND:clrthreads

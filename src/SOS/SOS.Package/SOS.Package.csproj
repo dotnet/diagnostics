@@ -31,9 +31,6 @@
     <None Include="$(UncompressedGalleryManifestOutputFile)" Pack="true" Visible="false">
       <PackagePath>$(SOSPackagePathPrefix)</PackagePath>
     </None>
-    <None Include="$(SOSExtensionsBinaries)" Pack="true" Visible="false">
-      <PackagePath>$(SOSPackagePathPrefix)/lib</PackagePath>
-    </None>
   </ItemGroup>
 
   <!-- This target generates the gallery manifest files, both the extension gallery format and

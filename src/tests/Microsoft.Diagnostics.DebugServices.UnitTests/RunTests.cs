@@ -11,22 +11,26 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.TestHelpers;
-using SOS.Extensions;
-using Xunit.Abstractions;
-using Xunit.Extensions;
+using Xunit;
+using Xunit.Sdk;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests
 {
     [Command(Name = "runtests", Help = "Runs the debug services xunit tests.")]
     public class RunTestsCommand : CommandBase, ITestOutputHelper
     {
-        [Argument(Help = "Test name: debugservices, clrma or analyze.")]
+        public RunTestsCommand(IServiceProvider services)
+            : base(services)
+        {
+        }
+
+        [Argument<string[]>(Help = "Test name: debugservices, clrma or analyze.")]
         public string[] TestNames { get; set; } = Array.Empty<string>();
 
-        [Option(Name = "--testdata", Help = "Test data xml file path.")]
+        [Option<string>(Name = "--testdata", Help = "Test data xml file path.")]
         public string TestDataFile { get; set; }
 
-        [Option(Name = "--dumpfile", Help = "Dump file path.")]
+        [Option<string>(Name = "--dumpfile", Help = "Dump file path.")]
         public string DumpFile { get; set; }
 
         public override void Invoke()
@@ -104,7 +108,7 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
                     }
                     catch (Exception ex)
                     {
-                        if (ex is SkipTestException)
+                        if (ex is SkipException)
                         {
                             WriteLineWarning($"Test {testName} SKIPPED - {ex.Message}");
                         }
@@ -126,9 +130,27 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
 
         #region ITestOutputHelper
 
-        void ITestOutputHelper.WriteLine(string message) => WriteLine(message);
+        string ITestOutputHelper.Output => string.Empty;
 
-        void ITestOutputHelper.WriteLine(string format, params object[] args) => WriteLine(format, args);
+        void ITestOutputHelper.Write(string message)
+        {
+            Write(message);
+        }
+
+        void ITestOutputHelper.Write(string format, params object[] args)
+        {
+            ((ITestOutputHelper)this).Write(string.Format(format, args));
+        }
+
+        void ITestOutputHelper.WriteLine(string message)
+        {
+            WriteLine(message);
+        }
+
+        void ITestOutputHelper.WriteLine(string format, params object[] args)
+        {
+            ((ITestOutputHelper)this).WriteLine(string.Format(format, args));
+        }
 
         #endregion
     }
