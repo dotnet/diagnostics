@@ -89,7 +89,10 @@ namespace Microsoft.Diagnostics.Tools.Counters.Exporters
         {
             lock (_lock)
             {
-                builder.Remove(builder.Length - 1, 1); // Remove the last comma to ensure valid JSON format.
+                if (builder.Length > 0 && builder[builder.Length - 1] == ',')
+                {
+                    builder.Remove(builder.Length - 1, 1); // Remove the last comma to ensure valid JSON format.
+                }
                 builder.Append("]}");
                 // Append all the remaining text to the file.
                 File.AppendAllText(_output, builder.ToString());

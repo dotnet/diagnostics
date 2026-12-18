@@ -223,6 +223,24 @@ namespace DotnetCounters.UnitTests
         }
 
         [Fact]
+        public void EmptyEventsTest()
+        {
+            string fileName = "emptyEventsTest.json";
+            JSONExporter exporter = new(fileName, "myProcess.exe");
+            exporter.Initialize();
+            exporter.Stop();
+
+            Assert.True(File.Exists(fileName));
+            using (StreamReader r = new(fileName))
+            {
+                string json = r.ReadToEnd();
+                JSONCounterTrace counterTrace = JsonConvert.DeserializeObject<JSONCounterTrace>(json);
+                Assert.Equal("myProcess.exe", counterTrace.targetProcess);
+                Assert.Empty(counterTrace.events);
+            }
+        }
+
+        [Fact]
         public void TagsTest()
         {
             string fileName = "TagsTest.json";
