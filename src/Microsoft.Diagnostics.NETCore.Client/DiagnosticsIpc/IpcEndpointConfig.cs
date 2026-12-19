@@ -161,32 +161,30 @@ namespace Microsoft.Diagnostics.NETCore.Client
                 }
             }
 
-            if (Uri.TryCreate(address, UriKind.Absolute, out Uri parsedAddress))
+            if (address.StartsWith(NamedPipeDefaultIPCRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                transportType = TransportType.NamedPipe;
+            }
+            else if (!address.StartsWith("/", StringComparison.Ordinal) &&
+                Uri.TryCreate(address, UriKind.Absolute, out Uri parsedAddress))
             {
                 if (string.Equals(parsedAddress.Scheme, NamedPipeSchema, StringComparison.OrdinalIgnoreCase))
                 {
                     transportType = TransportType.NamedPipe;
-                    address = parsedAddress.AbsolutePath;
+                    address = Uri.UnescapeDataString(parsedAddress.AbsolutePath);
                 }
                 else if (string.Equals(parsedAddress.Scheme, UnixDomainSocketSchema, StringComparison.OrdinalIgnoreCase))
                 {
                     transportType = TransportType.UnixDomainSocket;
-                    address = parsedAddress.AbsolutePath;
+                    address = Uri.UnescapeDataString(parsedAddress.AbsolutePath);
                 }
                 else if (string.Equals(parsedAddress.Scheme, Uri.UriSchemeFile, StringComparison.OrdinalIgnoreCase))
                 {
-                    address = parsedAddress.AbsolutePath;
+                    address = Uri.UnescapeDataString(parsedAddress.AbsolutePath);
                 }
                 else if (!string.IsNullOrEmpty(parsedAddress.Scheme))
                 {
                     throw new FormatException($"{parsedAddress.Scheme} not supported.");
-                }
-            }
-            else
-            {
-                if (address.StartsWith(NamedPipeDefaultIPCRoot, StringComparison.OrdinalIgnoreCase))
-                {
-                    transportType = TransportType.NamedPipe;
                 }
             }
 
