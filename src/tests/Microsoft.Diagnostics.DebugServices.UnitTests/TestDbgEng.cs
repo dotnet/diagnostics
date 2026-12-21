@@ -35,6 +35,9 @@ namespace Microsoft.Diagnostics.DebugServices.UnitTests
             // Create/initialize dbgeng controller
             _controller ??= new DbgEngController(DbgEngPath, DumpFile, SOSPath);
 
+            // The target is created on first use, like an SOS command would
+            HostServices.Instance.FlushCheck();
+
             IContextService contextService = Host.Services.GetService<IContextService>();
             return contextService.GetCurrentTarget();
         }

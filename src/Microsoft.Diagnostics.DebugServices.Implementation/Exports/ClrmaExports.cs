@@ -29,11 +29,14 @@ internal static class ClrmaExports
         *ppClrma = null;
         try
         {
-            IHost? host = HostServices.Instance;
+            HostServices? host = HostServices.Instance;
             if (host is null)
             {
                 return HResult.E_FAIL;
             }
+
+            // !analyze calls this directly rather than through an SOS command, so create the target here.
+            host.FlushCheck();
 
             ClrmaManagedAnalysis instance = new(host);
             *ppClrma = ComInterfaceMarshaller<ICLRManagedAnalysis>.ConvertToUnmanaged(instance);
