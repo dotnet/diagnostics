@@ -52,7 +52,7 @@ namespace Microsoft.Diagnostics.NETCore.Client
             return BasicProcessInfoTestCore(config, useAsync: true, suspend: true);
         }
 
-        [SkippableTheory, MemberData(nameof(Configurations))]
+        [Theory, MemberData(nameof(Configurations))]
         public Task OversizeProcessInfoPayloadIsRejectedTest(TestConfiguration config)
         {
             return OversizeProcessInfoPayloadIsRejectedTestCore(config, useAsync: true);
@@ -81,7 +81,7 @@ namespace Microsoft.Diagnostics.NETCore.Client
             // The behavior under test was added in the .NET 11 runtime.
             if (config.RuntimeFrameworkVersionMajor < 11)
             {
-                throw new SkipTestException("Requires the .NET 11 (or newer) runtime.");
+                Assert.Skip("Requires the .NET 11 (or newer) runtime.");
             }
 
             // The exact command-line length that hits the overflow window depends on the lengths of
