@@ -4,61 +4,60 @@
 using System;
 using System.Text;
 
-namespace Microsoft.Diagnostics.DebugServices
+namespace Microsoft.Diagnostics.DebugServices;
+
+public sealed class CharToLineConverter
 {
-    public sealed class CharToLineConverter
+    private readonly Action<string> m_callback;
+    private readonly StringBuilder m_text = new();
+
+    public CharToLineConverter(Action<string> callback)
     {
-        private readonly Action<string> m_callback;
-        private readonly StringBuilder m_text = new();
+        m_callback = callback;
+    }
 
-        public CharToLineConverter(Action<string> callback)
+    public void Input(byte[] buffer, int offset, int count)
+    {
+        for (int i = 0; i < count; i++)
         {
-            m_callback = callback;
-        }
-
-        public void Input(byte[] buffer, int offset, int count)
-        {
-            for (int i = 0; i < count; i++)
+            char c = (char)buffer[offset + i];
+            if (c == '\r')
             {
-                char c = (char)buffer[offset + i];
-                if (c == '\r')
-                {
-                    continue;
-                }
-                if (c == '\n')
-                {
-                    Flush();
-                }
-                else if (c is '\t' or >= ((char)0x20) and <= ((char)127))
-                {
-                    m_text.Append(c);
-                }
+                continue;
+            }
+            if (c == '\n')
+            {
+                Flush();
+            }
+            else if (c is '\t' or >= ((char)0x20) and <= ((char)127))
+            {
+                m_text.Append(c);
             }
         }
+    }
 
-        public void Input(string text)
+    public void Input(string text)
+    {
+        foreach (char c in text)
         {
-            foreach (char c in text)
+            if (c == '\r')
             {
-                if (c == '\r')
-                {
-                    continue;
-                }
-                if (c == '\n')
-                {
-                    Flush();
-                }
-                else if (c is '\t' or >= ((char)0x20) and <= ((char)127))
-                {
-                    m_text.Append(c);
-                }
+                continue;
+            }
+            if (c == '\n')
+            {
+                Flush();
+            }
+            else if (c is '\t' or >= ((char)0x20) and <= ((char)127))
+            {
+                m_text.Append(c);
             }
         }
+    }
 
-        public void Flush()
-        {
-            m_callback(m_text.ToString());
-            m_text.Clear();
-        }
+    public void Flush()
+    {
+        m_callback(m_text.ToString());
+        m_text.Clear();
     }
 }

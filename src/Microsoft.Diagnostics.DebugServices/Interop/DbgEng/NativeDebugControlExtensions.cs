@@ -14,8 +14,7 @@ public static unsafe class NativeDebugControlExtensions
     public static bool TryDisassemble(this INativeDebugControl control, ulong offset, DEBUG_DISASM flags, [NotNullWhen(true)] out string? disassembly, out ulong endOffset)
     {
         ulong end = offset;
-        disassembly = ReadComUtf8String((count, buffer, needed) =>
-        {
+        disassembly = ReadComUtf8String((count, buffer, needed) => {
             int hr = control.Disassemble(offset, flags, (IntPtr)buffer, count, out uint size, out end);
             *needed = hr >= 0 ? size : 0;
             return hr;

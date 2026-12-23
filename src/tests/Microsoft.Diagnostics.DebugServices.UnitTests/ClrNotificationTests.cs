@@ -8,14 +8,14 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
-using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.ExtensionCommands;
-using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.DebugServices;
-using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
-using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.DebugServices.Interop;
 using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.ExtensionCommands;
+using Microsoft.Diagnostics.Runtime.Utilities;
 using Xunit;
 using DbgEngExceptionRecord = Microsoft.Diagnostics.DebugServices.Interop.DbgEng.EXCEPTION_RECORD64;
 
@@ -209,8 +209,7 @@ public sealed partial class ClrNotificationTests
 
         int flagsCallsDuringCallback = -1;
         int stopCountDuringCallback = -1;
-        SelfRemovingHandler handler = new(() =>
-        {
+        SelfRemovingHandler handler = new(() => {
             int callsBefore = process.SetOtherNotificationFlagsCallCount;
             Assert.True(service.RemoveHandler("oneshot"));
             Assert.False(service.HasHandler("oneshot"));

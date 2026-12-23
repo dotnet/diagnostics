@@ -4,13 +4,13 @@
 #nullable enable
 
 using System;
+using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
-using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
-using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices.Interop;
 using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 

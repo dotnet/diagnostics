@@ -9,323 +9,322 @@ using System.Runtime.InteropServices;
 using System.Security;
 using Microsoft.Diagnostics.Shared;
 
-namespace SOS
+namespace SOS;
+
+/// <summary>
+/// Functions to install and configure SOS from the package containing this code.
+/// </summary>
+public sealed class InstallHelper
 {
     /// <summary>
-    /// Functions to install and configure SOS from the package containing this code.
+    /// Well known location to install SOS. Defaults to $HOME/.dotnet/sos on xplat and %USERPROFILE%/.dotnet/sos on Windows.
     /// </summary>
-    public sealed class InstallHelper
+    public string InstallLocation { get; set; }
+
+    /// <summary>
+    /// On Linux/MacOS, the location of the lldb ".lldbinit" file. Defaults to $HOME/.lldbinit.
+    /// </summary>
+    public string LLDBInitFile { get; set; }
+
+    /// <summary>
+    /// If true, enable the symbol server support when configuring lldb.
+    /// </summary>
+    public bool EnableSymbolServer { get; set; } = true;
+
+    /// <summary>
+    /// The native binaries source path from which SOS is installed. Default is OS/architecture (RID) named directory in the same directory as this assembly.
+    /// </summary>
+    public string SOSNativeSourcePath { get; set; }
+
+    /// <summary>
+    /// Console output delegate
+    /// </summary>
+    private readonly Action<string> m_writeLine;
+
+    /// <summary>
+    /// Create an instance of the installer.
+    /// </summary>
+    /// <param name="writeLine">console output delegate</param>
+    /// <param name="architecture">architecture to install or if null using the current process architecture</param>
+    /// <exception cref="SOSInstallerException">environment variable not found</exception>
+    public InstallHelper(Action<string> writeLine, Architecture? architecture = null)
     {
-        /// <summary>
-        /// Well known location to install SOS. Defaults to $HOME/.dotnet/sos on xplat and %USERPROFILE%/.dotnet/sos on Windows.
-        /// </summary>
-        public string InstallLocation { get; set; }
+        m_writeLine = writeLine;
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-        /// <summary>
-        /// On Linux/MacOS, the location of the lldb ".lldbinit" file. Defaults to $HOME/.lldbinit.
-        /// </summary>
-        public string LLDBInitFile { get; set; }
-
-        /// <summary>
-        /// If true, enable the symbol server support when configuring lldb.
-        /// </summary>
-        public bool EnableSymbolServer { get; set; } = true;
-
-        /// <summary>
-        /// The native binaries source path from which SOS is installed. Default is OS/architecture (RID) named directory in the same directory as this assembly.
-        /// </summary>
-        public string SOSNativeSourcePath { get; set; }
-
-        /// <summary>
-        /// Console output delegate
-        /// </summary>
-        private readonly Action<string> m_writeLine;
-
-        /// <summary>
-        /// Create an instance of the installer.
-        /// </summary>
-        /// <param name="writeLine">console output delegate</param>
-        /// <param name="architecture">architecture to install or if null using the current process architecture</param>
-        /// <exception cref="SOSInstallerException">environment variable not found</exception>
-        public InstallHelper(Action<string> writeLine, Architecture? architecture = null)
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
-            m_writeLine = writeLine;
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            LLDBInitFile = Path.Combine(home, ".lldbinit");
+        }
+        InstallLocation = Path.GetFullPath(Path.Combine(home, ".dotnet", "sos"));
 
-            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                LLDBInitFile = Path.Combine(home, ".lldbinit");
-            }
-            InstallLocation = Path.GetFullPath(Path.Combine(home, ".dotnet", "sos"));
+        SOSNativeSourcePath = SOSPackageLayout.GetNativeBinariesDirectory(architecture);
+    }
 
-            SOSNativeSourcePath = SOSPackageLayout.GetNativeBinariesDirectory(architecture);
+    /// <summary>
+    /// Install SOS to well known location (InstallLocation).
+    /// </summary>
+    /// <exception cref="SOSInstallerException">various</exception>
+    public void Install()
+    {
+        WriteLine("Installing SOS to {0}", InstallLocation);
+
+        if (string.IsNullOrEmpty(SOSNativeSourcePath))
+        {
+            throw new SOSInstallerException("SOS source path not valid");
+        }
+        if (!Directory.Exists(SOSNativeSourcePath))
+        {
+            throw new SOSInstallerException($"Operating system or architecture not supported: installing from {SOSNativeSourcePath}");
+        }
+        if (string.IsNullOrEmpty(InstallLocation))
+        {
+            throw new SOSInstallerException($"Installation path {InstallLocation} not valid");
         }
 
-        /// <summary>
-        /// Install SOS to well known location (InstallLocation).
-        /// </summary>
-        /// <exception cref="SOSInstallerException">various</exception>
-        public void Install()
+        // Rename any existing installation
+        string previousInstall = null;
+        if (Directory.Exists(InstallLocation))
         {
-            WriteLine("Installing SOS to {0}", InstallLocation);
-
-            if (string.IsNullOrEmpty(SOSNativeSourcePath))
-            {
-                throw new SOSInstallerException("SOS source path not valid");
-            }
-            if (!Directory.Exists(SOSNativeSourcePath))
-            {
-                throw new SOSInstallerException($"Operating system or architecture not supported: installing from {SOSNativeSourcePath}");
-            }
-            if (string.IsNullOrEmpty(InstallLocation))
-            {
-                throw new SOSInstallerException($"Installation path {InstallLocation} not valid");
-            }
-
-            // Rename any existing installation
-            string previousInstall = null;
-            if (Directory.Exists(InstallLocation))
-            {
-                WriteLine("Installing over existing installation...");
-                previousInstall = Path.Combine(Path.GetDirectoryName(InstallLocation), Path.GetRandomFileName());
-                RetryOperation($"Installation path '{InstallLocation}' not valid", () => Directory.Move(InstallLocation, previousInstall));
-            }
-
-            bool installSuccess = false;
-            try
-            {
-                // Create the installation directory
-                WriteLine("Creating installation directory...");
-                RetryOperation($"Installation path '{InstallLocation}' not valid", () => Directory.CreateDirectory(InstallLocation));
-
-                // Copy native SOS files
-                WriteLine($"Copying files from {SOSNativeSourcePath}");
-                RetryOperation("Problem installing native SOS binaries", () => CopyFiles(SOSNativeSourcePath, InstallLocation));
-
-                // Configure lldb
-                if (LLDBInitFile != null)
-                {
-                    Configure();
-                }
-                else
-                {
-                    WriteLine($"Execute '.load {InstallLocation}\\sos.dll' to load SOS in your Windows debugger.");
-                }
-
-                // If we get here without an exception, success!
-                installSuccess = true;
-            }
-            finally
-            {
-                if (previousInstall != null)
-                {
-                    WriteLine("Cleaning up...");
-                    if (installSuccess)
-                    {
-                        // Delete the previous installation if the install was successful
-                        RetryOperation(null, () => Directory.Delete(previousInstall, recursive: true));
-                    }
-                    else
-                    {
-                        // Delete partial installation
-                        RetryOperation(null, () => Directory.Delete(InstallLocation, recursive: true));
-
-                        // Restore previous install
-                        WriteLine("Restoring previous installation...");
-                        RetryOperation(null, () => Directory.Move(previousInstall, InstallLocation));
-                    }
-                }
-            }
-
-            Debug.Assert(installSuccess);
-            WriteLine("SOS install succeeded");
+            WriteLine("Installing over existing installation...");
+            previousInstall = Path.Combine(Path.GetDirectoryName(InstallLocation), Path.GetRandomFileName());
+            RetryOperation($"Installation path '{InstallLocation}' not valid", () => Directory.Move(InstallLocation, previousInstall));
         }
 
-        /// <summary>
-        /// Uninstalls and removes the SOS configuration.
-        /// </summary>
-        /// <exception cref="SOSInstallerException">various</exception>
-        public void Uninstall()
+        bool installSuccess = false;
+        try
         {
-            WriteLine("Uninstalling SOS from {0}", InstallLocation);
-            if (!string.IsNullOrEmpty(LLDBInitFile))
+            // Create the installation directory
+            WriteLine("Creating installation directory...");
+            RetryOperation($"Installation path '{InstallLocation}' not valid", () => Directory.CreateDirectory(InstallLocation));
+
+            // Copy native SOS files
+            WriteLine($"Copying files from {SOSNativeSourcePath}");
+            RetryOperation("Problem installing native SOS binaries", () => CopyFiles(SOSNativeSourcePath, InstallLocation));
+
+            // Configure lldb
+            if (LLDBInitFile != null)
             {
-                Configure(remove: true);
-            }
-            if (Directory.Exists(InstallLocation))
-            {
-                RetryOperation("Problem uninstalling SOS", () => Directory.Delete(InstallLocation, recursive: true));
-                WriteLine("SOS uninstall succeeded");
+                Configure();
             }
             else
             {
-                WriteLine("SOS not installed");
+                WriteLine($"Execute '.load {InstallLocation}\\sos.dll' to load SOS in your Windows debugger.");
             }
+
+            // If we get here without an exception, success!
+            installSuccess = true;
         }
-
-        private const string InitFileStart = "#START - ADDED BY SOS INSTALLER";
-        private const string InitFileEnd = "#END - ADDED BY SOS INSTALLER";
-
-        /// <summary>
-        /// Configure lldb to load SOS.
-        /// </summary>
-        /// <param name="remove">if true, remove the configuration from the init file</param>
-        /// <exception cref="SOSInstallerException"></exception>
-        public void Configure(bool remove = false)
+        finally
         {
-            if (string.IsNullOrEmpty(LLDBInitFile))
+            if (previousInstall != null)
             {
-                throw new SOSInstallerException("No lldb configuration file path");
-            }
-            bool changed = false;
-            bool existing = false;
-
-            // Remove the start/end marker from an existing .lldbinit file
-            List<string> lines = new();
-            if (File.Exists(LLDBInitFile))
-            {
-                existing = true;
-
-                bool markerFound = false;
-                string[] contents = null;
-                RetryOperation($"Problem reading lldb init file {LLDBInitFile}", () => contents = File.ReadAllLines(LLDBInitFile));
-
-                foreach (string line in contents)
+                WriteLine("Cleaning up...");
+                if (installSuccess)
                 {
-                    if (line.Contains(InitFileEnd))
-                    {
-                        markerFound = false;
-                        changed = true;
-                        continue;
-                    }
-                    if (!markerFound)
-                    {
-                        if (line.Contains(InitFileStart))
-                        {
-                            markerFound = true;
-                            changed = true;
-                            continue;
-                        }
-                        lines.Add(line);
-                    }
-                }
-
-                if (markerFound)
-                {
-                    throw new SOSInstallerException(".lldbinit file end marker not found");
-                }
-            }
-
-            // If configure (not remove), add the plugin load, etc. configuration between the start/end markers.
-            if (!remove)
-            {
-                lines.Add(InitFileStart);
-                string plugin = Path.Combine(InstallLocation, "libsosplugin");
-                string extension = RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? ".dylib" : ".so";
-                lines.Add($"plugin load {plugin}{extension}");
-
-                if (EnableSymbolServer)
-                {
-                    lines.Add(string.Format("setsymbolserver -ms"));
-                }
-                lines.Add(InitFileEnd);
-                changed = true;
-            }
-
-            // If there is anything to write, write the lldb init file
-            if (changed)
-            {
-                if (remove)
-                {
-                    WriteLine("Reverting {0} file - LLDB will no longer load SOS at startup", LLDBInitFile);
+                    // Delete the previous installation if the install was successful
+                    RetryOperation(null, () => Directory.Delete(previousInstall, recursive: true));
                 }
                 else
                 {
-                    WriteLine("{0} {1} file - LLDB will load SOS automatically at startup", existing ? "Updating existing" : "Creating new", LLDBInitFile);
+                    // Delete partial installation
+                    RetryOperation(null, () => Directory.Delete(InstallLocation, recursive: true));
+
+                    // Restore previous install
+                    WriteLine("Restoring previous installation...");
+                    RetryOperation(null, () => Directory.Move(previousInstall, InstallLocation));
                 }
-                RetryOperation($"Problem writing lldb init file {LLDBInitFile}", () => File.WriteAllLines(LLDBInitFile, lines.ToArray()));
             }
         }
 
-        /// <summary>
-        /// Retries any IO operation failures.
-        /// </summary>
-        /// <param name="errorMessage">text message or null (don't throw exception)</param>
-        /// <param name="operation">callback</param>
-        /// <exception cref="SOSInstallerException">errorMessage</exception>
-        private static void RetryOperation(string errorMessage, Action operation)
+        Debug.Assert(installSuccess);
+        WriteLine("SOS install succeeded");
+    }
+
+    /// <summary>
+    /// Uninstalls and removes the SOS configuration.
+    /// </summary>
+    /// <exception cref="SOSInstallerException">various</exception>
+    public void Uninstall()
+    {
+        WriteLine("Uninstalling SOS from {0}", InstallLocation);
+        if (!string.IsNullOrEmpty(LLDBInitFile))
         {
-            Exception lastfailure = null;
+            Configure(remove: true);
+        }
+        if (Directory.Exists(InstallLocation))
+        {
+            RetryOperation("Problem uninstalling SOS", () => Directory.Delete(InstallLocation, recursive: true));
+            WriteLine("SOS uninstall succeeded");
+        }
+        else
+        {
+            WriteLine("SOS not installed");
+        }
+    }
 
-            for (int retry = 0; retry < 5; retry++)
+    private const string InitFileStart = "#START - ADDED BY SOS INSTALLER";
+    private const string InitFileEnd = "#END - ADDED BY SOS INSTALLER";
+
+    /// <summary>
+    /// Configure lldb to load SOS.
+    /// </summary>
+    /// <param name="remove">if true, remove the configuration from the init file</param>
+    /// <exception cref="SOSInstallerException"></exception>
+    public void Configure(bool remove = false)
+    {
+        if (string.IsNullOrEmpty(LLDBInitFile))
+        {
+            throw new SOSInstallerException("No lldb configuration file path");
+        }
+        bool changed = false;
+        bool existing = false;
+
+        // Remove the start/end marker from an existing .lldbinit file
+        List<string> lines = new();
+        if (File.Exists(LLDBInitFile))
+        {
+            existing = true;
+
+            bool markerFound = false;
+            string[] contents = null;
+            RetryOperation($"Problem reading lldb init file {LLDBInitFile}", () => contents = File.ReadAllLines(LLDBInitFile));
+
+            foreach (string line in contents)
             {
-                try
+                if (line.Contains(InitFileEnd))
                 {
-                    operation();
-                    return;
+                    markerFound = false;
+                    changed = true;
+                    continue;
                 }
-                catch (Exception ex) when (ex is IOException)
+                if (!markerFound)
                 {
-                    // Retry possible recoverable exception
-                    lastfailure = ex;
-
-                    // Sleep to allow any temporary error condition to clear up
-                    System.Threading.Thread.Sleep(1000);
-                }
-                catch (Exception ex) when (ex is ArgumentException or UnauthorizedAccessException or SecurityException)
-                {
-                    if (errorMessage == null)
+                    if (line.Contains(InitFileStart))
                     {
-                        return;
+                        markerFound = true;
+                        changed = true;
+                        continue;
                     }
-                    throw new SOSInstallerException($"{errorMessage}: {ex.Message}", ex);
+                    lines.Add(line);
                 }
             }
 
-            if (lastfailure != null)
+            if (markerFound)
+            {
+                throw new SOSInstallerException(".lldbinit file end marker not found");
+            }
+        }
+
+        // If configure (not remove), add the plugin load, etc. configuration between the start/end markers.
+        if (!remove)
+        {
+            lines.Add(InitFileStart);
+            string plugin = Path.Combine(InstallLocation, "libsosplugin");
+            string extension = RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? ".dylib" : ".so";
+            lines.Add($"plugin load {plugin}{extension}");
+
+            if (EnableSymbolServer)
+            {
+                lines.Add(string.Format("setsymbolserver -ms"));
+            }
+            lines.Add(InitFileEnd);
+            changed = true;
+        }
+
+        // If there is anything to write, write the lldb init file
+        if (changed)
+        {
+            if (remove)
+            {
+                WriteLine("Reverting {0} file - LLDB will no longer load SOS at startup", LLDBInitFile);
+            }
+            else
+            {
+                WriteLine("{0} {1} file - LLDB will load SOS automatically at startup", existing ? "Updating existing" : "Creating new", LLDBInitFile);
+            }
+            RetryOperation($"Problem writing lldb init file {LLDBInitFile}", () => File.WriteAllLines(LLDBInitFile, lines.ToArray()));
+        }
+    }
+
+    /// <summary>
+    /// Retries any IO operation failures.
+    /// </summary>
+    /// <param name="errorMessage">text message or null (don't throw exception)</param>
+    /// <param name="operation">callback</param>
+    /// <exception cref="SOSInstallerException">errorMessage</exception>
+    private static void RetryOperation(string errorMessage, Action operation)
+    {
+        Exception lastfailure = null;
+
+        for (int retry = 0; retry < 5; retry++)
+        {
+            try
+            {
+                operation();
+                return;
+            }
+            catch (Exception ex) when (ex is IOException)
+            {
+                // Retry possible recoverable exception
+                lastfailure = ex;
+
+                // Sleep to allow any temporary error condition to clear up
+                System.Threading.Thread.Sleep(1000);
+            }
+            catch (Exception ex) when (ex is ArgumentException or UnauthorizedAccessException or SecurityException)
             {
                 if (errorMessage == null)
                 {
                     return;
                 }
-                throw new SOSInstallerException($"{errorMessage}: {lastfailure.Message}", lastfailure);
+                throw new SOSInstallerException($"{errorMessage}: {ex.Message}", ex);
             }
         }
 
-        private static void CopyFiles(string sourcePath, string destinationPath)
+        if (lastfailure != null)
         {
-            foreach (string path in Directory.EnumerateDirectories(sourcePath))
+            if (errorMessage == null)
             {
-                string directory = Path.Combine(destinationPath, Path.GetFileName(path));
-                Directory.CreateDirectory(directory);
-                CopyFiles(path, directory);
+                return;
             }
-            foreach (string file in Directory.EnumerateFiles(sourcePath))
-            {
-                string destinationFile = Path.Combine(destinationPath, Path.GetFileName(file));
-                File.Copy(file, destinationFile, overwrite: true);
-            }
-        }
-
-        private void WriteLine(string format, params object[] args)
-        {
-            m_writeLine?.Invoke(string.Format(format, args));
+            throw new SOSInstallerException($"{errorMessage}: {lastfailure.Message}", lastfailure);
         }
     }
 
-    /// <summary>
-    /// SOS installer error
-    /// </summary>
-    public class SOSInstallerException : Exception
+    private static void CopyFiles(string sourcePath, string destinationPath)
     {
-        public SOSInstallerException(string message)
-            : base(message)
+        foreach (string path in Directory.EnumerateDirectories(sourcePath))
         {
+            string directory = Path.Combine(destinationPath, Path.GetFileName(path));
+            Directory.CreateDirectory(directory);
+            CopyFiles(path, directory);
         }
+        foreach (string file in Directory.EnumerateFiles(sourcePath))
+        {
+            string destinationFile = Path.Combine(destinationPath, Path.GetFileName(file));
+            File.Copy(file, destinationFile, overwrite: true);
+        }
+    }
 
-        public SOSInstallerException(string message, Exception inner)
-            : base(message, inner)
-        {
-        }
+    private void WriteLine(string format, params object[] args)
+    {
+        m_writeLine?.Invoke(string.Format(format, args));
+    }
+}
+
+/// <summary>
+/// SOS installer error
+/// </summary>
+public class SOSInstallerException : Exception
+{
+    public SOSInstallerException(string message)
+        : base(message)
+    {
+    }
+
+    public SOSInstallerException(string message, Exception inner)
+        : base(message, inner)
+    {
     }
 }

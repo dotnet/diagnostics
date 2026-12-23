@@ -5,74 +5,73 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Microsoft.Diagnostics.TestHelpers
-{
-    public static partial class AssertX
-    {
-        public static void DirectoryExists(string dirDescriptiveName, string dirPath, ITestOutputHelper output)
-        {
-            if (!Directory.Exists(dirPath))
-            {
-                string errorMessage = "Expected " + dirDescriptiveName + " to exist: " + dirPath;
-                output.WriteLine(errorMessage);
-                try
-                {
-                    string parentDir = dirPath;
-                    while (true)
-                    {
-                        if (Directory.Exists(Path.GetDirectoryName(parentDir)))
-                        {
-                            output.WriteLine("First parent directory that exists: " + Path.GetDirectoryName(parentDir));
-                            break;
-                        }
-                        if (Path.GetDirectoryName(parentDir) == parentDir)
-                        {
-                            output.WriteLine("Also unable to find any parent directory that exists");
-                            break;
-                        }
-                        parentDir = Path.GetDirectoryName(parentDir);
-                    }
-                }
-                catch (Exception e)
-                {
-                    output.WriteLine("Additional error while trying to diagnose missing directory:");
-                    output.WriteLine(e.GetType() + ": " + e.Message);
-                }
-                throw new DirectoryNotFoundException(errorMessage);
-            }
-        }
+namespace Microsoft.Diagnostics.TestHelpers;
 
-        public static void FileExists(string fileDescriptiveName, string filePath, ITestOutputHelper output)
+public static partial class AssertX
+{
+    public static void DirectoryExists(string dirDescriptiveName, string dirPath, ITestOutputHelper output)
+    {
+        if (!Directory.Exists(dirPath))
         {
-            if (!File.Exists(filePath))
+            string errorMessage = "Expected " + dirDescriptiveName + " to exist: " + dirPath;
+            output.WriteLine(errorMessage);
+            try
             {
-                string errorMessage = "Expected " + fileDescriptiveName + " to exist: " + filePath;
-                output.WriteLine(errorMessage);
-                try
+                string parentDir = dirPath;
+                while (true)
                 {
-                    string parentDir = filePath;
-                    while (true)
+                    if (Directory.Exists(Path.GetDirectoryName(parentDir)))
                     {
-                        if (Directory.Exists(Path.GetDirectoryName(parentDir)))
-                        {
-                            output.WriteLine("First parent directory that exists: " + Path.GetDirectoryName(parentDir));
-                            break;
-                        }
-                        if (Path.GetDirectoryName(parentDir) == parentDir)
-                        {
-                            output.WriteLine("Also unable to find any parent directory that exists");
-                            break;
-                        }
-                        parentDir = Path.GetDirectoryName(parentDir);
+                        output.WriteLine("First parent directory that exists: " + Path.GetDirectoryName(parentDir));
+                        break;
                     }
+                    if (Path.GetDirectoryName(parentDir) == parentDir)
+                    {
+                        output.WriteLine("Also unable to find any parent directory that exists");
+                        break;
+                    }
+                    parentDir = Path.GetDirectoryName(parentDir);
                 }
-                catch (Exception e)
-                {
-                    output.WriteLine("Additional error while trying to diagnose missing file:");
-                    output.WriteLine(e.GetType() + ": " + e.Message);
-                }
-                throw new FileNotFoundException(errorMessage);
             }
+            catch (Exception e)
+            {
+                output.WriteLine("Additional error while trying to diagnose missing directory:");
+                output.WriteLine(e.GetType() + ": " + e.Message);
+            }
+            throw new DirectoryNotFoundException(errorMessage);
+        }
+    }
+
+    public static void FileExists(string fileDescriptiveName, string filePath, ITestOutputHelper output)
+    {
+        if (!File.Exists(filePath))
+        {
+            string errorMessage = "Expected " + fileDescriptiveName + " to exist: " + filePath;
+            output.WriteLine(errorMessage);
+            try
+            {
+                string parentDir = filePath;
+                while (true)
+                {
+                    if (Directory.Exists(Path.GetDirectoryName(parentDir)))
+                    {
+                        output.WriteLine("First parent directory that exists: " + Path.GetDirectoryName(parentDir));
+                        break;
+                    }
+                    if (Path.GetDirectoryName(parentDir) == parentDir)
+                    {
+                        output.WriteLine("Also unable to find any parent directory that exists");
+                        break;
+                    }
+                    parentDir = Path.GetDirectoryName(parentDir);
+                }
+            }
+            catch (Exception e)
+            {
+                output.WriteLine("Additional error while trying to diagnose missing file:");
+                output.WriteLine(e.GetType() + ": " + e.Message);
+            }
+            throw new FileNotFoundException(errorMessage);
         }
     }
 }

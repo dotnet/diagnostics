@@ -8,11 +8,11 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 using Microsoft.Diagnostics.DebugServices;
-using Microsoft.FileFormats;
-using Microsoft.FileFormats.PE;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.FileFormats;
+using Microsoft.FileFormats.PE;
 
 namespace Microsoft.Diagnostics.ExtensionCommands;
 

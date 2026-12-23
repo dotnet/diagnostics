@@ -6,76 +6,76 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Microsoft.SymbolStore.SymbolStores
+namespace Microsoft.SymbolStore.SymbolStores;
+
+public sealed class CacheSymbolStore : SymbolStore
 {
-    public sealed class CacheSymbolStore : SymbolStore
+    public string CacheDirectory { get; }
+
+    public CacheSymbolStore(ITracer tracer, SymbolStore backingStore, string cacheDirectory)
+        : base(tracer, backingStore)
     {
-        public string CacheDirectory { get; }
+        CacheDirectory = cacheDirectory ?? throw new ArgumentNullException(nameof(cacheDirectory));
+    }
 
-        public CacheSymbolStore(ITracer tracer, SymbolStore backingStore, string cacheDirectory)
-            : base(tracer, backingStore)
+    protected override Task<SymbolStoreFile> GetFileInner(SymbolStoreKey key, CancellationToken token)
+    {
+        SymbolStoreFile result = null;
+        string cacheFile = GetCacheFilePath(key);
+        if (File.Exists(cacheFile))
         {
-            CacheDirectory = cacheDirectory ?? throw new ArgumentNullException(nameof(cacheDirectory));
+            Stream fileStream = File.OpenRead(cacheFile);
+            result = new SymbolStoreFile(fileStream, cacheFile);
         }
+        return Task.FromResult(result);
+    }
 
-        protected override Task<SymbolStoreFile> GetFileInner(SymbolStoreKey key, CancellationToken token)
+    protected override async Task WriteFileInner(SymbolStoreKey key, SymbolStoreFile file)
+    {
+        string cacheFile = GetCacheFilePath(key);
+        if (cacheFile != null && !File.Exists(cacheFile))
         {
-            SymbolStoreFile result = null;
-            string cacheFile = GetCacheFilePath(key);
-            if (File.Exists(cacheFile))
+            try
             {
-                Stream fileStream = File.OpenRead(cacheFile);
-                result = new SymbolStoreFile(fileStream, cacheFile);
-            }
-            return Task.FromResult(result);
-        }
-
-        protected override async Task WriteFileInner(SymbolStoreKey key, SymbolStoreFile file)
-        {
-            string cacheFile = GetCacheFilePath(key);
-            if (cacheFile != null && !File.Exists(cacheFile))
-            {
-                try
+                Directory.CreateDirectory(Path.GetDirectoryName(cacheFile));
+                using (Stream destinationStream = File.OpenWrite(cacheFile))
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(cacheFile));
-                    using (Stream destinationStream = File.OpenWrite(cacheFile))
-                    {
-                        await file.Stream.CopyToAsync(destinationStream).ConfigureAwait(false);
-                        Tracer.Verbose("Cached: {0}", cacheFile);
-                    }
-                }
-                catch (Exception ex) when (ex is ArgumentException || ex is UnauthorizedAccessException || ex is IOException)
-                {
+                    await file.Stream.CopyToAsync(destinationStream).ConfigureAwait(false);
+                    Tracer.Verbose("Cached: {0}", cacheFile);
                 }
             }
-        }
-
-        private string GetCacheFilePath(SymbolStoreKey key)
-        {
-            if (SymbolStoreKey.IsKeyValid(key.Index)) {
-                return Path.Combine(CacheDirectory, key.Index);
-            }
-            Tracer.Error("CacheSymbolStore: invalid key index {0}", key.Index);
-            return null;
-        }
-
-        public override bool Equals(object obj)
-        {
-            if (obj is CacheSymbolStore store)
+            catch (Exception ex) when (ex is ArgumentException || ex is UnauthorizedAccessException || ex is IOException)
             {
-                return IsPathEqual(CacheDirectory, store.CacheDirectory);
             }
-            return false;
         }
+    }
 
-        public override int GetHashCode()
+    private string GetCacheFilePath(SymbolStoreKey key)
+    {
+        if (SymbolStoreKey.IsKeyValid(key.Index))
         {
-            return HashPath(CacheDirectory);
+            return Path.Combine(CacheDirectory, key.Index);
         }
+        Tracer.Error("CacheSymbolStore: invalid key index {0}", key.Index);
+        return null;
+    }
 
-        public override string ToString()
+    public override bool Equals(object obj)
+    {
+        if (obj is CacheSymbolStore store)
         {
-            return $"Cache: {CacheDirectory}";
+            return IsPathEqual(CacheDirectory, store.CacheDirectory);
         }
+        return false;
+    }
+
+    public override int GetHashCode()
+    {
+        return HashPath(CacheDirectory);
+    }
+
+    public override string ToString()
+    {
+        return $"Cache: {CacheDirectory}";
     }
 }

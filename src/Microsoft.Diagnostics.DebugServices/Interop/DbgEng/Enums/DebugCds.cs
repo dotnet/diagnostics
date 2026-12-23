@@ -3,14 +3,13 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng
+namespace Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+
+[Flags]
+public enum DEBUG_CDS : uint
 {
-    [Flags]
-    public enum DEBUG_CDS : uint
-    {
-        ALL = 0xffffffff,
-        REGISTERS = 1,
-        DATA = 2,
-        REFRESH = 4 // Inform the GUI clients to refresh debugger windows.
-    }
+    ALL = 0xffffffff,
+    REGISTERS = 1,
+    DATA = 2,
+    REFRESH = 4 // Inform the GUI clients to refresh debugger windows.
 }

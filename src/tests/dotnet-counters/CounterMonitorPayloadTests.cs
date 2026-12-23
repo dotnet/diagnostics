@@ -13,8 +13,8 @@ using CommonTestRunner;
 using Microsoft.Diagnostics.TestHelpers;
 using Microsoft.Diagnostics.Tools.Counters;
 using Xunit;
-using TestRunner = Microsoft.Diagnostics.CommonTestRunner.TestRunner;
 using Constants = DotnetCounters.UnitTests.TestConstants;
+using TestRunner = Microsoft.Diagnostics.CommonTestRunner.TestRunner;
 
 namespace DotnetCounters.UnitTests
 {
@@ -126,8 +126,7 @@ namespace DotnetCounters.UnitTests
         {
             string path = Path.ChangeExtension(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()), "json");
 
-            Func<List<MetricComponents>> createMetricComponents = () =>
-            {
+            Func<List<MetricComponents>> createMetricComponents = () => {
                 using FileStream metricsFile = File.OpenRead(path);
                 JSONCounterTrace trace = JsonSerializer.Deserialize<JSONCounterTrace>(metricsFile, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
@@ -147,8 +146,7 @@ namespace DotnetCounters.UnitTests
         {
             string path = Path.ChangeExtension(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()), "csv");
 
-            Func<List<MetricComponents>> createMetricComponents = () =>
-            {
+            Func<List<MetricComponents>> createMetricComponents = () => {
                 List<string> lines = File.ReadLines(path).ToList();
                 CSVExporterTests.ValidateHeaderTokens(lines[0]);
                 lines.RemoveAt(0); // Trim the header

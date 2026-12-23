@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <TargetFramework Condition="'$(BuildProjectFramework)' != ''">$(BuildProjectFramework)</TargetFramework>
+    <TargetFrameworks Condition="'$(BuildProjectFramework)' == ''">$(SupportedSubProcessTargetFrameworks)</TargetFrameworks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\SosHarnessScenarios\TestHarness.cs" Link="TestHarness.cs" />
+    <Compile Remove="DesktopTestApp\**\*.cs" />
+  </ItemGroup>
+
+  <Target Name="BuildDesktopTestAssembly"
+          BeforeTargets="DispatchToInnerBuilds;BeforeBuild"
+          Condition="'$(OS)' == 'Windows_NT' and ('$(TargetFramework)' == '' or '$(BuildProjectFramework)' != '')"
+          Inputs="DesktopTestApp\DesktopTestApp.csproj;
+                  DesktopTestApp\TestClass.cs"
+          Outputs="$(ArtifactsBinDir)DualRuntimesDesktopTestApp\$(Configuration)\net462\DesktopTestApp.dll;
+                   $(ArtifactsBinDir)DualRuntimesDesktopTestApp\$(Configuration)\net462\DesktopTestApp.pdb">
+    <MSBuild Projects="DesktopTestApp\DesktopTestApp.csproj"
+             Targets="Restore;Build"
+             Properties="Configuration=$(Configuration);TargetRid=$(TargetRid);TargetArch=$(TargetArch);BaseOutputPath=$(ArtifactsBinDir)DualRuntimesDesktopTestApp/;BaseIntermediateOutputPath=$(ArtifactsObjDir)DualRuntimesDesktopTestApp/" />
+  </Target>
+
+  <Target Name="InstallDualRuntimeDependencies"
+          AfterTargets="Build"
+          Condition="'$(OS)' == 'Windows_NT' and '$(TargetFramework)' != ''">
+    <ItemGroup>
+      <DualRuntimeDependency Include="$(ArtifactsBinNativeDir)DesktopClrHost.dll" />
+      <DualRuntimeDependency Include="$(ArtifactsBinNativeDir)PDB\DesktopClrHost.pdb" />
+      <DualRuntimeDependency Include="$(ArtifactsBinDir)DualRuntimesDesktopTestApp\$(Configuration)\net462\DesktopTestApp.dll" />
+      <DualRuntimeDependency Include="$(ArtifactsBinDir)DualRuntimesDesktopTestApp\$(Configuration)\net462\DesktopTestApp.pdb" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(DualRuntimeDependency.Identity)')"
+           Text="Required dual-runtime test dependency '%(DualRuntimeDependency.Identity)' was not found." />
+    <Copy SourceFiles="@(DualRuntimeDependency)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
+    <Touch Files="$(TargetDir)$(TargetName).exe" AlwaysCreate="true" />
+  </Target>
+</Project>

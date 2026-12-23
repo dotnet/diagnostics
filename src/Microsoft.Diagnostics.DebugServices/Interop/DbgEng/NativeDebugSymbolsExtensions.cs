@@ -13,8 +13,7 @@ public static unsafe class NativeDebugSymbolsExtensions
     public static bool TryGetNameByOffset(this INativeDebugSymbols symbols, ulong offset, [NotNullWhen(true)] out string? name, out ulong displacement)
     {
         ulong disp = 0;
-        name = ReadComUtf8String((count, buffer, needed) =>
-        {
+        name = ReadComUtf8String((count, buffer, needed) => {
             int hr = symbols.GetNameByOffset(offset, buffer, count, out uint size, out disp);
             *needed = hr >= 0 ? size : 0;
             return hr;
@@ -35,8 +34,7 @@ public static unsafe class NativeDebugSymbolsExtensions
 
     public static bool TryGetModuleNameWide(this INativeDebugSymbols3 symbols, DEBUG_MODNAME which, uint index, ulong baseAddress, [NotNullWhen(true)] out string? name)
     {
-        name = ReadComString((count, buffer, needed) =>
-        {
+        name = ReadComString((count, buffer, needed) => {
             uint size = 0;
             int hr = symbols.GetModuleNameStringWide(which, index, baseAddress, buffer, count, &size);
             *needed = hr >= 0 ? size : 0;
@@ -47,8 +45,7 @@ public static unsafe class NativeDebugSymbolsExtensions
 
     public static bool TryGetModuleName(this INativeDebugSymbols symbols, uint index, ulong baseAddress, [NotNullWhen(true)] out string? name)
     {
-        name = ReadComUtf8String((count, buffer, needed) =>
-        {
+        name = ReadComUtf8String((count, buffer, needed) => {
             uint size = 0;
             int hr = symbols.GetModuleNames(index, baseAddress, null, 0, null, buffer, count, &size, null, 0, null);
             *needed = hr >= 0 ? size : 0;

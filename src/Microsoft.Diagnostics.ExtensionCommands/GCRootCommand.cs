@@ -2,124 +2,123 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using System.Collections.Generic;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.ExtensionCommands.Output;
 using Microsoft.Diagnostics.Runtime;
 using static Microsoft.Diagnostics.ExtensionCommands.Output.ColumnKind;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = "gcroot", Aliases = new[] { "GCRoot" }, Help = "Displays info about references (or roots) to an object at the specified address.")]
+public class GCRootCommand : ClrRuntimeCommandBase
 {
-    [Command(Name = "gcroot", Aliases = new[] { "GCRoot" }, Help = "Displays info about references (or roots) to an object at the specified address.")]
-    public class GCRootCommand : ClrRuntimeCommandBase
+    public GCRootCommand(IServiceProvider services, IMemoryService memory, RootCacheService rootCache, StaticVariableService staticVariables,
+        ManagedFileLineService fileLineService)
+        : base(services)
     {
-        public GCRootCommand(IServiceProvider services, IMemoryService memory, RootCacheService rootCache, StaticVariableService staticVariables,
-            ManagedFileLineService fileLineService)
-            : base(services)
+        Memory = memory;
+        RootCache = rootCache;
+        StaticVariables = staticVariables;
+        FileLineService = fileLineService;
+    }
+
+    private StringBuilder _lineBuilder = new(64);
+    private ClrRoot _lastRoot;
+
+    public IMemoryService Memory { get; }
+
+    public RootCacheService RootCache { get; }
+
+    public StaticVariableService StaticVariables { get; }
+
+    public ManagedFileLineService FileLineService { get; }
+
+    [Option<int?>(Name = "-gcgen", Help = "Implementation helper for !findroots.")]
+    public int? AsGCGeneration { get; set; }
+
+    [Option<bool>(Name = "-nostacks", Help = "Do not use stack roots.")]
+    public bool NoStacks { get; set; }
+
+    [Argument<string>(Name = "target")]
+    public string TargetAddress { get; set; }
+
+    [Option<int?>(Name = "-limit", Help = "Limits the amount of roots to find")]
+    public int? Limit { get; set; }
+
+    public override void Invoke()
+    {
+        if (!TryParseAddress(TargetAddress, out ulong address))
         {
-            Memory = memory;
-            RootCache = rootCache;
-            StaticVariables = staticVariables;
-            FileLineService = fileLineService;
+            throw new ArgumentException($"Could not parse target object address: {TargetAddress:x}");
         }
 
-        private StringBuilder _lineBuilder = new(64);
-        private ClrRoot _lastRoot;
-
-        public IMemoryService Memory { get; }
-
-        public RootCacheService RootCache { get; }
-
-        public StaticVariableService StaticVariables { get; }
-
-        public ManagedFileLineService FileLineService { get; }
-
-        [Option<int?>(Name = "-gcgen", Help = "Implementation helper for !findroots.")]
-        public int? AsGCGeneration { get; set; }
-
-        [Option<bool>(Name="-nostacks", Help ="Do not use stack roots.")]
-        public bool NoStacks { get; set; }
-
-        [Argument<string>(Name = "target")]
-        public string TargetAddress { get; set; }
-
-        [Option<int?>(Name = "-limit", Help = "Limits the amount of roots to find")]
-        public int? Limit { get; set; }
-
-        public override void Invoke()
+        ClrObject obj = Runtime.Heap.GetObject(address);
+        if (!obj.IsValid)
         {
-            if (!TryParseAddress(TargetAddress, out ulong address))
+            Console.WriteWarning($"Warning: {address:x} is not a valid object");
+        }
+
+        GCRoot gcroot = new(Runtime.Heap, (found) => {
+            Console.CancellationToken.ThrowIfCancellationRequested();
+            return found == address;
+        });
+
+        int count;
+        int limit = Limit ?? int.MaxValue;
+
+        if (AsGCGeneration.HasValue)
+        {
+            int gen = AsGCGeneration.Value;
+
+            ClrSegment seg = Runtime.Heap.GetSegmentByAddress(address);
+            if (seg is null)
             {
-                throw new ArgumentException($"Could not parse target object address: {TargetAddress:x}");
+                throw new DiagnosticsException($"Address {address:x} is not in the managed heap.");
             }
 
-            ClrObject obj = Runtime.Heap.GetObject(address);
-            if (!obj.IsValid)
+            Generation objectGen = seg.GetGeneration(address);
+            if (gen < (int)objectGen)
             {
-                Console.WriteWarning($"Warning: {address:x} is not a valid object");
+                Console.WriteLine($"Object {address:x} will survive this collection:");
+                Console.WriteLine($"    gen({address:x}) = {objectGen} > {gen} = condemned generation.");
+                return;
             }
 
-            GCRoot gcroot = new(Runtime.Heap, (found) =>
+            if (gen < 0 || gen > 1)
             {
-                Console.CancellationToken.ThrowIfCancellationRequested();
-                return found == address;
-            });
-
-            int count;
-            int limit = Limit ?? int.MaxValue;
-
-            if (AsGCGeneration.HasValue)
-            {
-                int gen = AsGCGeneration.Value;
-
-                ClrSegment seg = Runtime.Heap.GetSegmentByAddress(address);
-                if (seg is null)
+                // If not gen0 or gen1, treat it as a normal !gcroot
+                if (NoStacks)
                 {
-                    throw new DiagnosticsException($"Address {address:x} is not in the managed heap.");
-                }
-
-                Generation objectGen = seg.GetGeneration(address);
-                if (gen < (int)objectGen)
-                {
-                    Console.WriteLine($"Object {address:x} will survive this collection:");
-                    Console.WriteLine($"    gen({address:x}) = {objectGen} > {gen} = condemned generation.");
-                    return;
-                }
-
-                if (gen < 0 || gen > 1)
-                {
-                    // If not gen0 or gen1, treat it as a normal !gcroot
-                    if (NoStacks)
-                    {
-                        count = PrintNonStackRoots(gcroot, limit);
-                    }
-                    else
-                    {
-                        count = PrintAllRoots(gcroot, limit);
-                    }
+                    count = PrintNonStackRoots(gcroot, limit);
                 }
                 else
                 {
-                    count = PrintOlderGenerationRoots(gcroot, gen, limit);
-                    count += PrintNonStackRoots(gcroot, limit);
+                    count = PrintAllRoots(gcroot, limit);
                 }
-            }
-            else if (NoStacks)
-            {
-                count = PrintNonStackRoots(gcroot, limit);
             }
             else
             {
-                count = PrintAllRoots(gcroot, limit);
+                count = PrintOlderGenerationRoots(gcroot, gen, limit);
+                count += PrintNonStackRoots(gcroot, limit);
             }
-
-            Console.WriteLine($"Found {count:n0} unique roots.");
+        }
+        else if (NoStacks)
+        {
+            count = PrintNonStackRoots(gcroot, limit);
+        }
+        else
+        {
+            count = PrintAllRoots(gcroot, limit);
         }
 
-        [HelpInvoke]
-        public static string GetDetailedHelp() =>
+        Console.WriteLine($"Found {count:n0} unique roots.");
+    }
+
+    [HelpInvoke]
+    public static string GetDetailedHelp() =>
 @"GCRoot looks for references (or roots) to an object. These can exist in four
 places:
 
@@ -140,400 +139,399 @@ objects, there is a -nostacks option.
 
 The -all option forces all roots to be displayed instead of just the unique roots.
 ";
-        private int PrintOlderGenerationRoots(GCRoot gcroot, int gen, int limit)
+    private int PrintOlderGenerationRoots(GCRoot gcroot, int gen, int limit)
+    {
+        int count = 0;
+
+        bool noInternalRootData = true;
+        HashSet<ulong> uniqueRoots = new();
+
+        foreach (ClrSubHeap subheap in Runtime.Heap.SubHeaps)
         {
-            int count = 0;
-
-            bool noInternalRootData = true;
-            HashSet<ulong> uniqueRoots = new();
-
-            foreach (ClrSubHeap subheap in Runtime.Heap.SubHeaps)
+            MemoryRange internalRootArray = subheap.InternalRootArray;
+            if (internalRootArray.Length == 0)
             {
-                MemoryRange internalRootArray = subheap.InternalRootArray;
-                if (internalRootArray.Length == 0)
-                {
-                    continue;
-                }
-
-                noInternalRootData = false;
-
-                bool first = true;
-                ulong address = internalRootArray.Start;
-                while (internalRootArray.Contains(address))
-                {
-                    if (count >= limit)
-                    {
-                        break;
-                    }
-
-                    Console.CancellationToken.ThrowIfCancellationRequested();
-
-                    if (Memory.ReadPointer(address, out ulong objAddress) && !uniqueRoots.Contains(objAddress))
-                    {
-                        ClrObject obj = Runtime.Heap.GetObject(objAddress);
-                        if (obj.IsValid)
-                        {
-                            GCRoot.ChainLink path = gcroot.FindPathFrom(obj);
-                            if (path is not null)
-                            {
-                                if (first)
-                                {
-                                    Console.WriteLine("Older Generation:");
-                                    first = false;
-                                }
-
-                                Console.WriteLine($"    {objAddress:x}");
-                                PrintPath(Console, RootCache, StaticVariables, Runtime.Heap, path);
-                                Console.WriteLine();
-
-                                uniqueRoots.Add(objAddress);
-                                count++;
-                            }
-                        }
-                        else
-                        {
-                            Console.WriteLineWarning($"Warning: GC internal root array contained invalid object: *{address:x} = {objAddress:x}");
-                        }
-                    }
-
-                    address += (uint)Memory.PointerSize;
-                }
+                continue;
             }
 
-            if (noInternalRootData)
-            {
-                throw new InvalidDataException("Could not gather needed data, possibly due to memory constraints in the debuggee.\n" +
-                                              $"To try again, re-issue the '!findroots -gen {gen}' command.");
-            }
-
-            return count;
-        }
-
-        private int PrintAllRoots(GCRoot gcroot, int limit)
-        {
-            int count = 0;
-            foreach (ClrRoot root in RootCache.EnumerateRoots())
-            {
-                if (count >= limit)
-                {
-                    break;
-                }
-
-                Console.CancellationToken.ThrowIfCancellationRequested();
-                GCRoot.ChainLink item = gcroot.FindPathFrom(root.Object);
-                if (item is not null)
-                {
-                    PrintPath(root, item);
-                    count++;
-                }
-            }
-
-            return count;
-        }
-
-        private int PrintNonStackRoots(GCRoot gcroot, int limit)
-        {
-            int count = 0;
-            foreach (ClrRoot root in RootCache.GetHandleRoots())
-            {
-                if (count >= limit)
-                {
-                    break;
-                }
-
-                Console.CancellationToken.ThrowIfCancellationRequested();
-                GCRoot.ChainLink item = gcroot.FindPathFrom(root.Object);
-                if (item is not null)
-                {
-                    PrintPath(root, item);
-                    count++;
-                }
-            }
-
-            foreach (ClrRoot root in RootCache.GetFinalizerQueueRoots())
-            {
-                if (count >= limit)
-                {
-                    break;
-                }
-
-                Console.CancellationToken.ThrowIfCancellationRequested();
-                GCRoot.ChainLink item = gcroot.FindPathFrom(root.Object);
-                if (item is not null)
-                {
-                    PrintPath(root, item);
-                    count++;
-                }
-            }
-
-            return count;
-        }
-
-        private void PrintPath(ClrRoot root, GCRoot.ChainLink link)
-        {
-            PrintRoot(root);
-            PrintPath(Console, RootCache, StaticVariables, Runtime.Heap, link);
-            Console.WriteLine();
-        }
-
-        public static void PrintPath(IConsoleService console, RootCacheService rootCache, StaticVariableService statics, ClrHeap heap, GCRoot.ChainLink link)
-        {
-            Table objectOutput = new(console, Text.WithWidth(2), DumpObj, TypeName, Text)
-            {
-                Indent = new(' ', 10)
-            };
-
-            objectOutput.SetAlignment(Align.Left);
+            noInternalRootData = false;
 
             bool first = true;
-            bool isPossibleStatic = true;
-
-            ClrObject firstObj = default;
-
-            ulong prevObj = 0;
-            while (link != null)
+            ulong address = internalRootArray.Start;
+            while (internalRootArray.Contains(address))
             {
-                ClrObject obj = heap.GetObject(link.Object);
-
-                // Check whether this link is a dependent handle
-                string extraText = "";
-                bool isDependentHandleLink = rootCache.IsDependentHandleLink(prevObj, link.Object);
-                if (isDependentHandleLink)
+                if (count >= limit)
                 {
-                    extraText = "(dependent handle)";
+                    break;
                 }
 
-                // Print static variable info.  In all versions of the runtime, static variables are stored in
-                // a pinned object array.  We check if the first link in the chain is an object[], and if so we
-                // check if the second object's address is the location of a static variable.  We could further
-                // narrow this by checking the root type, but that needlessly complicates this code...we can't
-                // get false positives or negatives here (as nothing points to static variable object[] other
-                // than the root).
-                if (first)
+                Console.CancellationToken.ThrowIfCancellationRequested();
+
+                if (Memory.ReadPointer(address, out ulong objAddress) && !uniqueRoots.Contains(objAddress))
                 {
-                    firstObj = obj;
-                    isPossibleStatic = firstObj.IsValid && firstObj.IsArray && firstObj.Type.Name == "System.Object[]";
-                    first = false;
-                }
-                else if (isPossibleStatic)
-                {
-                    if (statics is not null && !isDependentHandleLink)
+                    ClrObject obj = Runtime.Heap.GetObject(objAddress);
+                    if (obj.IsValid)
                     {
-                        foreach (ClrReference reference in firstObj.EnumerateReferencesWithFields(carefully: false, considerDependantHandles: false))
+                        GCRoot.ChainLink path = gcroot.FindPathFrom(obj);
+                        if (path is not null)
                         {
-                            if (reference.Object == obj)
+                            if (first)
                             {
-                                ulong address = firstObj + (uint)reference.Offset;
-
-                                if (statics.TryGetStaticByAddress(address, out ClrStaticField field))
-                                {
-                                    extraText = $"(static variable: {field.Type?.Name ?? "Unknown"}.{field.Name})";
-                                    break;
-                                }
+                                Console.WriteLine("Older Generation:");
+                                first = false;
                             }
+
+                            Console.WriteLine($"    {objAddress:x}");
+                            PrintPath(Console, RootCache, StaticVariables, Runtime.Heap, path);
+                            Console.WriteLine();
+
+                            uniqueRoots.Add(objAddress);
+                            count++;
                         }
                     }
-
-                    // only the first object[] in the chain is possible to be the static array
-                    isPossibleStatic = false;
+                    else
+                    {
+                        Console.WriteLineWarning($"Warning: GC internal root array contained invalid object: *{address:x} = {objAddress:x}");
+                    }
                 }
 
-                objectOutput.WriteRow("->", obj, obj.Type, extraText);
-
-                prevObj = link.Object;
-                link = link.Next;
+                address += (uint)Memory.PointerSize;
             }
         }
 
-        private void PrintRoot(ClrRoot root)
+        if (noInternalRootData)
         {
-            if (root is ClrStackRoot stackRoot)
+            throw new InvalidDataException("Could not gather needed data, possibly due to memory constraints in the debuggee.\n" +
+                                          $"To try again, re-issue the '!findroots -gen {gen}' command.");
+        }
+
+        return count;
+    }
+
+    private int PrintAllRoots(GCRoot gcroot, int limit)
+    {
+        int count = 0;
+        foreach (ClrRoot root in RootCache.EnumerateRoots())
+        {
+            if (count >= limit)
             {
-                ClrStackRoot lastStackRoot = _lastRoot as ClrStackRoot;
-
-                ClrThread currThread = stackRoot.StackFrame?.Thread;
-                if (currThread is not null && lastStackRoot?.StackFrame?.Thread != currThread)
-                {
-                    Console.WriteLine($"Thread {currThread.OSThreadId:x}:");
-                }
-
-                ClrStackFrame currFrame = stackRoot.StackFrame;
-                if (currFrame is not null && lastStackRoot?.StackFrame != currFrame)
-                {
-                    Console.WriteLine(GetFrameOutput(currFrame));
-                }
-
-                Console.WriteLine(GetRegisterOutput(stackRoot));
+                break;
             }
-            else if (root.RootKind == ClrRootKind.FinalizerQueue)
-            {
-                if (_lastRoot is null || _lastRoot.RootKind != ClrRootKind.FinalizerQueue)
-                {
-                    Console.WriteLine("Finalizer Queue:");
-                }
 
-                Console.WriteLine($"    {root.Address:x16} (finalizer root)");
+            Console.CancellationToken.ThrowIfCancellationRequested();
+            GCRoot.ChainLink item = gcroot.FindPathFrom(root.Object);
+            if (item is not null)
+            {
+                PrintPath(root, item);
+                count++;
             }
-            else if (root is ClrHandle handle)
+        }
+
+        return count;
+    }
+
+    private int PrintNonStackRoots(GCRoot gcroot, int limit)
+    {
+        int count = 0;
+        foreach (ClrRoot root in RootCache.GetHandleRoots())
+        {
+            if (count >= limit)
             {
-                if (_lastRoot is null or not ClrHandle)
+                break;
+            }
+
+            Console.CancellationToken.ThrowIfCancellationRequested();
+            GCRoot.ChainLink item = gcroot.FindPathFrom(root.Object);
+            if (item is not null)
+            {
+                PrintPath(root, item);
+                count++;
+            }
+        }
+
+        foreach (ClrRoot root in RootCache.GetFinalizerQueueRoots())
+        {
+            if (count >= limit)
+            {
+                break;
+            }
+
+            Console.CancellationToken.ThrowIfCancellationRequested();
+            GCRoot.ChainLink item = gcroot.FindPathFrom(root.Object);
+            if (item is not null)
+            {
+                PrintPath(root, item);
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private void PrintPath(ClrRoot root, GCRoot.ChainLink link)
+    {
+        PrintRoot(root);
+        PrintPath(Console, RootCache, StaticVariables, Runtime.Heap, link);
+        Console.WriteLine();
+    }
+
+    public static void PrintPath(IConsoleService console, RootCacheService rootCache, StaticVariableService statics, ClrHeap heap, GCRoot.ChainLink link)
+    {
+        Table objectOutput = new(console, Text.WithWidth(2), DumpObj, TypeName, Text)
+        {
+            Indent = new(' ', 10)
+        };
+
+        objectOutput.SetAlignment(Align.Left);
+
+        bool first = true;
+        bool isPossibleStatic = true;
+
+        ClrObject firstObj = default;
+
+        ulong prevObj = 0;
+        while (link != null)
+        {
+            ClrObject obj = heap.GetObject(link.Object);
+
+            // Check whether this link is a dependent handle
+            string extraText = "";
+            bool isDependentHandleLink = rootCache.IsDependentHandleLink(prevObj, link.Object);
+            if (isDependentHandleLink)
+            {
+                extraText = "(dependent handle)";
+            }
+
+            // Print static variable info.  In all versions of the runtime, static variables are stored in
+            // a pinned object array.  We check if the first link in the chain is an object[], and if so we
+            // check if the second object's address is the location of a static variable.  We could further
+            // narrow this by checking the root type, but that needlessly complicates this code...we can't
+            // get false positives or negatives here (as nothing points to static variable object[] other
+            // than the root).
+            if (first)
+            {
+                firstObj = obj;
+                isPossibleStatic = firstObj.IsValid && firstObj.IsArray && firstObj.Type.Name == "System.Object[]";
+                first = false;
+            }
+            else if (isPossibleStatic)
+            {
+                if (statics is not null && !isDependentHandleLink)
                 {
-                    Console.WriteLine("HandleTable:");
+                    foreach (ClrReference reference in firstObj.EnumerateReferencesWithFields(carefully: false, considerDependantHandles: false))
+                    {
+                        if (reference.Object == obj)
+                        {
+                            ulong address = firstObj + (uint)reference.Offset;
+
+                            if (statics.TryGetStaticByAddress(address, out ClrStaticField field))
+                            {
+                                extraText = $"(static variable: {field.Type?.Name ?? "Unknown"}.{field.Name})";
+                                break;
+                            }
+                        }
+                    }
                 }
 
-                _lineBuilder.Clear();
-                _lineBuilder.Append("    ");
-                _lineBuilder.Append(root.Address.ToString("x16"));
-                _lineBuilder.Append(" (");
-                _lineBuilder.Append(NameForHandle(handle.HandleKind));
+                // only the first object[] in the chain is possible to be the static array
+                isPossibleStatic = false;
+            }
 
-                if (handle.HandleKind == ClrHandleKind.RefCounted)
-                {
-                    _lineBuilder.Append(' ');
-                    _lineBuilder.Append("RefCount: ");
-                    _lineBuilder.Append(handle.ReferenceCount.ToString("n0"));
-                }
+            objectOutput.WriteRow("->", obj, obj.Type, extraText);
 
-                _lineBuilder.Append(')');
-                Console.WriteLine(_lineBuilder.ToString());
+            prevObj = link.Object;
+            link = link.Next;
+        }
+    }
+
+    private void PrintRoot(ClrRoot root)
+    {
+        if (root is ClrStackRoot stackRoot)
+        {
+            ClrStackRoot lastStackRoot = _lastRoot as ClrStackRoot;
+
+            ClrThread currThread = stackRoot.StackFrame?.Thread;
+            if (currThread is not null && lastStackRoot?.StackFrame?.Thread != currThread)
+            {
+                Console.WriteLine($"Thread {currThread.OSThreadId:x}:");
+            }
+
+            ClrStackFrame currFrame = stackRoot.StackFrame;
+            if (currFrame is not null && lastStackRoot?.StackFrame != currFrame)
+            {
+                Console.WriteLine(GetFrameOutput(currFrame));
+            }
+
+            Console.WriteLine(GetRegisterOutput(stackRoot));
+        }
+        else if (root.RootKind == ClrRootKind.FinalizerQueue)
+        {
+            if (_lastRoot is null || _lastRoot.RootKind != ClrRootKind.FinalizerQueue)
+            {
+                Console.WriteLine("Finalizer Queue:");
+            }
+
+            Console.WriteLine($"    {root.Address:x16} (finalizer root)");
+        }
+        else if (root is ClrHandle handle)
+        {
+            if (_lastRoot is null or not ClrHandle)
+            {
+                Console.WriteLine("HandleTable:");
+            }
+
+            _lineBuilder.Clear();
+            _lineBuilder.Append("    ");
+            _lineBuilder.Append(root.Address.ToString("x16"));
+            _lineBuilder.Append(" (");
+            _lineBuilder.Append(NameForHandle(handle.HandleKind));
+
+            if (handle.HandleKind == ClrHandleKind.RefCounted)
+            {
+                _lineBuilder.Append(' ');
+                _lineBuilder.Append("RefCount: ");
+                _lineBuilder.Append(handle.ReferenceCount.ToString("n0"));
+            }
+
+            _lineBuilder.Append(')');
+            Console.WriteLine(_lineBuilder.ToString());
+        }
+        else
+        {
+            // There are no other options, but futureproofing in case we add something new
+            if (_lastRoot is null || _lastRoot.RootKind != root.RootKind)
+            {
+                Console.WriteLine($"{root.RootKind}:");
+            }
+
+            Console.WriteLine($"    {root.Address:x16}");
+        }
+
+        _lastRoot = root;
+    }
+
+    private static string NameForHandle(ClrHandleKind handleKind)
+    {
+        return handleKind switch
+        {
+            ClrHandleKind.WeakShort => "weak short handle",
+            ClrHandleKind.WeakLong => "weak long handle",
+            ClrHandleKind.Strong => "strong handle",
+            ClrHandleKind.Pinned => "pinned handle",
+            ClrHandleKind.RefCounted => "ref counted handle",
+            ClrHandleKind.Dependent => "dependent handle",
+            ClrHandleKind.AsyncPinned => "async pinned handle",
+            ClrHandleKind.SizedRef => "sized ref handle",
+            ClrHandleKind.WeakWinRT => "weak WinRT handle",
+            _ => handleKind.ToString()
+        };
+    }
+
+    private string GetFrameOutput(ClrStackFrame currFrame)
+    {
+        _lineBuilder.Clear();
+        _lineBuilder.Append("    ");
+
+        _lineBuilder.Append(currFrame.StackPointer.ToString("x"));
+
+        // InstructionPointer is 0 for coreclr!Frame objects.
+        if (currFrame.InstructionPointer != 0)
+        {
+            _lineBuilder.Append(' ');
+            _lineBuilder.Append(currFrame.InstructionPointer.ToString("x"));
+        }
+
+        if (currFrame.FrameName is not null)
+        {
+            _lineBuilder.Append(' ');
+            _lineBuilder.Append('[');
+            _lineBuilder.Append(currFrame.FrameName);
+            _lineBuilder.Append("] ");
+        }
+
+        if (currFrame.Method is not null)
+        {
+            _lineBuilder.Append(' ');
+
+            if (currFrame.FrameName is not null)
+            {
+                _lineBuilder.Append('(');
+            }
+
+            if (currFrame.Method.Signature is not null)
+            {
+                _lineBuilder.Append(currFrame.Method.Signature);
             }
             else
             {
-                // There are no other options, but futureproofing in case we add something new
-                if (_lastRoot is null || _lastRoot.RootKind != root.RootKind)
+                if (currFrame.Method.Type?.Name is not null)
                 {
-                    Console.WriteLine($"{root.RootKind}:");
+                    _lineBuilder.Append(currFrame.Method.Type.Name);
+                    _lineBuilder.Append('.');
+                }
+                else
+                {
+                    _lineBuilder.Append("UnknownType.");
                 }
 
-                Console.WriteLine($"    {root.Address:x16}");
-            }
-
-            _lastRoot = root;
-        }
-
-        private static string NameForHandle(ClrHandleKind handleKind)
-        {
-            return handleKind switch
-            {
-                ClrHandleKind.WeakShort => "weak short handle",
-                ClrHandleKind.WeakLong => "weak long handle",
-                ClrHandleKind.Strong => "strong handle",
-                ClrHandleKind.Pinned => "pinned handle",
-                ClrHandleKind.RefCounted => "ref counted handle",
-                ClrHandleKind.Dependent => "dependent handle",
-                ClrHandleKind.AsyncPinned => "async pinned handle",
-                ClrHandleKind.SizedRef => "sized ref handle",
-                ClrHandleKind.WeakWinRT => "weak WinRT handle",
-                _ => handleKind.ToString()
-            };
-        }
-
-        private string GetFrameOutput(ClrStackFrame currFrame)
-        {
-            _lineBuilder.Clear();
-            _lineBuilder.Append("    ");
-
-            _lineBuilder.Append(currFrame.StackPointer.ToString("x"));
-
-            // InstructionPointer is 0 for coreclr!Frame objects.
-            if (currFrame.InstructionPointer != 0)
-            {
-                _lineBuilder.Append(' ');
-                _lineBuilder.Append(currFrame.InstructionPointer.ToString("x"));
+                if (currFrame.Method.Name is not null)
+                {
+                    _lineBuilder.Append(currFrame.Method.Name);
+                    _lineBuilder.Append("(...)");
+                }
+                else
+                {
+                    _lineBuilder.Append("UnknownMethod(...)");
+                }
             }
 
             if (currFrame.FrameName is not null)
             {
-                _lineBuilder.Append(' ');
-                _lineBuilder.Append('[');
-                _lineBuilder.Append(currFrame.FrameName);
-                _lineBuilder.Append("] ");
+                _lineBuilder.Append(')');
             }
 
-            if (currFrame.Method is not null)
+            (string source, int line) = FileLineService.GetSourceFromManagedMethod(currFrame.Method, currFrame.InstructionPointer);
+
+            if (source is not null)
             {
-                _lineBuilder.Append(' ');
-
-                if (currFrame.FrameName is not null)
-                {
-                    _lineBuilder.Append('(');
-                }
-
-                if (currFrame.Method.Signature is not null)
-                {
-                    _lineBuilder.Append(currFrame.Method.Signature);
-                }
-                else
-                {
-                    if (currFrame.Method.Type?.Name is not null)
-                    {
-                        _lineBuilder.Append(currFrame.Method.Type.Name);
-                        _lineBuilder.Append('.');
-                    }
-                    else
-                    {
-                        _lineBuilder.Append("UnknownType.");
-                    }
-
-                    if (currFrame.Method.Name is not null)
-                    {
-                        _lineBuilder.Append(currFrame.Method.Name);
-                        _lineBuilder.Append("(...)");
-                    }
-                    else
-                    {
-                        _lineBuilder.Append("UnknownMethod(...)");
-                    }
-                }
-
-                if (currFrame.FrameName is not null)
-                {
-                    _lineBuilder.Append(')');
-                }
-
-                (string source, int line) = FileLineService.GetSourceFromManagedMethod(currFrame.Method, currFrame.InstructionPointer);
-
-                if (source is not null)
-                {
-                    _lineBuilder.Append(" [");
-                    _lineBuilder.Append(source);
-                    _lineBuilder.Append(" @ ");
-                    _lineBuilder.Append(line);
-                    _lineBuilder.Append(']');
-                }
+                _lineBuilder.Append(" [");
+                _lineBuilder.Append(source);
+                _lineBuilder.Append(" @ ");
+                _lineBuilder.Append(line);
+                _lineBuilder.Append(']');
             }
-
-            return _lineBuilder.ToString();
         }
 
-        private string GetRegisterOutput(ClrStackRoot stackRoot)
+        return _lineBuilder.ToString();
+    }
+
+    private string GetRegisterOutput(ClrStackRoot stackRoot)
+    {
+        _lineBuilder.Clear();
+        _lineBuilder.Append("        ");
+        if (stackRoot.RegisterName is not null || stackRoot.RegisterOffset != 0)
         {
-            _lineBuilder.Clear();
-            _lineBuilder.Append("        ");
-            if (stackRoot.RegisterName is not null || stackRoot.RegisterOffset != 0)
+            _lineBuilder.Append(stackRoot.RegisterName ?? "???");
+            if (stackRoot.RegisterOffset > 0)
             {
-                _lineBuilder.Append(stackRoot.RegisterName ?? "???");
-                if (stackRoot.RegisterOffset > 0)
-                {
-                    _lineBuilder.Append('+');
-                    _lineBuilder.Append(stackRoot.RegisterOffset.ToString("x"));
-                }
-                else if (stackRoot.RegisterOffset < 0)
-                {
-                    _lineBuilder.Append('-');
-                    _lineBuilder.Append(Math.Abs(stackRoot.RegisterOffset).ToString("x"));
-                }
-
-                _lineBuilder.Append(':');
+                _lineBuilder.Append('+');
+                _lineBuilder.Append(stackRoot.RegisterOffset.ToString("x"));
+            }
+            else if (stackRoot.RegisterOffset < 0)
+            {
+                _lineBuilder.Append('-');
+                _lineBuilder.Append(Math.Abs(stackRoot.RegisterOffset).ToString("x"));
             }
 
-            if (stackRoot.Address != 0)
-            {
-                _lineBuilder.Append(' ');
-                _lineBuilder.Append(stackRoot.Address.ToString("x16"));
-            }
-
-            return _lineBuilder.ToString();
+            _lineBuilder.Append(':');
         }
+
+        if (stackRoot.Address != 0)
+        {
+            _lineBuilder.Append(' ');
+            _lineBuilder.Append(stackRoot.Address.ToString("x16"));
+        }
+
+        return _lineBuilder.ToString();
     }
 }

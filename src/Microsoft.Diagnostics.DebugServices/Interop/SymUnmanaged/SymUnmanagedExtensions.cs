@@ -30,8 +30,7 @@ public static unsafe class SymUnmanagedExtensions
             (capacity, ptr, out count) => reader.GetDocuments(capacity, out count, ptr));
 
     public static string? GetUrl(this ISymUnmanagedDocument document) =>
-        ReadComString((count, buffer, needed) =>
-        {
+        ReadComString((count, buffer, needed) => {
             int hr = document.GetURL(count, out uint actual, buffer);
             *needed = actual;
             return hr;
@@ -135,8 +134,7 @@ public static unsafe class SymUnmanagedExtensions
             (capacity, ptr, out count) => scope.GetChildren(capacity, out count, ptr));
 
     public static string? GetName(this ISymUnmanagedVariable variable) =>
-        ReadComString((count, buffer, needed) =>
-        {
+        ReadComString((count, buffer, needed) => {
             int hr = variable.GetName(count, out uint actual, buffer);
             *needed = actual;
             return hr;

@@ -5,15 +5,14 @@
 
 using Microsoft.Diagnostics.DataContractReader.Legacy;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+internal readonly record struct ExceptionData(
+    ClrDataAddress? Message, ClrDataAddress? InnerException, ClrDataAddress? StackTrace,
+    ClrDataAddress? StackTraceString, int? HResult, int? XCode)
 {
-    internal readonly record struct ExceptionData(
-        ClrDataAddress? Message, ClrDataAddress? InnerException, ClrDataAddress? StackTrace,
-        ClrDataAddress? StackTraceString, int? HResult, int? XCode)
+    internal ExceptionData(DacpExceptionObjectData data)
+        : this(data.Message, data.InnerException, data.StackTrace, data.StackTraceString, data.HResult, data.XCode)
     {
-        internal ExceptionData(DacpExceptionObjectData data)
-            : this(data.Message, data.InnerException, data.StackTrace, data.StackTraceString, data.HResult, data.XCode)
-        {
-        }
     }
 }

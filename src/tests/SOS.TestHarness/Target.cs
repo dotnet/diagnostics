@@ -69,6 +69,40 @@ public abstract class Target : IDisposable
         return ExecuteCore(command);
     }
 
+    /// <summary>Select the debugger thread matching <paramref name="osThreadId"/>.</summary>
+    public void SelectThread(uint osThreadId)
+    {
+        if (Host == Host.DotnetDump)
+        {
+            Sos($"threads -t {osThreadId}");
+            return;
+        }
+
+        SosOutput output = Sos("clrthreads");
+        foreach (string line in output.Lines)
+        {
+            string[] columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (columns.Length < 10 ||
+                !ulong.TryParse(columns[2], System.Globalization.NumberStyles.HexNumber, null, out ulong rowOsThreadId) ||
+                rowOsThreadId != osThreadId)
+            {
+                continue;
+            }
+
+            if (!uint.TryParse(columns[0], out uint debuggerThreadId))
+            {
+                throw output.Fail($"a debugger thread index for OS thread 0x{osThreadId:x}");
+            }
+
+            Execute(Host == Host.Cdb
+                ? $"~{debuggerThreadId}s"
+                : $"thread select {debuggerThreadId}");
+            return;
+        }
+
+        throw output.Fail($"OS thread 0x{osThreadId:x} in the clrthreads table");
+    }
+
     /// <summary>
     /// Hold exclusive use of the current debugger until the returned lease is disposed. Use this when a
     /// sequence temporarily changes debugger-global state. The target must remain at its current point,

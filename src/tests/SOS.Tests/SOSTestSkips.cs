@@ -21,6 +21,16 @@ internal static class SOSTestSkips
             "do not enumerate GCInfo in CodeHeader::EnumMemoryRegions (fixed in .NET 11 by making HEAP2 the default).");
     }
 
+    internal static void SkipUnlessInterpreterTestingEnabled()
+    {
+        Assert.SkipUnless(
+            string.Equals(Environment.GetEnvironmentVariable("SOS_TEST_INTERPRETER"), "true", StringComparison.OrdinalIgnoreCase),
+            "Set SOS_TEST_INTERPRETER=true (requires a CoreCLR build with FEATURE_INTERPRETER) to run interpreter stack tests.");
+        Assert.SkipWhen(
+            RuntimeInformation.ProcessArchitecture == Architecture.X86,
+            "FEATURE_INTERPRETER is not enabled on x86.");
+    }
+
     internal static void SkipMacOsArm64PreNet11LldbDump(TestConfig config)
     {
         Assert.SkipWhen(
@@ -31,6 +41,17 @@ internal static class SOSTestSkips
             config.CoreVersion < CoreVersion.Net11,
             "https://github.com/dotnet/runtime/pull/131962: pre-.NET 11 createdump on macOS arm64 writes " +
             "SpecialThreadInfo at a legacy >47-bit address that LLDB rejects, leaving LLDB unable to map OS thread IDs.");
+    }
+
+    internal static void SkipUnsupportedAspWebApp(TestConfig config)
+    {
+        SkipMacOsArm64PreNet11LldbDump(config);
+        Assert.SkipWhen(
+            OperatingSystem.IsWindows() &&
+            RuntimeInformation.ProcessArchitecture == Architecture.Arm64 &&
+            config.CoreVersion == CoreVersion.Net8 &&
+            config.Flavor == Flavor.SingleFile,
+            "https://github.com/dotnet/aspnetcore/issues/54899: .NET 8 Windows ARM64 single-file ASP.NET Core apps crash with AccessViolationException.");
     }
 
     internal static void SkipFindRootsNotifications(TestConfig config)

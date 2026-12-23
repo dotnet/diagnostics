@@ -7,71 +7,71 @@ using Microsoft.Diagnostics.ExtensionCommands.Output;
 using Microsoft.Diagnostics.Runtime;
 using static Microsoft.Diagnostics.ExtensionCommands.Output.ColumnKind;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = "dumpruntimetypes", Aliases = new[] { "DumpRuntimeTypes" }, Help = "Finds all System.RuntimeType objects in the GC heap and prints the type name and MethodTable they refer to.")]
+public sealed class DumpRuntimeTypeCommand : ClrRuntimeCommandBase
 {
-    [Command(Name = "dumpruntimetypes", Aliases = new[] { "DumpRuntimeTypes" }, Help = "Finds all System.RuntimeType objects in the GC heap and prints the type name and MethodTable they refer to.")]
-    public sealed class DumpRuntimeTypeCommand : ClrRuntimeCommandBase
+    public DumpRuntimeTypeCommand(IServiceProvider services)
+        : base(services)
     {
-        public DumpRuntimeTypeCommand(IServiceProvider services)
-            : base(services)
-        {
-        }
+    }
 
-        public override void Invoke()
-        {
-            Table output = null;
+    public override void Invoke()
+    {
+        Table output = null;
 
-            foreach (ClrObject runtimeType in Runtime.Heap.EnumerateObjects())
+        foreach (ClrObject runtimeType in Runtime.Heap.EnumerateObjects())
+        {
+            Console.CancellationToken.ThrowIfCancellationRequested();
+
+            if (!runtimeType.IsValid || !runtimeType.IsRuntimeType)
             {
-                Console.CancellationToken.ThrowIfCancellationRequested();
+                continue;
+            }
 
-                if (!runtimeType.IsValid || !runtimeType.IsRuntimeType)
-                {
-                    continue;
-                }
+            if (!runtimeType.TryReadField("m_handle", out nuint m_handle))
+            {
+                continue;
+            }
 
-                if (!runtimeType.TryReadField("m_handle", out nuint m_handle))
+            ClrAppDomain domain = null;
+            object typeName = m_handle;
+            bool isMethodTable = (m_handle & 2) == 0;
+            if (isMethodTable)
+            {
+                // Only lookup the type if we have a MethodTable.
+                ClrType type = Runtime.GetTypeByMethodTable(m_handle);
+                if (type is not null)
                 {
-                    continue;
+                    typeName = type;
+                    domain = type.Module?.AppDomain;
                 }
-
-                ClrAppDomain domain = null;
-                object typeName = m_handle;
-                bool isMethodTable = (m_handle & 2) == 0;
-                if (isMethodTable)
-                {
-                    // Only lookup the type if we have a MethodTable.
-                    ClrType type = Runtime.GetTypeByMethodTable(m_handle);
-                    if (type is not null)
-                    {
-                        typeName = type;
-                        domain = type.Module?.AppDomain;
-                    }
-                }
-                else
-                {
-                    typeName = $"typehandle: {m_handle:x} (SOS does not support resolving typehandle names.)";
-                }
-
-                if (output is null)
-                {
-                    output = new(Console, DumpObj, DumpDomain, DumpHeap, TypeName);
-                    output.WriteHeader("Address", "Domain", "MT", "Type Name");
-                }
-
-                // We pass .Address here instead of the ClrObject because every type is a RuntimeType, we don't need
-                // or want the alt-text.
-                output.WriteRow(runtimeType.Address, domain, m_handle, typeName);
+            }
+            else
+            {
+                typeName = $"typehandle: {m_handle:x} (SOS does not support resolving typehandle names.)";
             }
 
             if (output is null)
             {
-                Console.WriteLine("No System.RuntimeType objects found.");
+                output = new(Console, DumpObj, DumpDomain, DumpHeap, TypeName);
+                output.WriteHeader("Address", "Domain", "MT", "Type Name");
             }
+
+            // We pass .Address here instead of the ClrObject because every type is a RuntimeType, we don't need
+            // or want the alt-text.
+            output.WriteRow(runtimeType.Address, domain, m_handle, typeName);
         }
 
-        [HelpInvoke]
-        public static string GetDetailedHelp() =>
+        if (output is null)
+        {
+            Console.WriteLine("No System.RuntimeType objects found.");
+        }
+    }
+
+    [HelpInvoke]
+    public static string GetDetailedHelp() =>
 @"DumpRuntimeTypes finds all System.RuntimeType objects in the gc heap and 
 prints the type name and MethodTable they refer too. Sample output:
 
@@ -104,5 +104,4 @@ AppDomains.  For example:
      2843784        ?   3c999c System.Int32
      2843798        ?   3caa04 System.IEquatable`1[[System.Int32, mscorlib]]
 ";
-    }
 }

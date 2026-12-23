@@ -6,121 +6,121 @@ using System.Collections.Generic;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = "dumpgen", Aliases = new string[] { "dg" }, Help = "Displays heap content for the specified generation.")]
+public class DumpGenCommand : ClrMDHelperCommandBase
 {
-    [Command(Name = "dumpgen", Aliases = new string[] { "dg" }, Help = "Displays heap content for the specified generation.")]
-    public class DumpGenCommand : ClrMDHelperCommandBase
+    public DumpGenCommand(IServiceProvider services)
+        : base(services)
     {
-        public DumpGenCommand(IServiceProvider services)
-            : base(services)
+    }
+
+    private const string statsHeader32bits = "      MT    Count    TotalSize Class Name";
+    private const string statsHeader64bits = "              MT    Count    TotalSize Class Name";
+    private const string methodTableHeader32bits = " Address       MT     Size";
+    private const string methodTableHeader64bits = "         Address               MT     Size";
+
+    [Argument<string>(Name = "generation", Help = "The GC generation to get heap data from.")]
+    public string Generation { get; set; }
+
+    [Option<string>(Name = "-type", Help = "List only those objects whose type name is a substring match of the provided string.")]
+    public string FilterByTypeName { get; set; }
+
+    [Option<string>(Name = "-mt", Help = "The address pointing on a Method table.")]
+    public string MethodTableAddress { get; set; }
+
+    public override void Invoke()
+    {
+        GCGeneration generation = ParseGenerationArgument(Generation);
+        if (generation != GCGeneration.NotSet)
         {
+            DumpGen dumpGen = new(Helper, generation);
+
+            if (string.IsNullOrEmpty(MethodTableAddress))
+            {
+                IEnumerable<DumpGenStats> dumpGenResult = dumpGen.GetStats(FilterByTypeName);
+                WriteStatistics(dumpGenResult);
+            }
+            else if (TryParseAddress(MethodTableAddress, out ulong address))
+            {
+                IEnumerable<ClrObject> objects = dumpGen.GetInstances(address);
+                WriteInstances(objects);
+            }
+            else
+            {
+                throw new DiagnosticsException("Hexadecimal address expected for -mt option");
+            }
         }
+        WriteLine(string.Empty);
+    }
 
-        private const string statsHeader32bits = "      MT    Count    TotalSize Class Name";
-        private const string statsHeader64bits = "              MT    Count    TotalSize Class Name";
-        private const string methodTableHeader32bits = " Address       MT     Size";
-        private const string methodTableHeader64bits = "         Address               MT     Size";
-
-        [Argument<string>(Name = "generation", Help = "The GC generation to get heap data from.")]
-        public string Generation { get; set; }
-
-        [Option<string>(Name = "-type", Help = "List only those objects whose type name is a substring match of the provided string.")]
-        public string FilterByTypeName { get; set; }
-
-        [Option<string>(Name = "-mt", Help = "The address pointing on a Method table.")]
-        public string MethodTableAddress { get; set; }
-
-        public override void Invoke()
+    private void WriteInstances(IEnumerable<ClrObject> objects)
+    {
+        ulong objectsCount = 0UL;
+        WriteLine(Helper.Is64Bits() ? methodTableHeader64bits : methodTableHeader32bits);
+        foreach (ClrObject obj in objects)
         {
-            GCGeneration generation = ParseGenerationArgument(Generation);
-            if (generation != GCGeneration.NotSet)
+            objectsCount++;
+            if (Helper.Is64Bits())
             {
-                DumpGen dumpGen = new(Helper, generation);
-
-                if (string.IsNullOrEmpty(MethodTableAddress))
-                {
-                    IEnumerable<DumpGenStats> dumpGenResult = dumpGen.GetStats(FilterByTypeName);
-                    WriteStatistics(dumpGenResult);
-                }
-                else if (TryParseAddress(MethodTableAddress, out ulong address))
-                {
-                    IEnumerable<ClrObject> objects = dumpGen.GetInstances(address);
-                    WriteInstances(objects);
-                }
-                else
-                {
-                    throw new DiagnosticsException("Hexadecimal address expected for -mt option");
-                }
+                WriteLine($"{obj.Address:x16} {obj.Type.MethodTable:x16} {obj.Size,8}");
             }
-            WriteLine(string.Empty);
+            else
+            {
+                WriteLine($"{obj.Address:x8} {obj.Type.MethodTable:x8} {obj.Size,8}");
+            }
         }
+        WriteLine($"Total {objectsCount} objects");
+    }
 
-        private void WriteInstances(IEnumerable<ClrObject> objects)
+    private void WriteStatistics(IEnumerable<DumpGenStats> dumpGenResult)
+    {
+        ulong objectsCount = 0UL;
+        WriteLine("Statistics:");
+        WriteLine(Helper.Is64Bits() ? statsHeader64bits : statsHeader32bits);
+        foreach (DumpGenStats typeStats in dumpGenResult)
         {
-            ulong objectsCount = 0UL;
-            WriteLine(Helper.Is64Bits() ? methodTableHeader64bits : methodTableHeader32bits);
-            foreach (ClrObject obj in objects)
+            objectsCount += typeStats.NumberOfOccurences;
+            if (Helper.Is64Bits())
             {
-                objectsCount++;
-                if (Helper.Is64Bits())
-                {
-                    WriteLine($"{obj.Address:x16} {obj.Type.MethodTable:x16} {obj.Size,8}");
-                }
-                else
-                {
-                    WriteLine($"{obj.Address:x8} {obj.Type.MethodTable:x8} {obj.Size,8}");
-                }
+                WriteLine($"{typeStats.Type.MethodTable:x16} {typeStats.NumberOfOccurences,8} {typeStats.TotalSize,12} {typeStats.Type.Name}");
             }
-            WriteLine($"Total {objectsCount} objects");
+            else
+            {
+                WriteLine($"{typeStats.Type.MethodTable:x8} {typeStats.NumberOfOccurences,8} {typeStats.TotalSize,12} {typeStats.Type.Name}");
+            }
         }
+        WriteLine($"Total {objectsCount} objects");
+    }
 
-        private void WriteStatistics(IEnumerable<DumpGenStats> dumpGenResult)
+    private static GCGeneration ParseGenerationArgument(string generation)
+    {
+        if (string.IsNullOrEmpty(generation))
         {
-            ulong objectsCount = 0UL;
-            WriteLine("Statistics:");
-            WriteLine(Helper.Is64Bits() ? statsHeader64bits : statsHeader32bits);
-            foreach (DumpGenStats typeStats in dumpGenResult)
-            {
-                objectsCount += typeStats.NumberOfOccurences;
-                if (Helper.Is64Bits())
-                {
-                    WriteLine($"{typeStats.Type.MethodTable:x16} {typeStats.NumberOfOccurences,8} {typeStats.TotalSize,12} {typeStats.Type.Name}");
-                }
-                else
-                {
-                    WriteLine($"{typeStats.Type.MethodTable:x8} {typeStats.NumberOfOccurences,8} {typeStats.TotalSize,12} {typeStats.Type.Name}");
-                }
-            }
-            WriteLine($"Total {objectsCount} objects");
+            throw new DiagnosticsException("Generation argument is missing");
         }
-
-        private static GCGeneration ParseGenerationArgument(string generation)
+        string lowerString = generation.ToLowerInvariant();
+        GCGeneration result = lowerString switch
         {
-            if (string.IsNullOrEmpty(generation))
-            {
-                throw new DiagnosticsException("Generation argument is missing");
-            }
-            string lowerString = generation.ToLowerInvariant();
-            GCGeneration result = lowerString switch
-            {
-                "gen0" => GCGeneration.Generation0,
-                "gen1" => GCGeneration.Generation1,
-                "gen2" => GCGeneration.Generation2,
-                "loh" => GCGeneration.LargeObjectHeap,
-                "poh" => GCGeneration.PinnedObjectHeap,
-                "foh" => GCGeneration.FrozenObjectHeap,
-                _ => GCGeneration.NotSet,
-            };
+            "gen0" => GCGeneration.Generation0,
+            "gen1" => GCGeneration.Generation1,
+            "gen2" => GCGeneration.Generation2,
+            "loh" => GCGeneration.LargeObjectHeap,
+            "poh" => GCGeneration.PinnedObjectHeap,
+            "foh" => GCGeneration.FrozenObjectHeap,
+            _ => GCGeneration.NotSet,
+        };
 
-            if (result == GCGeneration.NotSet)
-            {
-                throw new DiagnosticsException($"{generation} is not a supported generation (gen0, gen1, gen2, loh, poh, foh)");
-            }
-            return result;
+        if (result == GCGeneration.NotSet)
+        {
+            throw new DiagnosticsException($"{generation} is not a supported generation (gen0, gen1, gen2, loh, poh, foh)");
         }
+        return result;
+    }
 
-        [HelpInvoke]
-        public static string GetDetailedHelp() =>
+    [HelpInvoke]
+    public static string GetDetailedHelp() =>
 @"-------------------------------------------------------------------------------
 DumpGen
 This command can be used for 2 use cases:
@@ -164,5 +164,4 @@ Total 46 objects
 00000184aa23e918 00007ff9ea6e75b8       40
 Total 3 objects
 ";
-    }
 }

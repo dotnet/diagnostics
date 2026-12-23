@@ -4,29 +4,28 @@
 using System;
 using Microsoft.Diagnostics.TestHelpers;
 
-namespace Microsoft.Diagnostics.DebugServices.UnitTests
+namespace Microsoft.Diagnostics.DebugServices.UnitTests;
+
+[Command(Name = "writetestdata", Help = "Writes the test data xml file.")]
+public class WriteTestDataCommand : CommandBase
 {
-    [Command(Name = "writetestdata", Help = "Writes the test data xml file.")]
-    public class WriteTestDataCommand : CommandBase
+    public WriteTestDataCommand(IServiceProvider services)
+        : base(services)
     {
-        public WriteTestDataCommand(IServiceProvider services)
-            : base(services)
-        {
-        }
+    }
 
-        [Argument<string>(Name = "FileName", Help = "Test data file path.")]
-        public string FileName { get; set; }
+    [Argument<string>(Name = "FileName", Help = "Test data file path.")]
+    public string FileName { get; set; }
 
-        public override void Invoke()
+    public override void Invoke()
+    {
+        if (string.IsNullOrEmpty(FileName))
         {
-            if (string.IsNullOrEmpty(FileName))
-            {
-                throw new DiagnosticsException("Test data file parameter needed");
-            }
-            TestDataWriter testDataWriter = new();
-            testDataWriter.Build(Services);
-            testDataWriter.Write(FileName);
-            WriteLine($"Test data written to {FileName} successfully");
+            throw new DiagnosticsException("Test data file parameter needed");
         }
+        TestDataWriter testDataWriter = new();
+        testDataWriter.Build(Services);
+        testDataWriter.Write(FileName);
+        WriteLine($"Test data written to {FileName} successfully");
     }
 }
