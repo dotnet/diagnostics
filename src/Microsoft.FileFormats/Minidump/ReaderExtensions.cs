@@ -3,21 +3,20 @@
 
 using System.Text;
 
-namespace Microsoft.FileFormats.Minidump
-{
-    internal static class MinidumpReaderExtensions
-    {
-        public static string ReadCountedString(this Reader self, ulong position, Encoding encoding)
-        {
-            uint elementCount = self.Read<uint>(ref position);
-            byte[] buffer = self.Read(position, elementCount);
-            return encoding.GetString(buffer);
-        }
+namespace Microsoft.FileFormats.Minidump;
 
-        public static T[] ReadCountedArray<T>(this Reader self, ulong position)
-        {
-            uint elementCount = self.Read<uint>(ref position);
-            return self.ReadArray<T>(position, elementCount);
-        }
+internal static class MinidumpReaderExtensions
+{
+    public static string ReadCountedString(this Reader self, ulong position, Encoding encoding)
+    {
+        uint elementCount = self.Read<uint>(ref position);
+        byte[] buffer = self.Read(position, elementCount);
+        return encoding.GetString(buffer);
+    }
+
+    public static T[] ReadCountedArray<T>(this Reader self, ulong position)
+    {
+        uint elementCount = self.Read<uint>(ref position);
+        return self.ReadArray<T>(position, elementCount);
     }
 }

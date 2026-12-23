@@ -5,115 +5,114 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+public class Thread : IThread, IDisposable
 {
-    public class Thread : IThread, IDisposable
+    private readonly ThreadService _threadService;
+    private ReadOnlyMemory<byte> _threadContext;
+    private ulong? _teb;
+
+    protected readonly ServiceContainer _serviceContainer;
+
+    public Thread(ThreadService threadService, int index, uint id)
     {
-        private readonly ThreadService _threadService;
-        private ReadOnlyMemory<byte> _threadContext;
-        private ulong? _teb;
+        _threadService = threadService;
+        ThreadIndex = index;
+        ThreadId = id;
+        _serviceContainer = threadService.Services.GetService<IServiceManager>().CreateServiceContainer(ServiceScope.Thread, threadService.Services);
+        _serviceContainer.AddService<IThread>(this);
+    }
 
-        protected readonly ServiceContainer _serviceContainer;
+    public void Dispose()
+    {
+        _serviceContainer.RemoveService(typeof(IThread));
+        _serviceContainer.DisposeServices();
+    }
 
-        public Thread(ThreadService threadService, int index, uint id)
+    #region IThread
+
+    public int ThreadIndex { get; }
+
+    public uint ThreadId { get; }
+
+    public ITarget Target => _threadService.Target;
+
+    public IServiceProvider Services => _serviceContainer;
+
+    public bool TryGetRegisterValue(int registerIndex, out ulong value)
+    {
+        try
         {
-            _threadService = threadService;
-            ThreadIndex = index;
-            ThreadId = id;
-            _serviceContainer = threadService.Services.GetService<IServiceManager>().CreateServiceContainer(ServiceScope.Thread, threadService.Services);
-            _serviceContainer.AddService<IThread>(this);
+            ReadOnlySpan<byte> context = GetThreadContext();
+            return _threadService.TryGetRegisterValue(context, registerIndex, out value);
         }
-
-        public void Dispose()
+        catch (DiagnosticsException ex)
         {
-            _serviceContainer.RemoveService(typeof(IThread));
-            _serviceContainer.DisposeServices();
+            Trace.TraceError($"GetRegisterValue: 0x{ThreadId:X4} {ex}");
         }
+        value = 0;
+        return false;
+    }
 
-        #region IThread
-
-        public int ThreadIndex { get; }
-
-        public uint ThreadId { get; }
-
-        public ITarget Target => _threadService.Target;
-
-        public IServiceProvider Services => _serviceContainer;
-
-        public bool TryGetRegisterValue(int registerIndex, out ulong value)
+    public ReadOnlySpan<byte> GetThreadContext()
+    {
+        if (_threadContext.IsEmpty)
         {
-            try
+            byte[] threadContext = new byte[_threadService.ContextSize];
+            if (!GetThreadContextInner(_threadService.ContextFlags, threadContext))
             {
-                ReadOnlySpan<byte> context = GetThreadContext();
-                return _threadService.TryGetRegisterValue(context, registerIndex, out value);
+                throw new DiagnosticsException($"Unable to get the context for thread {ThreadId:X8} with flags {_threadService.ContextFlags:X8}");
             }
-            catch (DiagnosticsException ex)
-            {
-                Trace.TraceError($"GetRegisterValue: 0x{ThreadId:X4} {ex}");
-            }
-            value = 0;
-            return false;
+            _threadContext = threadContext;
         }
+        return _threadContext.Span;
+    }
 
-        public ReadOnlySpan<byte> GetThreadContext()
+    /// <summary>
+    /// Get the thread context
+    /// </summary>
+    /// <param name="contextFlags">Windows context flags</param>
+    /// <param name="context">Context buffer</param>
+    /// <returns>true succeeded, false failed</returns>
+    protected virtual bool GetThreadContextInner(uint contextFlags, byte[] context) => _threadService.GetThreadContext(ThreadId, contextFlags, context);
+
+    public ulong GetThreadTeb()
+    {
+        if (!_teb.HasValue)
         {
-            if (_threadContext.IsEmpty)
-            {
-                byte[] threadContext = new byte[_threadService.ContextSize];
-                if (!GetThreadContextInner(_threadService.ContextFlags, threadContext))
-                {
-                    throw new DiagnosticsException($"Unable to get the context for thread {ThreadId:X8} with flags {_threadService.ContextFlags:X8}");
-                }
-                _threadContext = threadContext;
-            }
-            return _threadContext.Span;
+            _teb = GetThreadTebInner();
         }
+        return _teb.Value;
+    }
 
-        /// <summary>
-        /// Get the thread context
-        /// </summary>
-        /// <param name="contextFlags">Windows context flags</param>
-        /// <param name="context">Context buffer</param>
-        /// <returns>true succeeded, false failed</returns>
-        protected virtual bool GetThreadContextInner(uint contextFlags, byte[] context) => _threadService.GetThreadContext(ThreadId, contextFlags, context);
+    /// <summary>
+    /// Returns the Windows TEB pointer for the thread
+    /// </summary>
+    /// <returns>TEB pointer or 0 if not implemented or thread id not found</returns>
+    protected virtual ulong GetThreadTebInner() => _threadService.GetThreadTeb(ThreadId);
 
-        public ulong GetThreadTeb()
-        {
-            if (!_teb.HasValue)
-            {
-                _teb = GetThreadTebInner();
-            }
-            return _teb.Value;
-        }
+    #endregion
 
-        /// <summary>
-        /// Returns the Windows TEB pointer for the thread
-        /// </summary>
-        /// <returns>TEB pointer or 0 if not implemented or thread id not found</returns>
-        protected virtual ulong GetThreadTebInner() => _threadService.GetThreadTeb(ThreadId);
+    protected void SetContextFlags(uint contextFlags, Span<byte> context)
+    {
+        Span<byte> threadSpan = context.Slice(_threadService.ContextFlagsOffset, sizeof(uint));
+        MemoryMarshal.Write<uint>(threadSpan, in contextFlags);
+    }
 
-        #endregion
+    public override bool Equals(object obj)
+    {
+        IThread thread = (IThread)obj;
+        return Target == thread.Target && ThreadId == thread.ThreadId;
+    }
 
-        protected void SetContextFlags(uint contextFlags, Span<byte> context)
-        {
-            Span<byte> threadSpan = context.Slice(_threadService.ContextFlagsOffset, sizeof(uint));
-            MemoryMarshal.Write<uint>(threadSpan, in contextFlags);
-        }
+    public override int GetHashCode()
+    {
+        return Utilities.CombineHashCodes(Target.GetHashCode(), ThreadId.GetHashCode());
+    }
 
-        public override bool Equals(object obj)
-        {
-            IThread thread = (IThread)obj;
-            return Target == thread.Target && ThreadId == thread.ThreadId;
-        }
-
-        public override int GetHashCode()
-        {
-            return Utilities.CombineHashCodes(Target.GetHashCode(), ThreadId.GetHashCode());
-        }
-
-        public override string ToString()
-        {
-            return $"#{ThreadIndex} {ThreadId:X8}";
-        }
+    public override string ToString()
+    {
+        return $"#{ThreadIndex} {ThreadId:X8}";
     }
 }

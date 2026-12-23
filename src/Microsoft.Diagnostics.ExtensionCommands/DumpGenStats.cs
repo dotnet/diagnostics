@@ -3,12 +3,11 @@
 
 using Microsoft.Diagnostics.Runtime;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+public class DumpGenStats
 {
-    public class DumpGenStats
-    {
-        public ClrType Type { get; set; }
-        public ulong NumberOfOccurences { get; set; }
-        public ulong TotalSize { get; set; }
-    }
+    public ClrType Type { get; set; }
+    public ulong NumberOfOccurences { get; set; }
+    public ulong TotalSize { get; set; }
 }

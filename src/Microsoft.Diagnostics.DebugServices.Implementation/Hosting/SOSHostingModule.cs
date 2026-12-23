@@ -3,62 +3,61 @@
 
 using System;
 using Microsoft.Diagnostics.DebugServices;
-using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.DebugServices.Interop;
 using Microsoft.Diagnostics.DebugServices.Interop.ClrData;
+using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+/// <summary>
+/// Registers native SOS hosting services and commands.
+/// </summary>
+public sealed class SOSHostingModule : IDiagnosticsModule
 {
-    /// <summary>
-    /// Registers native SOS hosting services and commands.
-    /// </summary>
-    public sealed class SOSHostingModule : IDiagnosticsModule
+    public void RegisterServices(IServiceRegistry registry)
     {
-        public void RegisterServices(IServiceRegistry registry)
+        if (registry is null)
         {
-            if (registry is null)
-            {
-                throw new ArgumentNullException(nameof(registry));
-            }
-
-            registry.AddService<IHostAssetResolver, HostAssetResolver>(ServiceScope.Global);
-            registry.AddService<IClrDataProcessActivator, ClrDataProcessActivator>(ServiceScope.Global);
-            registry.AddServiceFactory<IClrNotificationService>(ServiceScope.Target, CreateClrNotificationService);
-            registry.AddService<RuntimeWrapper>(ServiceScope.Runtime);
-            registry.AddService<ManagedSourceLineService>(ServiceScope.Runtime);
+            throw new ArgumentNullException(nameof(registry));
         }
 
-        private static IClrNotificationService CreateClrNotificationService(IServiceProvider services)
-        {
-            if (services.GetService<ITarget>() is not ITarget target || target.IsDump)
-            {
-                return null;
-            }
+        registry.AddService<IHostAssetResolver, HostAssetResolver>(ServiceScope.Global);
+        registry.AddService<IClrDataProcessActivator, ClrDataProcessActivator>(ServiceScope.Global);
+        registry.AddServiceFactory<IClrNotificationService>(ServiceScope.Target, CreateClrNotificationService);
+        registry.AddService<RuntimeWrapper>(ServiceScope.Runtime);
+        registry.AddService<ManagedSourceLineService>(ServiceScope.Runtime);
+    }
 
-            IContextService context = services.GetRequiredService<IContextService>();
-            if (target.Host.HostType == HostType.DbgEng)
-            {
-                return new DbgEngClrNotificationService(
-                    services.GetRequiredService<INativeDebugClient>(),
-                    services.GetRequiredService<INativeDebugControl>(),
-                    context);
-            }
-            if (target.Host.HostType == HostType.Lldb)
-            {
-                return new LldbClrNotificationService(
-                    services.GetRequiredService<INativeLldbServices>(),
-                    context);
-            }
+    private static IClrNotificationService CreateClrNotificationService(IServiceProvider services)
+    {
+        if (services.GetService<ITarget>() is not ITarget target || target.IsDump)
+        {
             return null;
         }
 
-        public void RegisterCommands(ICommandService commandService)
+        IContextService context = services.GetRequiredService<IContextService>();
+        if (target.Host.HostType == HostType.DbgEng)
         {
-            if (commandService is null)
-            {
-                throw new ArgumentNullException(nameof(commandService));
-            }
+            return new DbgEngClrNotificationService(
+                services.GetRequiredService<INativeDebugClient>(),
+                services.GetRequiredService<INativeDebugControl>(),
+                context);
+        }
+        if (target.Host.HostType == HostType.Lldb)
+        {
+            return new LldbClrNotificationService(
+                services.GetRequiredService<INativeLldbServices>(),
+                context);
+        }
+        return null;
+    }
+
+    public void RegisterCommands(ICommandService commandService)
+    {
+        if (commandService is null)
+        {
+            throw new ArgumentNullException(nameof(commandService));
         }
     }
 }

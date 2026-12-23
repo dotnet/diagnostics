@@ -3,43 +3,42 @@
 
 using System.Text;
 
-namespace Microsoft.Diagnostics.ExtensionCommands.Output
+namespace Microsoft.Diagnostics.ExtensionCommands.Output;
+
+internal sealed class StringBuilderPool
 {
-    internal sealed class StringBuilderPool
+    private StringBuilder _stringBuilder;
+    private readonly int _initialCapacity;
+
+    public StringBuilderPool(int initialCapacity = 64)
     {
-        private StringBuilder _stringBuilder;
-        private readonly int _initialCapacity;
+        _initialCapacity = initialCapacity > 0 ? initialCapacity : 0;
+    }
 
-        public StringBuilderPool(int initialCapacity = 64)
+    // This code all assumes SOS runs single threaded.  We would want to change this
+    // code to use Interlocked.Exchange if that ever changes.
+    public StringBuilder Rent()
+    {
+        StringBuilder sb = _stringBuilder;
+        _stringBuilder = null;
+
+        if (sb is null)
         {
-            _initialCapacity = initialCapacity > 0 ? initialCapacity : 0;
+            sb = new StringBuilder(_initialCapacity);
+        }
+        else
+        {
+            sb.Clear();
         }
 
-        // This code all assumes SOS runs single threaded.  We would want to change this
-        // code to use Interlocked.Exchange if that ever changes.
-        public StringBuilder Rent()
+        return sb;
+    }
+
+    public void Return(StringBuilder sb)
+    {
+        if (sb.Capacity < 1024)
         {
-            StringBuilder sb = _stringBuilder;
-            _stringBuilder = null;
-
-            if (sb is null)
-            {
-                sb = new StringBuilder(_initialCapacity);
-            }
-            else
-            {
-                sb.Clear();
-            }
-
-            return sb;
-        }
-
-        public void Return(StringBuilder sb)
-        {
-            if (sb.Capacity < 1024)
-            {
-                _stringBuilder = sb;
-            }
+            _stringBuilder = sb;
         }
     }
 }

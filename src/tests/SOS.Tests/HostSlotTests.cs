@@ -81,8 +81,7 @@ public sealed class HostSlotTests
         }
 
         Assert.Throws<InvalidOperationException>(
-            () =>
-            {
+            () => {
                 using (slot.Acquire(failing))
                 {
                     failing.Host.Sos("unreachable");

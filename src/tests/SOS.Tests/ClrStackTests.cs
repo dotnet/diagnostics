@@ -193,8 +193,7 @@ public sealed class ClrStackTests
         Assert.NotEmpty(roots);
 
         // Every record always carries both flag fields (False when SOS didn't print the flag).
-        Assert.All(roots, r =>
-        {
+        Assert.All(roots, r => {
             Assert.True(r.Has("Pinned"));
             Assert.True(r.Has("Interior"));
         });

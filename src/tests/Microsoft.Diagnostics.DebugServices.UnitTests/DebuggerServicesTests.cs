@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text;
-using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.Runtime.Utilities;
 using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests

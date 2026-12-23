@@ -5,76 +5,75 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace Microsoft.Diagnostics.ExtensionCommands.Output
+namespace Microsoft.Diagnostics.ExtensionCommands.Output;
+
+internal readonly struct Column
 {
-    internal readonly struct Column
+    private static readonly StringBuilderPool s_stringBuilderPool = new();
+    private static readonly Column s_enum = new(Align.Left, -1, new(), null);
+
+    public readonly int Width;
+    public readonly Format Format;
+    public readonly Align Alignment;
+    public readonly DmlFormat Dml;
+
+    public Column(Align alignment, int width, Format format, DmlFormat dml = null)
     {
-        private static readonly StringBuilderPool s_stringBuilderPool = new();
-        private static readonly Column s_enum = new(Align.Left, -1, new(), null);
+        Alignment = alignment;
+        Width = width;
+        Format = format ?? throw new ArgumentNullException(nameof(format));
+        Dml = dml;
+    }
 
-        public readonly int Width;
-        public readonly Format Format;
-        public readonly Align Alignment;
-        public readonly DmlFormat Dml;
+    public readonly Column WithWidth(int width) => new(Alignment, width, Format, Dml);
+    internal readonly Column WithDml(DmlFormat dml) => new(Alignment, Width, Format, dml);
+    internal readonly Column WithAlignment(Align align) => new(align, Width, Format, Dml);
 
-        public Column(Align alignment, int width, Format format, DmlFormat dml = null)
+    public readonly Column GetAppropriateWidth<T>(IEnumerable<T> values, int min = -1, int max = -1)
+    {
+        int len = 0;
+
+        StringBuilder sb = s_stringBuilderPool.Rent();
+
+        foreach (T value in values)
         {
-            Alignment = alignment;
-            Width = width;
-            Format = format ?? throw new ArgumentNullException(nameof(format));
-            Dml = dml;
+            sb.Clear();
+            Format.FormatValue(sb, value, -1, false);
+            len = Math.Max(len, sb.Length);
         }
 
-        public readonly Column WithWidth(int width) => new(Alignment, width, Format, Dml);
-        internal readonly Column WithDml(DmlFormat dml) => new(Alignment, Width, Format, dml);
-        internal readonly Column WithAlignment(Align align) => new(align, Width, Format, Dml);
+        s_stringBuilderPool.Return(sb);
 
-        public readonly Column GetAppropriateWidth<T>(IEnumerable<T> values, int min = -1, int max = -1)
+        if (len < min)
         {
-            int len = 0;
-
-            StringBuilder sb = s_stringBuilderPool.Rent();
-
-            foreach (T value in values)
-            {
-                sb.Clear();
-                Format.FormatValue(sb, value, -1, false);
-                len = Math.Max(len, sb.Length);
-            }
-
-            s_stringBuilderPool.Return(sb);
-
-            if (len < min)
-            {
-                len = min;
-            }
-
-            if (max > 0 && len > max)
-            {
-                len = max;
-            }
-
-            return WithWidth(len);
+            len = min;
         }
 
-        internal static Column ForEnum<TEnum>()
-            where TEnum : struct, Enum
+        if (max > 0 && len > max)
         {
-            int len = 0;
-            foreach (string name in Enum.GetNames(typeof(TEnum)))
-            {
-                len = Math.Max(len, name.Length);
-            }
-
-            return s_enum.WithWidth(len);
+            len = max;
         }
 
-        public override string ToString()
-        {
-            string format = Format?.GetType().Name ?? "null";
-            string dml = Dml?.GetType().Name ?? "null";
+        return WithWidth(len);
+    }
 
-            return $"align:{Alignment} width:{Width} format:{format} dml:{dml}";
+    internal static Column ForEnum<TEnum>()
+        where TEnum : struct, Enum
+    {
+        int len = 0;
+        foreach (string name in Enum.GetNames(typeof(TEnum)))
+        {
+            len = Math.Max(len, name.Length);
         }
+
+        return s_enum.WithWidth(len);
+    }
+
+    public override string ToString()
+    {
+        string format = Format?.GetType().Name ?? "null";
+        string dml = Dml?.GetType().Name ?? "null";
+
+        return $"align:{Alignment} width:{Width} format:{format} dml:{dml}";
     }
 }

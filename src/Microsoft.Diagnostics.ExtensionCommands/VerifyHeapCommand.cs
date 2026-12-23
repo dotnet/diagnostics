@@ -8,77 +8,77 @@ using Microsoft.Diagnostics.ExtensionCommands.Output;
 using Microsoft.Diagnostics.Runtime;
 using static Microsoft.Diagnostics.ExtensionCommands.Output.ColumnKind;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = CommandName, Aliases = new[] { "VerifyHeap" }, Help = "Searches the managed heap for memory corruption..")]
+public class VerifyHeapCommand : ClrRuntimeCommandBase
 {
-    [Command(Name = CommandName, Aliases = new[] { "VerifyHeap" }, Help = "Searches the managed heap for memory corruption..")]
-    public class VerifyHeapCommand : ClrRuntimeCommandBase
+    public VerifyHeapCommand(IServiceProvider services, IMemoryService memoryService)
+        : base(services)
     {
-        public VerifyHeapCommand(IServiceProvider services, IMemoryService memoryService)
-            : base(services)
+        MemoryService = memoryService;
+    }
+
+    private const string CommandName = "verifyheap";
+
+    private int _totalObjects;
+
+    public IMemoryService MemoryService { get; }
+
+    [Option<int>(Name = "-heap")]
+    public int GCHeap { get; set; } = -1;
+
+    [Option<string>(Name = "-segment")]
+    public string Segment { get; set; }
+
+    [Option<bool>(Name = "-ignoreGCState", Help = "Ignore the GC's marker that the heap is not walkable (will generate lots of false positive errors).")]
+    public bool IgnoreGCState { get; set; }
+
+    [Option<bool>(Name = "-noprogress", Help = "Suppress periodic progress output during heap scanning.")]
+    public bool NoProgress { get; set; }
+
+    [Argument<string[]>(Help = "Optional memory ranges in the form of: [Start [End]]")]
+    public string[] MemoryRange { get; set; }
+
+    public override void Invoke()
+    {
+        HeapWithFilters filteredHeap = new(Runtime.Heap);
+        if (GCHeap >= 0)
         {
-            MemoryService = memoryService;
+            filteredHeap.GCHeap = GCHeap;
         }
 
-        private const string CommandName = "verifyheap";
-
-        private int _totalObjects;
-
-        public IMemoryService MemoryService { get; }
-
-        [Option<int>(Name = "-heap")]
-        public int GCHeap { get; set; } = -1;
-
-        [Option<string>(Name = "-segment")]
-        public string Segment { get; set; }
-
-        [Option<bool>(Name = "-ignoreGCState", Help = "Ignore the GC's marker that the heap is not walkable (will generate lots of false positive errors).")]
-        public bool IgnoreGCState { get; set; }
-
-        [Option<bool>(Name = "-noprogress", Help = "Suppress periodic progress output during heap scanning.")]
-        public bool NoProgress { get; set; }
-
-        [Argument<string[]>(Help ="Optional memory ranges in the form of: [Start [End]]")]
-        public string[] MemoryRange { get; set; }
-
-        public override void Invoke()
+        if (TryParseAddress(Segment, out ulong segment))
         {
-            HeapWithFilters filteredHeap = new(Runtime.Heap);
-            if (GCHeap >= 0)
-            {
-                filteredHeap.GCHeap = GCHeap;
-            }
-
-            if (TryParseAddress(Segment, out ulong segment))
-            {
-                filteredHeap.FilterBySegmentHex(segment);
-            }
-            else if (!string.IsNullOrWhiteSpace(Segment))
-            {
-                throw new DiagnosticsException($"Failed to parse segment '{Segment}'.");
-            }
-
-            if (MemoryRange is not null)
-            {
-                filteredHeap.FilterByStringMemoryRange(MemoryRange, CommandName);
-            }
-
-            if (!Runtime.Heap.CanWalkHeap && !IgnoreGCState)
-            {
-                throw new DiagnosticsException("The GC heap is not in a valid state for traversal.  (Use -ignoreGCState to override.)");
-            }
-
-            Action<long, long> progressCallback = null;
-            if (!NoProgress)
-            {
-                ProgressReporter reporter = new(Console.WriteLine);
-                progressCallback = reporter.Report;
-            }
-
-            VerifyHeap(filteredHeap.EnumerateFilteredObjects(Console.CancellationToken, progressCallback), verifySyncTable: filteredHeap.HasFilters);
+            filteredHeap.FilterBySegmentHex(segment);
+        }
+        else if (!string.IsNullOrWhiteSpace(Segment))
+        {
+            throw new DiagnosticsException($"Failed to parse segment '{Segment}'.");
         }
 
-        [HelpInvoke]
-        public static string GetDetailedHelp() =>
+        if (MemoryRange is not null)
+        {
+            filteredHeap.FilterByStringMemoryRange(MemoryRange, CommandName);
+        }
+
+        if (!Runtime.Heap.CanWalkHeap && !IgnoreGCState)
+        {
+            throw new DiagnosticsException("The GC heap is not in a valid state for traversal.  (Use -ignoreGCState to override.)");
+        }
+
+        Action<long, long> progressCallback = null;
+        if (!NoProgress)
+        {
+            ProgressReporter reporter = new(Console.WriteLine);
+            progressCallback = reporter.Report;
+        }
+
+        VerifyHeap(filteredHeap.EnumerateFilteredObjects(Console.CancellationToken, progressCallback), verifySyncTable: filteredHeap.HasFilters);
+    }
+
+    [HelpInvoke]
+    public static string GetDetailedHelp() =>
 @"VerifyHeap is a diagnostic tool that checks the garbage collected heap for 
 signs of corruption. It walks objects one by one in a pattern like this:
 
@@ -115,200 +115,199 @@ this problem, and running with Managed Debugging Assistants is advised. If that
 possibility is eliminated, consider contacting Microsoft Product Support for
 help.
 ";
-        private IEnumerable<ClrObject> EnumerateWithCount(IEnumerable<ClrObject> objs)
+    private IEnumerable<ClrObject> EnumerateWithCount(IEnumerable<ClrObject> objs)
+    {
+        _totalObjects = 0;
+        foreach (ClrObject obj in objs)
         {
-            _totalObjects = 0;
-            foreach (ClrObject obj in objs)
-            {
-                _totalObjects++;
-                yield return obj;
-            }
+            _totalObjects++;
+            yield return obj;
+        }
+    }
+
+    private void VerifyHeap(IEnumerable<ClrObject> objects, bool verifySyncTable)
+    {
+        // Count _totalObjects
+        objects = EnumerateWithCount(objects);
+
+        int errors = 0;
+        Table output = null;
+        ClrHeap heap = Runtime.Heap;
+
+        // Verify heap
+        foreach (ObjectCorruption corruption in heap.VerifyHeap(objects))
+        {
+            errors++;
+            WriteError(ref output, heap, corruption);
         }
 
-        private void VerifyHeap(IEnumerable<ClrObject> objects, bool verifySyncTable)
+        // Verify SyncBlock table unless the user asked us to verify only a small range:
+        int syncBlockErrors = 0;
+        if (verifySyncTable)
         {
-            // Count _totalObjects
-            objects = EnumerateWithCount(objects);
-
-            int errors = 0;
-            Table output = null;
-            ClrHeap heap = Runtime.Heap;
-
-            // Verify heap
-            foreach (ObjectCorruption corruption in heap.VerifyHeap(objects))
+            int totalSyncBlocks = 0;
+            foreach (SyncBlock syncBlk in heap.EnumerateSyncBlocks())
             {
-                errors++;
-                WriteError(ref output, heap, corruption);
-            }
+                totalSyncBlocks++;
 
-            // Verify SyncBlock table unless the user asked us to verify only a small range:
-            int syncBlockErrors = 0;
-            if (verifySyncTable)
-            {
-                int totalSyncBlocks = 0;
-                foreach (SyncBlock syncBlk in heap.EnumerateSyncBlocks())
+                if (syncBlk.Object != 0 && heap.IsObjectCorrupted(syncBlk.Object, out ObjectCorruption corruption))
                 {
-                    totalSyncBlocks++;
-
-                    if (syncBlk.Object != 0 && heap.IsObjectCorrupted(syncBlk.Object, out ObjectCorruption corruption))
+                    // If we already printed some errors, create a break in the previous table and
+                    // write the table header again
+                    if (syncBlockErrors++ == 0)
                     {
-                        // If we already printed some errors, create a break in the previous table and
-                        // write the table header again
-                        if (syncBlockErrors++ == 0)
+                        if (output is not null)
                         {
-                            if (output is not null)
-                            {
-                                output = null;
-                                Console.WriteLine();
-                            }
-
-                            Console.WriteLine("SyncBlock Table:");
+                            output = null;
+                            Console.WriteLine();
                         }
 
-                        WriteError(ref output, heap, corruption);
+                        Console.WriteLine("SyncBlock Table:");
                     }
-                }
 
-                if (syncBlockErrors > 0)
-                {
-                    Console.WriteLine();
+                    WriteError(ref output, heap, corruption);
                 }
-
-                Console.WriteLine($"{totalSyncBlocks:n0} SyncBlocks verified, {syncBlockErrors:n0} error{(syncBlockErrors == 1 ? "" :"s")}.");
             }
 
-            if (errors + syncBlockErrors > 0)
+            if (syncBlockErrors > 0)
             {
                 Console.WriteLine();
             }
 
-            Console.WriteLine($"{_totalObjects:n0} objects verified, {errors:n0} error{(errors == 1 ? "" : "s")}.");
-
-            if (errors == 0 && syncBlockErrors == 0)
-            {
-                Console.WriteLine("No heap corruption detected.");
-            }
+            Console.WriteLine($"{totalSyncBlocks:n0} SyncBlocks verified, {syncBlockErrors:n0} error{(syncBlockErrors == 1 ? "" : "s")}.");
         }
 
-        private void WriteError(ref Table output, ClrHeap heap, ObjectCorruption corruption)
+        if (errors + syncBlockErrors > 0)
         {
-            string message = GetObjectCorruptionMessage(MemoryService, heap, corruption);
-            WriteRow(ref output, heap, corruption, message);
+            Console.WriteLine();
         }
 
-        internal static string GetObjectCorruptionMessage(IMemoryService memory, ClrHeap heap, ObjectCorruption corruption)
+        Console.WriteLine($"{_totalObjects:n0} objects verified, {errors:n0} error{(errors == 1 ? "" : "s")}.");
+
+        if (errors == 0 && syncBlockErrors == 0)
         {
-            ClrObject obj = corruption.Object;
-
-            string message = corruption.Kind switch
-            {
-                // odd failures
-                ObjectCorruptionKind.ObjectNotOnTheHeap => $"Tried to validate {obj.Address:x} but its address was not on any segment.",
-                ObjectCorruptionKind.ObjectNotPointerAligned => $"Object {obj.Address:x} is not pointer aligned",
-
-                // Object failures
-                ObjectCorruptionKind.ObjectTooLarge => $"Object {obj.Address:x} is too large, size={obj.Size:x}, segmentEnd: {heap.GetSegmentByAddress(obj)?.End.ToString("x") ?? "???"}",
-                ObjectCorruptionKind.InvalidMethodTable => $"Object {obj.Address:x} has an invalid method table {ReadPointerWithError(memory, obj):x}",
-                ObjectCorruptionKind.InvalidThinlock => $"Object {obj.Address:x} has an invalid thin lock",
-                ObjectCorruptionKind.SyncBlockMismatch => GetSyncBlockFailureMessage(corruption),
-                ObjectCorruptionKind.SyncBlockZero => GetSyncBlockFailureMessage(corruption),
-
-                // Object reference failures
-                ObjectCorruptionKind.ObjectReferenceNotPointerAligned => $"Object {obj.Address:x} has an unaligned member at offset {corruption.Offset:x}: is not pointer aligned",
-                ObjectCorruptionKind.InvalidObjectReference => $"Object {obj.Address:x} has a bad member at offset {corruption.Offset:x}: {ReadPointerWithError(memory, obj + (uint)corruption.Offset)}",
-                ObjectCorruptionKind.FreeObjectReference => $"Object {obj.Address:x} contains free object at offset {corruption.Offset:x}: {ReadPointerWithError(memory, obj + (uint)corruption.Offset)}",
-
-                // Memory read failures
-                ObjectCorruptionKind.CouldNotReadObject => $"Could not read object {obj.Address:x} at offset {corruption.Offset:x}: {ReadPointerWithError(memory, obj + (uint)corruption.Offset)}",
-                ObjectCorruptionKind.CouldNotReadMethodTable => $"Could not read method table for Object {obj.Address:x}",
-                ObjectCorruptionKind.CouldNotReadCardTable => $"Could not verify object {obj.Address:x}: could not read card table",
-                ObjectCorruptionKind.CouldNotReadGCDesc => $"Could not verify object {obj.Address:x}: could not read GCDesc",
-
-                _ => ""
-            };
-            return message;
+            Console.WriteLine("No heap corruption detected.");
         }
+    }
 
-        private void WriteRow(ref Table output, ClrHeap heap, ObjectCorruption corruption, string message)
+    private void WriteError(ref Table output, ClrHeap heap, ObjectCorruption corruption)
+    {
+        string message = GetObjectCorruptionMessage(MemoryService, heap, corruption);
+        WriteRow(ref output, heap, corruption, message);
+    }
+
+    internal static string GetObjectCorruptionMessage(IMemoryService memory, ClrHeap heap, ObjectCorruption corruption)
+    {
+        ClrObject obj = corruption.Object;
+
+        string message = corruption.Kind switch
         {
-            if (output is null)
-            {
-                if (heap.IsServer)
-                {
-                    output = new(Console, IntegerWithoutCommas.WithWidth(4), Pointer, ListNearObj, Column.ForEnum<ObjectCorruptionKind>(), Text);
-                    output.SetAlignment(Align.Left);
+            // odd failures
+            ObjectCorruptionKind.ObjectNotOnTheHeap => $"Tried to validate {obj.Address:x} but its address was not on any segment.",
+            ObjectCorruptionKind.ObjectNotPointerAligned => $"Object {obj.Address:x} is not pointer aligned",
 
-                    output.WriteHeader("Heap", "Segment", "Object", "Failure", "Reason");
-                }
-                else
-                {
-                    output = new(Console, Pointer, ListNearObj, Column.ForEnum<ObjectCorruptionKind>(), Text);
-                    output.SetAlignment(Align.Left);
+            // Object failures
+            ObjectCorruptionKind.ObjectTooLarge => $"Object {obj.Address:x} is too large, size={obj.Size:x}, segmentEnd: {heap.GetSegmentByAddress(obj)?.End.ToString("x") ?? "???"}",
+            ObjectCorruptionKind.InvalidMethodTable => $"Object {obj.Address:x} has an invalid method table {ReadPointerWithError(memory, obj):x}",
+            ObjectCorruptionKind.InvalidThinlock => $"Object {obj.Address:x} has an invalid thin lock",
+            ObjectCorruptionKind.SyncBlockMismatch => GetSyncBlockFailureMessage(corruption),
+            ObjectCorruptionKind.SyncBlockZero => GetSyncBlockFailureMessage(corruption),
 
-                    output.WriteHeader("Segment", "Object", "Failure", "Reason");
-                }
-            }
+            // Object reference failures
+            ObjectCorruptionKind.ObjectReferenceNotPointerAligned => $"Object {obj.Address:x} has an unaligned member at offset {corruption.Offset:x}: is not pointer aligned",
+            ObjectCorruptionKind.InvalidObjectReference => $"Object {obj.Address:x} has a bad member at offset {corruption.Offset:x}: {ReadPointerWithError(memory, obj + (uint)corruption.Offset)}",
+            ObjectCorruptionKind.FreeObjectReference => $"Object {obj.Address:x} contains free object at offset {corruption.Offset:x}: {ReadPointerWithError(memory, obj + (uint)corruption.Offset)}",
 
-            ClrSegment segment = heap.GetSegmentByAddress(corruption.Object);
+            // Memory read failures
+            ObjectCorruptionKind.CouldNotReadObject => $"Could not read object {obj.Address:x} at offset {corruption.Offset:x}: {ReadPointerWithError(memory, obj + (uint)corruption.Offset)}",
+            ObjectCorruptionKind.CouldNotReadMethodTable => $"Could not read method table for Object {obj.Address:x}",
+            ObjectCorruptionKind.CouldNotReadCardTable => $"Could not verify object {obj.Address:x}: could not read card table",
+            ObjectCorruptionKind.CouldNotReadGCDesc => $"Could not verify object {obj.Address:x}: could not read GCDesc",
 
-            object[] columns = new object[output.Columns.Length];
-            int i = 0;
+            _ => ""
+        };
+        return message;
+    }
+
+    private void WriteRow(ref Table output, ClrHeap heap, ObjectCorruption corruption, string message)
+    {
+        if (output is null)
+        {
             if (heap.IsServer)
             {
-                columns[i++] = (object)segment?.SubHeap.Index ?? "???";
-            }
+                output = new(Console, IntegerWithoutCommas.WithWidth(4), Pointer, ListNearObj, Column.ForEnum<ObjectCorruptionKind>(), Text);
+                output.SetAlignment(Align.Left);
 
-            columns[i++] = (object)segment ?? "???";
-            columns[i++] = corruption.Object;
-            columns[i++] = corruption.Kind;
-            columns[i++] = message;
-
-            output.WriteRow(columns);
-        }
-
-        private static string GetSyncBlockFailureMessage(ObjectCorruption corruption)
-        {
-            Debug.Assert(corruption.Kind == ObjectCorruptionKind.SyncBlockZero || corruption.Kind == ObjectCorruptionKind.SyncBlockMismatch);
-
-            // due to how we store syncblock indexes, we can't have a negative index
-            // negative index here means the object or CLR didn't have a syncblock
-            string result;
-            if (corruption.ClrSyncBlockIndex >= 0)
-            {
-                result = $"Object {corruption.Object:x} should have a SyncBlock index of {corruption.ClrSyncBlockIndex} ";
-                if (corruption.SyncBlockIndex >= 0)
-                {
-                    result += $"but instead had an index of {corruption.SyncBlockIndex}";
-                }
-                else
-                {
-                    result += $"but instead had no SyncBlock";
-                }
+                output.WriteHeader("Heap", "Segment", "Object", "Failure", "Reason");
             }
             else
             {
-                // We shouldn't have a case where ClrSyncBlockIndex < 0 && SyncBLockIndex < 0, but we'll handle that case anyway
-                if (corruption.SyncBlockIndex >= 0)
-                {
-                    result = $"Object {corruption.Object:x} had a SyncBlock index of {corruption.SyncBlockIndex} but the runtime has no matching SyncBlock";
-                }
-                else
-                {
-                    result = $"Object {corruption.Object:x} had no SyncBlock when it was expected to";
-                }
-            }
+                output = new(Console, Pointer, ListNearObj, Column.ForEnum<ObjectCorruptionKind>(), Text);
+                output.SetAlignment(Align.Left);
 
-            return result;
+                output.WriteHeader("Segment", "Object", "Failure", "Reason");
+            }
         }
 
-        private static string ReadPointerWithError(IMemoryService memory, ulong address)
+        ClrSegment segment = heap.GetSegmentByAddress(corruption.Object);
+
+        object[] columns = new object[output.Columns.Length];
+        int i = 0;
+        if (heap.IsServer)
         {
-            if (memory.ReadPointer(address, out ulong value))
-            {
-                return value.ToString("x");
-            }
-
-            return "???";
+            columns[i++] = (object)segment?.SubHeap.Index ?? "???";
         }
+
+        columns[i++] = (object)segment ?? "???";
+        columns[i++] = corruption.Object;
+        columns[i++] = corruption.Kind;
+        columns[i++] = message;
+
+        output.WriteRow(columns);
+    }
+
+    private static string GetSyncBlockFailureMessage(ObjectCorruption corruption)
+    {
+        Debug.Assert(corruption.Kind == ObjectCorruptionKind.SyncBlockZero || corruption.Kind == ObjectCorruptionKind.SyncBlockMismatch);
+
+        // due to how we store syncblock indexes, we can't have a negative index
+        // negative index here means the object or CLR didn't have a syncblock
+        string result;
+        if (corruption.ClrSyncBlockIndex >= 0)
+        {
+            result = $"Object {corruption.Object:x} should have a SyncBlock index of {corruption.ClrSyncBlockIndex} ";
+            if (corruption.SyncBlockIndex >= 0)
+            {
+                result += $"but instead had an index of {corruption.SyncBlockIndex}";
+            }
+            else
+            {
+                result += $"but instead had no SyncBlock";
+            }
+        }
+        else
+        {
+            // We shouldn't have a case where ClrSyncBlockIndex < 0 && SyncBLockIndex < 0, but we'll handle that case anyway
+            if (corruption.SyncBlockIndex >= 0)
+            {
+                result = $"Object {corruption.Object:x} had a SyncBlock index of {corruption.SyncBlockIndex} but the runtime has no matching SyncBlock";
+            }
+            else
+            {
+                result = $"Object {corruption.Object:x} had no SyncBlock when it was expected to";
+            }
+        }
+
+        return result;
+    }
+
+    private static string ReadPointerWithError(IMemoryService memory, ulong address)
+    {
+        if (memory.ReadPointer(address, out ulong value))
+        {
+            return value.ToString("x");
+        }
+
+        return "???";
     }
 }

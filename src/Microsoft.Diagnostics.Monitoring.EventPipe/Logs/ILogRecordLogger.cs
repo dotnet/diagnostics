@@ -3,21 +3,20 @@
 
 #nullable enable
 
-using System.Threading.Tasks;
-using System.Threading;
-using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+internal interface ILogRecordLogger
 {
-    internal interface ILogRecordLogger
-    {
-        void Log(
-            in LogRecord log,
-            ReadOnlySpan<KeyValuePair<string, object?>> attributes,
-            in LogRecordScopeContainer scopes);
+    void Log(
+        in LogRecord log,
+        ReadOnlySpan<KeyValuePair<string, object?>> attributes,
+        in LogRecordScopeContainer scopes);
 
-        Task PipelineStarted(CancellationToken token);
-        Task PipelineStopped(CancellationToken token);
-    }
+    Task PipelineStarted(CancellationToken token);
+    Task PipelineStopped(CancellationToken token);
 }

@@ -8,52 +8,51 @@ using Microsoft.Diagnostics.TestHelpers;
 using Xunit;
 using TestRunner = Microsoft.Diagnostics.CommonTestRunner.TestRunner;
 
-namespace CommonTestRunner
+namespace CommonTestRunner;
+
+public static class TestRunnerUtilities
 {
-    public static class TestRunnerUtilities
+    public static async Task<TestRunner> StartProcess(TestConfiguration config, string testArguments, ITestOutputHelper outputHelper, int testProcessTimeout = 60_000)
     {
-        public static async Task<TestRunner> StartProcess(TestConfiguration config, string testArguments, ITestOutputHelper outputHelper, int testProcessTimeout = 60_000)
-        {
-            TestRunner runner = await TestRunner.Create(config, outputHelper, "EventPipeTracee", testArguments).ConfigureAwait(true);
-            await runner.Start(testProcessTimeout).ConfigureAwait(true);
-            return runner;
-        }
+        TestRunner runner = await TestRunner.Create(config, outputHelper, "EventPipeTracee", testArguments).ConfigureAwait(true);
+        await runner.Start(testProcessTimeout).ConfigureAwait(true);
+        return runner;
+    }
 
-        public static async Task ExecuteCollection(
-            Func<CancellationToken, Task> executeCollection,
-            TestRunner testRunner,
-            CancellationToken token)
-        {
-            Task collectionTask = executeCollection(token);
-            await ExecuteCollection(collectionTask, testRunner, token).ConfigureAwait(false);
-        }
+    public static async Task ExecuteCollection(
+        Func<CancellationToken, Task> executeCollection,
+        TestRunner testRunner,
+        CancellationToken token)
+    {
+        Task collectionTask = executeCollection(token);
+        await ExecuteCollection(collectionTask, testRunner, token).ConfigureAwait(false);
+    }
 
-        public static async Task ExecuteCollection(
-            Task collectionTask,
-            TestRunner testRunner,
-            CancellationToken token,
-            Func<CancellationToken, Task> waitForPipeline = null)
+    public static async Task ExecuteCollection(
+        Task collectionTask,
+        TestRunner testRunner,
+        CancellationToken token,
+        Func<CancellationToken, Task> waitForPipeline = null)
+    {
+        // Begin event production
+        testRunner.WakeupTracee();
+
+        // Wait for event production to be done
+        testRunner.WaitForSignal();
+
+        try
         {
-            // Begin event production
+            if (waitForPipeline != null)
+            {
+                await waitForPipeline(token).ConfigureAwait(false);
+            }
+
+            await collectionTask.ConfigureAwait(true);
+        }
+        finally
+        {
+            // Signal for debuggee that it's ok to end/move on.
             testRunner.WakeupTracee();
-
-            // Wait for event production to be done
-            testRunner.WaitForSignal();
-
-            try
-            {
-                if (waitForPipeline != null)
-                {
-                    await waitForPipeline(token).ConfigureAwait(false);
-                }
-
-                await collectionTask.ConfigureAwait(true);
-            }
-            finally
-            {
-                // Signal for debuggee that it's ok to end/move on.
-                testRunner.WakeupTracee();
-            }
         }
     }
 }

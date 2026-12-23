@@ -8,423 +8,423 @@ using System.Linq;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = "name2ee", Aliases = new[] { "Name2EE" }, Help = "Displays the MethodTable structure and EEClass structure for the specified type or method in the specified module.")]
+public class Name2EECommand : ClrRuntimeCommandBase
 {
-    [Command(Name = "name2ee", Aliases = new[] { "Name2EE" }, Help = "Displays the MethodTable structure and EEClass structure for the specified type or method in the specified module.")]
-    public class Name2EECommand : ClrRuntimeCommandBase
+    public Name2EECommand(IServiceProvider services)
+        : base(services)
     {
-        public Name2EECommand(IServiceProvider services)
-            : base(services)
+    }
+
+    [Argument<string[]>(Name = "arguments", Help = "module_name type_or_method_name (or module_name!type_or_method_name)")]
+    public string[] Arguments { get; set; }
+
+    private enum MatchKind
+    {
+        None,
+        Type,
+        Method,
+        Field,
+    }
+
+    public override void Invoke()
+    {
+        if (Arguments == null || Arguments.Length == 0)
         {
+            PrintUsage();
+            return;
         }
 
-        [Argument<string[]>(Name = "arguments", Help = "module_name type_or_method_name (or module_name!type_or_method_name)")]
-        public string[] Arguments { get; set; }
+        string moduleName;
+        string itemName;
 
-        private enum MatchKind
+        if (Arguments.Length == 1)
         {
-            None,
-            Type,
-            Method,
-            Field,
-        }
-
-        public override void Invoke()
-        {
-            if (Arguments == null || Arguments.Length == 0)
+            // Try parsing "module!type" format
+            string combined = Arguments[0];
+            int bangIndex = combined.IndexOf('!');
+            if (bangIndex > 0 && bangIndex != combined.Length - 1 && combined.IndexOf('!', bangIndex + 1) == -1)
             {
-                PrintUsage();
-                return;
-            }
-
-            string moduleName;
-            string itemName;
-
-            if (Arguments.Length == 1)
-            {
-                // Try parsing "module!type" format
-                string combined = Arguments[0];
-                int bangIndex = combined.IndexOf('!');
-                if (bangIndex > 0 && bangIndex != combined.Length - 1 && combined.IndexOf('!', bangIndex + 1) == -1)
-                {
-                    moduleName = combined.Substring(0, bangIndex);
-                    itemName = combined.Substring(bangIndex + 1);
-                }
-                else
-                {
-                    PrintUsage();
-                    return;
-                }
-            }
-            else if (Arguments.Length == 2)
-            {
-                moduleName = Arguments[0];
-                itemName = Arguments[1];
+                moduleName = combined.Substring(0, bangIndex);
+                itemName = combined.Substring(bangIndex + 1);
             }
             else
             {
                 PrintUsage();
                 return;
             }
+        }
+        else if (Arguments.Length == 2)
+        {
+            moduleName = Arguments[0];
+            itemName = Arguments[1];
+        }
+        else
+        {
+            PrintUsage();
+            return;
+        }
 
-            if (string.IsNullOrEmpty(moduleName) || string.IsNullOrEmpty(itemName))
+        if (string.IsNullOrEmpty(moduleName) || string.IsNullOrEmpty(itemName))
+        {
+            PrintUsage();
+            return;
+        }
+
+        bool isWildcard = moduleName == "*";
+
+        IEnumerable<ClrModule> modules;
+        if (isWildcard)
+        {
+            modules = Runtime.EnumerateModules();
+        }
+        else
+        {
+            modules = Runtime.EnumerateModules().Where(m => MatchesModuleName(m, moduleName));
+        }
+
+        int matchCount = 0;
+        int nonMatchCount = 0;
+
+        foreach (ClrModule module in modules)
+        {
+            Console.CancellationToken.ThrowIfCancellationRequested();
+
+            string fileName = GetModuleFileName(module);
+            bool foundInModule = SearchModule(module, itemName, isWildcard, fileName, ref matchCount);
+
+            if (!foundInModule && isWildcard)
             {
-                PrintUsage();
-                return;
-            }
-
-            bool isWildcard = moduleName == "*";
-
-            IEnumerable<ClrModule> modules;
-            if (isWildcard)
-            {
-                modules = Runtime.EnumerateModules();
-            }
-            else
-            {
-                modules = Runtime.EnumerateModules().Where(m => MatchesModuleName(m, moduleName));
-            }
-
-            int matchCount = 0;
-            int nonMatchCount = 0;
-
-            foreach (ClrModule module in modules)
-            {
-                Console.CancellationToken.ThrowIfCancellationRequested();
-
-                string fileName = GetModuleFileName(module);
-                bool foundInModule = SearchModule(module, itemName, isWildcard, fileName, ref matchCount);
-
-                if (!foundInModule && isWildcard)
-                {
-                    nonMatchCount++;
-                }
-            }
-
-            if (isWildcard && nonMatchCount > 0)
-            {
-                if (matchCount > 0)
-                {
-                    WriteLine("--------------------------------------");
-                }
-
-                WriteLine($"\nScanned {nonMatchCount} module{(nonMatchCount == 1 ? "" : "s")} which had no matches.");
-            }
-
-            if (matchCount == 0 && nonMatchCount == 0)
-            {
-                WriteLine($"Failed to find module matching '{moduleName}'.");
+                nonMatchCount++;
             }
         }
 
-        /// <summary>
-        /// Searches a module for the given item name. Returns true if any match was found.
-        /// </summary>
-        private bool SearchModule(ClrModule module, string itemName, bool isWildcard, string fileName, ref int matchCount)
+        if (isWildcard && nonMatchCount > 0)
         {
-            // Normalize nested type separators (from the original C++ version)
-            string normalizedName = itemName.Replace('/', '+');
-
-            // Try to find as a type first, then as method/field
-            // Walk all types via EnumerateTypeDefToMethodTableMap
-            bool found = false;
-
-            foreach ((ulong mt, int token) in module.EnumerateTypeDefToMethodTableMap())
+            if (matchCount > 0)
             {
-                Console.CancellationToken.ThrowIfCancellationRequested();
-
-                if (mt == 0)
-                {
-                    continue;
-                }
-
-                ClrType type = Runtime.GetTypeByMethodTable(mt);
-                if (type == null)
-                {
-                    continue;
-                }
-
-                MatchKind matchKind = GetMatchKind(type, normalizedName, out ClrMethod matchedMethod, out ClrField matchedField);
-                if (matchKind == MatchKind.None)
-                {
-                    continue;
-                }
-
-                // Found a match
-                if (!found)
-                {
-                    // First match for this module: print header
-                    if (matchCount > 0)
-                    {
-                        WriteLine("--------------------------------------");
-                    }
-                    PrintModuleHeader(module, fileName);
-                }
-                else
-                {
-                    // Multiple matches within the same module
-                    WriteLine("-----------------------");
-                }
-
-                found = true;
-
-                switch (matchKind)
-                {
-                    case MatchKind.Type:
-                        PrintTypeInfo(type);
-                        break;
-                    case MatchKind.Method:
-                        PrintMethodInfo(matchedMethod);
-                        break;
-                    case MatchKind.Field:
-                        PrintFieldInfo(type, matchedField);
-                        break;
-                }
-
-                matchCount++;
+                WriteLine("--------------------------------------");
             }
 
-            if (!found && !isWildcard)
+            WriteLine($"\nScanned {nonMatchCount} module{(nonMatchCount == 1 ? "" : "s")} which had no matches.");
+        }
+
+        if (matchCount == 0 && nonMatchCount == 0)
+        {
+            WriteLine($"Failed to find module matching '{moduleName}'.");
+        }
+    }
+
+    /// <summary>
+    /// Searches a module for the given item name. Returns true if any match was found.
+    /// </summary>
+    private bool SearchModule(ClrModule module, string itemName, bool isWildcard, string fileName, ref int matchCount)
+    {
+        // Normalize nested type separators (from the original C++ version)
+        string normalizedName = itemName.Replace('/', '+');
+
+        // Try to find as a type first, then as method/field
+        // Walk all types via EnumerateTypeDefToMethodTableMap
+        bool found = false;
+
+        foreach ((ulong mt, int token) in module.EnumerateTypeDefToMethodTableMap())
+        {
+            Console.CancellationToken.ThrowIfCancellationRequested();
+
+            if (mt == 0)
             {
-                // Non-wildcard with no match: still print module header
+                continue;
+            }
+
+            ClrType type = Runtime.GetTypeByMethodTable(mt);
+            if (type == null)
+            {
+                continue;
+            }
+
+            MatchKind matchKind = GetMatchKind(type, normalizedName, out ClrMethod matchedMethod, out ClrField matchedField);
+            if (matchKind == MatchKind.None)
+            {
+                continue;
+            }
+
+            // Found a match
+            if (!found)
+            {
+                // First match for this module: print header
                 if (matchCount > 0)
                 {
                     WriteLine("--------------------------------------");
                 }
                 PrintModuleHeader(module, fileName);
-                matchCount++;
+            }
+            else
+            {
+                // Multiple matches within the same module
+                WriteLine("-----------------------");
             }
 
-            return found;
+            found = true;
+
+            switch (matchKind)
+            {
+                case MatchKind.Type:
+                    PrintTypeInfo(type);
+                    break;
+                case MatchKind.Method:
+                    PrintMethodInfo(matchedMethod);
+                    break;
+                case MatchKind.Field:
+                    PrintFieldInfo(type, matchedField);
+                    break;
+            }
+
+            matchCount++;
         }
 
-        /// <summary>
-        /// Determines what kind of match the given name is for this type.
-        /// Checks: exact type name, method name, field name.
-        /// </summary>
-        private static MatchKind GetMatchKind(ClrType type, string name, out ClrMethod matchedMethod, out ClrField matchedField)
+        if (!found && !isWildcard)
         {
-            matchedMethod = null;
-            matchedField = null;
-
-            string typeName = type.Name;
-            if (typeName == null)
+            // Non-wildcard with no match: still print module header
+            if (matchCount > 0)
             {
-                return MatchKind.None;
+                WriteLine("--------------------------------------");
             }
+            PrintModuleHeader(module, fileName);
+            matchCount++;
+        }
 
-            // Search for partial type names
-            if (typeName.Contains(name, StringComparison.OrdinalIgnoreCase))
-            {
-                return MatchKind.Type;
-            }
+        return found;
+    }
 
-            // Check if the name could be TypeName.MethodOrField by splitting on the last '.'
-            // Handle the ".." case (explicit interface implementation) same as C++ version
-            int dotIndex = name.LastIndexOf('.');
-            if (dotIndex <= 0)
-            {
-                return MatchKind.None;
-            }
+    /// <summary>
+    /// Determines what kind of match the given name is for this type.
+    /// Checks: exact type name, method name, field name.
+    /// </summary>
+    private static MatchKind GetMatchKind(ClrType type, string name, out ClrMethod matchedMethod, out ClrField matchedField)
+    {
+        matchedMethod = null;
+        matchedField = null;
 
-            // Check for ".." (back up one more)
-            if (dotIndex > 0 && name[dotIndex - 1] == '.')
-            {
-                dotIndex--;
-            }
-
-            string typePartOfName = name.Substring(0, dotIndex);
-            string memberName = name.Substring(dotIndex + 1);
-
-            // If the ".." case: memberName will start with the interface method
-            // e.g., "MyType..InterfaceMethod" -> typePart="MyType", memberName=".InterfaceMethod"
-
-            if (!typeName.Contains(typePartOfName, StringComparison.OrdinalIgnoreCase))
-            {
-                return MatchKind.None;
-            }
-
-            // Check methods
-            foreach (ClrMethod method in type.Methods)
-            {
-                if (method.Name != null && string.Equals(method.Name, memberName, StringComparison.Ordinal))
-                {
-                    matchedMethod = method;
-                    return MatchKind.Method;
-                }
-            }
-
-            // Check instance fields
-            foreach (ClrInstanceField field in type.Fields)
-            {
-                if (field.Name != null && string.Equals(field.Name, memberName, StringComparison.Ordinal))
-                {
-                    matchedField = field;
-                    return MatchKind.Field;
-                }
-            }
-
-            // Check static fields
-            foreach (ClrStaticField field in type.StaticFields)
-            {
-                if (field.Name != null && string.Equals(field.Name, memberName, StringComparison.Ordinal))
-                {
-                    matchedField = field;
-                    return MatchKind.Field;
-                }
-            }
-
+        string typeName = type.Name;
+        if (typeName == null)
+        {
             return MatchKind.None;
         }
 
-        private void PrintUsage()
+        // Search for partial type names
+        if (typeName.Contains(name, StringComparison.OrdinalIgnoreCase))
         {
-            WriteLine("Usage: !name2ee module_name item_name");
-            WriteLine("  or   !name2ee module_name!item_name");
-            WriteLine("       use * for module_name to search all loaded modules");
-            WriteLine("Examples: !name2ee  mscorlib.dll System.String.ToString");
-            WriteLine("          !name2ee *!System.String");
+            return MatchKind.Type;
         }
 
-        private void PrintModuleHeader(ClrModule module, string fileName)
+        // Check if the name could be TypeName.MethodOrField by splitting on the last '.'
+        // Handle the ".." case (explicit interface implementation) same as C++ version
+        int dotIndex = name.LastIndexOf('.');
+        if (dotIndex <= 0)
+        {
+            return MatchKind.None;
+        }
+
+        // Check for ".." (back up one more)
+        if (dotIndex > 0 && name[dotIndex - 1] == '.')
+        {
+            dotIndex--;
+        }
+
+        string typePartOfName = name.Substring(0, dotIndex);
+        string memberName = name.Substring(dotIndex + 1);
+
+        // If the ".." case: memberName will start with the interface method
+        // e.g., "MyType..InterfaceMethod" -> typePart="MyType", memberName=".InterfaceMethod"
+
+        if (!typeName.Contains(typePartOfName, StringComparison.OrdinalIgnoreCase))
+        {
+            return MatchKind.None;
+        }
+
+        // Check methods
+        foreach (ClrMethod method in type.Methods)
+        {
+            if (method.Name != null && string.Equals(method.Name, memberName, StringComparison.Ordinal))
+            {
+                matchedMethod = method;
+                return MatchKind.Method;
+            }
+        }
+
+        // Check instance fields
+        foreach (ClrInstanceField field in type.Fields)
+        {
+            if (field.Name != null && string.Equals(field.Name, memberName, StringComparison.Ordinal))
+            {
+                matchedField = field;
+                return MatchKind.Field;
+            }
+        }
+
+        // Check static fields
+        foreach (ClrStaticField field in type.StaticFields)
+        {
+            if (field.Name != null && string.Equals(field.Name, memberName, StringComparison.Ordinal))
+            {
+                matchedField = field;
+                return MatchKind.Field;
+            }
+        }
+
+        return MatchKind.None;
+    }
+
+    private void PrintUsage()
+    {
+        WriteLine("Usage: !name2ee module_name item_name");
+        WriteLine("  or   !name2ee module_name!item_name");
+        WriteLine("       use * for module_name to search all loaded modules");
+        WriteLine("Examples: !name2ee  mscorlib.dll System.String.ToString");
+        WriteLine("          !name2ee *!System.String");
+    }
+
+    private void PrintModuleHeader(ClrModule module, string fileName)
+    {
+        if (Console.SupportsDml)
+        {
+            Console.WriteDml($"Module:      <exec cmd=\"!dumpmodule /d {module.Address:x}\">{module.Address:x16}</exec>\n");
+        }
+        else
+        {
+            WriteLine($"Module:      {module.Address:x16}");
+        }
+
+        WriteLine($"Assembly:    {fileName}");
+    }
+
+    private void PrintTypeInfo(ClrType type)
+    {
+        WriteLine($"Token:       {type.MetadataToken:x16}");
+
+        if (type.MethodTable != 0)
         {
             if (Console.SupportsDml)
             {
-                Console.WriteDml($"Module:      <exec cmd=\"!dumpmodule /d {module.Address:x}\">{module.Address:x16}</exec>\n");
+                Console.WriteDml($"MethodTable: <exec cmd=\"!dumpmt /d {type.MethodTable:x}\">{type.MethodTable:x16}</exec>\n");
             }
             else
             {
-                WriteLine($"Module:      {module.Address:x16}");
+                WriteLine($"MethodTable: {type.MethodTable:x16}");
             }
-
-            WriteLine($"Assembly:    {fileName}");
+        }
+        else
+        {
+            WriteLine("MethodTable: <not loaded yet>");
         }
 
-        private void PrintTypeInfo(ClrType type)
-        {
-            WriteLine($"Token:       {type.MetadataToken:x16}");
+        WriteLine($"Name:        {type.Name}");
+    }
 
-            if (type.MethodTable != 0)
+    private void PrintMethodInfo(ClrMethod method)
+    {
+        WriteLine($"Token:       {(uint)method.MetadataToken:x16}");
+
+        if (method.MethodDesc != 0)
+        {
+            if (Console.SupportsDml)
             {
-                if (Console.SupportsDml)
-                {
-                    Console.WriteDml($"MethodTable: <exec cmd=\"!dumpmt /d {type.MethodTable:x}\">{type.MethodTable:x16}</exec>\n");
-                }
-                else
-                {
-                    WriteLine($"MethodTable: {type.MethodTable:x16}");
-                }
+                Console.WriteDml($"MethodDesc:  <exec cmd=\"!dumpmd /d {method.MethodDesc:x}\">{method.MethodDesc:x16}</exec>\n");
             }
             else
             {
-                WriteLine("MethodTable: <not loaded yet>");
+                WriteLine($"MethodDesc:  {method.MethodDesc:x16}");
             }
-
-            WriteLine($"Name:        {type.Name}");
+        }
+        else
+        {
+            WriteLine("MethodDesc:  <not loaded yet>");
         }
 
-        private void PrintMethodInfo(ClrMethod method)
-        {
-            WriteLine($"Token:       {(uint)method.MetadataToken:x16}");
+        WriteLine($"Name:        {method.Signature ?? method.Name ?? "<unknown>"}");
 
+        if (method.NativeCode != 0)
+        {
+            if (Console.SupportsDml)
+            {
+                Console.WriteDml($"JITTED Code Address: <exec cmd=\"!u {method.NativeCode:x}\">{method.NativeCode:x16}</exec>\n");
+            }
+            else
+            {
+                WriteLine($"JITTED Code Address: {method.NativeCode:x16}");
+            }
+        }
+        else
+        {
             if (method.MethodDesc != 0)
             {
                 if (Console.SupportsDml)
                 {
-                    Console.WriteDml($"MethodDesc:  <exec cmd=\"!dumpmd /d {method.MethodDesc:x}\">{method.MethodDesc:x16}</exec>\n");
+                    Console.WriteDml($"Not JITTED yet. Use <exec cmd=\"!bpmd -md {method.MethodDesc:x}\">!bpmd -md {method.MethodDesc:x16}</exec> to break on run.\n");
                 }
                 else
                 {
-                    WriteLine($"MethodDesc:  {method.MethodDesc:x16}");
+                    WriteLine($"Not JITTED yet. Use !bpmd -md {method.MethodDesc:x16} to break on run.");
                 }
             }
             else
             {
-                WriteLine("MethodDesc:  <not loaded yet>");
-            }
-
-            WriteLine($"Name:        {method.Signature ?? method.Name ?? "<unknown>"}");
-
-            if (method.NativeCode != 0)
-            {
-                if (Console.SupportsDml)
-                {
-                    Console.WriteDml($"JITTED Code Address: <exec cmd=\"!u {method.NativeCode:x}\">{method.NativeCode:x16}</exec>\n");
-                }
-                else
-                {
-                    WriteLine($"JITTED Code Address: {method.NativeCode:x16}");
-                }
-            }
-            else
-            {
-                if (method.MethodDesc != 0)
-                {
-                    if (Console.SupportsDml)
-                    {
-                        Console.WriteDml($"Not JITTED yet. Use <exec cmd=\"!bpmd -md {method.MethodDesc:x}\">!bpmd -md {method.MethodDesc:x16}</exec> to break on run.\n");
-                    }
-                    else
-                    {
-                        WriteLine($"Not JITTED yet. Use !bpmd -md {method.MethodDesc:x16} to break on run.");
-                    }
-                }
-                else
-                {
-                    WriteLine("Not JITTED yet.");
-                }
+                WriteLine("Not JITTED yet.");
             }
         }
+    }
 
-        private void PrintFieldInfo(ClrType type, ClrField field = null)
+    private void PrintFieldInfo(ClrType type, ClrField field = null)
+    {
+        WriteLine($"Field {field?.Name ?? "<unknown>"} (mdToken token) of");
+        PrintTypeInfo(type);
+    }
+
+    private static string GetModuleFileName(ClrModule module)
+    {
+        if (string.IsNullOrEmpty(module.Name))
         {
-            WriteLine($"Field {field?.Name ?? "<unknown>"} (mdToken token) of");
-            PrintTypeInfo(type);
+            return module.IsDynamic ? "<dynamic>" : "<unknown>";
         }
 
-        private static string GetModuleFileName(ClrModule module)
+        return Path.GetFileName(module.Name);
+    }
+
+    private static bool MatchesModuleName(ClrModule module, string name)
+    {
+        if (string.IsNullOrEmpty(module.Name))
         {
-            if (string.IsNullOrEmpty(module.Name))
-            {
-                return module.IsDynamic ? "<dynamic>" : "<unknown>";
-            }
-
-            return Path.GetFileName(module.Name);
-        }
-
-        private static bool MatchesModuleName(ClrModule module, string name)
-        {
-            if (string.IsNullOrEmpty(module.Name))
-            {
-                return false;
-            }
-
-            string fileName = Path.GetFileName(module.Name);
-
-            // Match by filename (with or without extension)
-            if (string.Equals(fileName, name, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            // Try without .dll extension
-            string fileNameWithoutExt = Path.GetFileNameWithoutExtension(module.Name);
-            if (string.Equals(fileNameWithoutExt, name, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            // Match by full path
-            if (string.Equals(module.Name, name, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
             return false;
         }
 
-        [HelpInvoke]
-        public static string GetDetailedHelp() =>
+        string fileName = Path.GetFileName(module.Name);
+
+        // Match by filename (with or without extension)
+        if (string.Equals(fileName, name, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // Try without .dll extension
+        string fileNameWithoutExt = Path.GetFileNameWithoutExtension(module.Name);
+        if (string.Equals(fileNameWithoutExt, name, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // Match by full path
+        if (string.Equals(module.Name, name, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    [HelpInvoke]
+    public static string GetDetailedHelp() =>
 @"Name2EE displays the MethodTable and EEClass for the specified type or method
 in the specified module. The specified module must be loaded in the process.
 
@@ -450,5 +450,4 @@ displayed and non-matching modules are summarized at the end.
 
     Scanned 45 modules which had no matches.
 ";
-    }
 }

@@ -17,92 +17,91 @@ using TestRunner = Microsoft.Diagnostics.CommonTestRunner.TestRunner;
 // Avoid unnecessary zero-length array allocations.  Use Array.Empty<object>() instead.
 #pragma warning disable CA1825
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe.UnitTests
+namespace Microsoft.Diagnostics.Monitoring.EventPipe.UnitTests;
+
+public class EventTracePipelineUnitTests
 {
-    public class EventTracePipelineUnitTests
+    private readonly ITestOutputHelper _output;
+
+    public static IEnumerable<object[]> Configurations => TestRunner.Configurations;
+
+    public EventTracePipelineUnitTests(ITestOutputHelper output)
     {
-        private readonly ITestOutputHelper _output;
+        _output = output;
+    }
 
-        public static IEnumerable<object[]> Configurations => TestRunner.Configurations;
-
-        public EventTracePipelineUnitTests(ITestOutputHelper output)
+    [Theory, MemberData(nameof(Configurations))]
+    public async Task TestTraceStopAsync(TestConfiguration config)
+    {
+        Stream eventStream = null;
+        await using (TestRunner testRunner = await PipelineTestUtilities.StartProcess(config, "TraceStopTest", _output))
         {
-            _output = output;
-        }
-
-        [Theory, MemberData(nameof(Configurations))]
-        public async Task TestTraceStopAsync(TestConfiguration config)
-        {
-            Stream eventStream = null;
-            await using (TestRunner testRunner = await PipelineTestUtilities.StartProcess(config, "TraceStopTest", _output))
+            DiagnosticsClient client = new(testRunner.Pid);
+            EventTracePipelineSettings settings = new()
             {
-                DiagnosticsClient client = new(testRunner.Pid);
-                EventTracePipelineSettings settings = new()
-                {
-                    Duration = Timeout.InfiniteTimeSpan,
-                    Configuration = new CpuProfileConfiguration()
+                Duration = Timeout.InfiniteTimeSpan,
+                Configuration = new CpuProfileConfiguration()
+            };
+
+            TaskCompletionSource<object> foundProviderSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            await using EventTracePipeline pipeline = new(client, settings, async (s, token) => {
+                eventStream = s;
+
+                using EventPipeEventSource eventSource = new(s);
+
+                // Dispose event source when cancelled.
+                using CancellationTokenRegistration _ = token.Register(() => eventSource.Dispose());
+
+                eventSource.Dynamic.All += (TraceEvent obj) => {
+                    if (string.Equals(obj.ProviderName, MonitoringSourceConfiguration.SampleProfilerProviderName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        foundProviderSource.TrySetResult(null);
+                    }
                 };
 
-                TaskCompletionSource<object> foundProviderSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                await Task.Run(() => Assert.True(eventSource.Process()), token);
+            });
 
-                await using EventTracePipeline pipeline = new(client, settings, async (s, token) => {
-                    eventStream = s;
+            await PipelineTestUtilities.ExecutePipelineWithTracee(
+                pipeline,
+                testRunner,
+                foundProviderSource);
+        }
 
-                    using EventPipeEventSource eventSource = new(s);
+        //Validate that the stream is only valid for the lifetime of the callback in the trace pipeline.
+        Assert.Throws<ObjectDisposedException>(() => eventStream.Read(new byte[4], 0, 4));
+    }
 
-                    // Dispose event source when cancelled.
-                    using CancellationTokenRegistration _ = token.Register(() => eventSource.Dispose());
+    [Theory, MemberData(nameof(Configurations))]
+    public async Task TestEventStreamCleanup(TestConfiguration config)
+    {
+        Stream eventStream = null;
+        using CancellationTokenSource cancellationTokenSource = new();
+        await using (TestRunner testRunner = await PipelineTestUtilities.StartProcess(config, "TestEventStreamCleanup", _output))
+        {
+            DiagnosticsClient client = new(testRunner.Pid);
+            EventTracePipelineSettings settings = new()
+            {
+                Duration = Timeout.InfiniteTimeSpan,
+                Configuration = new CpuProfileConfiguration()
+            };
 
-                    eventSource.Dynamic.All += (TraceEvent obj) => {
-                        if (string.Equals(obj.ProviderName, MonitoringSourceConfiguration.SampleProfilerProviderName, StringComparison.OrdinalIgnoreCase))
-                        {
-                            foundProviderSource.TrySetResult(null);
-                        }
-                    };
+            await using EventTracePipeline pipeline = new(client, settings, (s, token) => {
+                eventStream = s; //Clients should not do this.
+                cancellationTokenSource.Cancel();
+                token.ThrowIfCancellationRequested();
+                return Task.CompletedTask;
+            });
 
-                    await Task.Run(() => Assert.True(eventSource.Process()), token);
-                });
-
-                await PipelineTestUtilities.ExecutePipelineWithTracee(
+            await Assert.ThrowsAsync<OperationCanceledException>(
+                async () => await PipelineTestUtilities.ExecutePipelineWithTracee(
                     pipeline,
                     testRunner,
-                    foundProviderSource);
-            }
-
-            //Validate that the stream is only valid for the lifetime of the callback in the trace pipeline.
-            Assert.Throws<ObjectDisposedException>(() => eventStream.Read(new byte[4], 0, 4));
+                    cancellationTokenSource.Token));
         }
 
-        [Theory, MemberData(nameof(Configurations))]
-        public async Task TestEventStreamCleanup(TestConfiguration config)
-        {
-            Stream eventStream = null;
-            using CancellationTokenSource cancellationTokenSource = new();
-            await using (TestRunner testRunner = await PipelineTestUtilities.StartProcess(config, "TestEventStreamCleanup", _output))
-            {
-                DiagnosticsClient client = new(testRunner.Pid);
-                EventTracePipelineSettings settings = new()
-                {
-                    Duration = Timeout.InfiniteTimeSpan,
-                    Configuration = new CpuProfileConfiguration()
-                };
-
-                await using EventTracePipeline pipeline = new(client, settings, (s, token) => {
-                    eventStream = s; //Clients should not do this.
-                    cancellationTokenSource.Cancel();
-                    token.ThrowIfCancellationRequested();
-                    return Task.CompletedTask;
-                });
-
-                await Assert.ThrowsAsync<OperationCanceledException>(
-                    async () => await PipelineTestUtilities.ExecutePipelineWithTracee(
-                        pipeline,
-                        testRunner,
-                        cancellationTokenSource.Token));
-            }
-
-            //Validate that the stream is only valid for the lifetime of the callback in the trace pipeline.
-            Assert.Throws<ObjectDisposedException>(() => eventStream.Read(new byte[4], 0, 4));
-        }
+        //Validate that the stream is only valid for the lifetime of the callback in the trace pipeline.
+        Assert.Throws<ObjectDisposedException>(() => eventStream.Read(new byte[4], 0, 4));
     }
 }

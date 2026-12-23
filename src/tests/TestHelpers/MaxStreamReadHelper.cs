@@ -3,35 +3,34 @@
 
 using Microsoft.FileFormats;
 
-namespace TestHelpers
+namespace TestHelpers;
+
+public class MaxStreamReadHelper : IAddressSpace
 {
-    public class MaxStreamReadHelper : IAddressSpace
+    private readonly IAddressSpace _addressSpace;
+
+    public ulong Max { get; private set; }
+
+    public MaxStreamReadHelper(IAddressSpace address)
     {
-        private readonly IAddressSpace _addressSpace;
+        _addressSpace = address;
+    }
 
-        public ulong Max { get; private set; }
-
-        public MaxStreamReadHelper(IAddressSpace address)
+    public ulong Length
+    {
+        get
         {
-            _addressSpace = address;
+            return _addressSpace.Length;
         }
+    }
 
-        public ulong Length
+    public uint Read(ulong position, byte[] buffer, uint bufferOffset, uint count)
+    {
+        ulong max = position + count;
+        if (max > Max)
         {
-            get
-            {
-                return _addressSpace.Length;
-            }
+            Max = max;
         }
-
-        public uint Read(ulong position, byte[] buffer, uint bufferOffset, uint count)
-        {
-            ulong max = position + count;
-            if (max > Max)
-            {
-                Max = max;
-            }
-            return _addressSpace.Read(position, buffer, bufferOffset, count);
-        }
+        return _addressSpace.Read(position, buffer, bufferOffset, count);
     }
 }

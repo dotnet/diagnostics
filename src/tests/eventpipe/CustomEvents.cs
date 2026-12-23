@@ -9,52 +9,51 @@ using EventPipe.UnitTests.Common;
 using Microsoft.Diagnostics.NETCore.Client;
 using Xunit;
 
-namespace EventPipe.UnitTests.CustomEventsValidation
-{
-    public class MyEventSource : EventSource
-    {
-        public static MyEventSource Log = new();
+namespace EventPipe.UnitTests.CustomEventsValidation;
 
-        public void Event1() { WriteEvent(1); }
-        public void Event2(string fileName) { WriteEvent(2, fileName); }
-        public void Event3() { WriteEvent(3); }
+public class MyEventSource : EventSource
+{
+    public static MyEventSource Log = new();
+
+    public void Event1() { WriteEvent(1); }
+    public void Event2(string fileName) { WriteEvent(2, fileName); }
+    public void Event3() { WriteEvent(3); }
+}
+
+public class CustomEventTests
+{
+    private readonly ITestOutputHelper output;
+
+    public CustomEventTests(ITestOutputHelper outputHelper)
+    {
+        output = outputHelper;
     }
 
-    public class CustomEventTests
+    [Fact]
+    public async Task CustomEventProducesEventsWithNoKeywords()
     {
-        private readonly ITestOutputHelper output;
+        await RemoteTestExecutorHelper.RunTestCaseAsync(() => {
+            Dictionary<string, ExpectedEventCount> _expectedEventCounts = new()
+            {
+                { "MyEventSource", -1 },
+            };
 
-        public CustomEventTests(ITestOutputHelper outputHelper)
-        {
-            output = outputHelper;
-        }
-
-        [Fact]
-        public async Task CustomEventProducesEventsWithNoKeywords()
-        {
-            await RemoteTestExecutorHelper.RunTestCaseAsync(() => {
-                Dictionary<string, ExpectedEventCount> _expectedEventCounts = new()
+            Action _eventGeneratingAction = () => {
+                for (int i = 0; i < 1000; i++)
                 {
-                    { "MyEventSource", -1 },
-                };
+                    MyEventSource.Log.Event1();
+                    MyEventSource.Log.Event2("anotherFile");
+                    MyEventSource.Log.Event3();
+                }
+            };
 
-                Action _eventGeneratingAction = () => {
-                    for (int i = 0; i < 1000; i++)
-                    {
-                        MyEventSource.Log.Event1();
-                        MyEventSource.Log.Event2("anotherFile");
-                        MyEventSource.Log.Event3();
-                    }
-                };
+            List<EventPipeProvider> providers = new()
+            {
+                new EventPipeProvider("MyEventSource", EventLevel.Informational)
+            };
 
-                List<EventPipeProvider> providers = new()
-                {
-                    new EventPipeProvider("MyEventSource", EventLevel.Informational)
-                };
-
-                int ret = IpcTraceTest.RunAndValidateEventCounts(_expectedEventCounts, _eventGeneratingAction, providers, 1024, null);
-                Assert.Equal(100, ret);
-            }, output);
-        }
+            int ret = IpcTraceTest.RunAndValidateEventCounts(_expectedEventCounts, _eventGeneratingAction, providers, 1024, null);
+            Assert.Equal(100, ret);
+        }, output);
     }
 }

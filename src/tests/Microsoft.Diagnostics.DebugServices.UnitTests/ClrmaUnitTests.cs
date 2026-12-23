@@ -11,8 +11,8 @@ using Microsoft.Diagnostics.Clrma;
 using Microsoft.Diagnostics.Clrma.Commands;
 using Microsoft.Diagnostics.Clrma.Interop;
 using Microsoft.Diagnostics.DebugServices.Implementation;
-using Microsoft.Diagnostics.Runtime.Utilities;
 using Microsoft.Diagnostics.DebugServices.Interop.DbgEng;
+using Microsoft.Diagnostics.Runtime.Utilities;
 using Xunit;
 
 namespace Microsoft.Diagnostics.DebugServices.UnitTests;
@@ -119,8 +119,7 @@ public class ClrmaUnitTests
         FakeCrashInfoService crashInfo = new(threadId: 42);
         FakeCrashInfoModuleService moduleService = new(crashInfo);
 
-        TestTarget target = new(host, factory =>
-        {
+        TestTarget target = new(host, factory => {
             factory.AddServiceFactory<ICrashInfoModuleService>(_ => moduleService);
             factory.AddServiceFactory<IThreadService>(_ => new FakeThreadService(new FakeThread(42)));
         });
@@ -184,8 +183,7 @@ public class ClrmaUnitTests
 
         FakeLastEventDebugControl? debugControl = null;
         FakeDebugSystemObjects? debugSystem = null;
-        TestTarget target = new(host, factory =>
-        {
+        TestTarget target = new(host, factory => {
             factory.AddServiceFactory<ICrashInfoService>(_ => crashInfo);
             factory.AddServiceFactory<IThreadService>(_ => new FakeThreadService(currentThread, crashThread, eventThread));
             factory.AddServiceFactory<INativeDebugControl>(_ => debugControl!);
@@ -259,8 +257,7 @@ public class ClrmaUnitTests
         // When DbgEng services are available, uint.MaxValue uses GetLastEventInformation + GetThreadIdsByIndex.
         debugControl = new FakeLastEventDebugControl(eventThreadIndex: 3);
         debugSystem = new FakeDebugSystemObjects(expectedIndex: 3, osThreadId: 123);
-        TestTarget dbgEngTarget = new(host, factory =>
-        {
+        TestTarget dbgEngTarget = new(host, factory => {
             factory.AddServiceFactory<ICrashInfoService>(_ => crashInfo);
             factory.AddServiceFactory<IThreadService>(_ => new FakeThreadService(currentThread, crashThread, eventThread));
             factory.AddServiceFactory<INativeDebugControl>(_ => debugControl);

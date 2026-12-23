@@ -16,7 +16,8 @@ public unsafe partial interface INativeDebugAdvanced2 : INativeDebugAdvanced
     [PreserveSig] int Reserved05();
     [PreserveSig] int Reserved06();
     [PreserveSig] int Reserved07();
-    [PreserveSig] int GetSymbolInformation(
+    [PreserveSig]
+    int GetSymbolInformation(
         DEBUG_SYMINFO which,
         ulong arg64,
         uint arg32,

@@ -8,143 +8,142 @@ using System.Linq;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.Runtime;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+/// <summary>
+/// Prints objects and statistics for a range of object pointers.
+/// </summary>
+[Command(Name = "notreachableinrange", Help = "A helper command for !finalizerqueue")]
+public class NotReachableInRangeCommand : ClrRuntimeCommandBase
 {
-    /// <summary>
-    /// Prints objects and statistics for a range of object pointers.
-    /// </summary>
-    [Command(Name = "notreachableinrange", Help = "A helper command for !finalizerqueue")]
-    public class NotReachableInRangeCommand : ClrRuntimeCommandBase
+    public NotReachableInRangeCommand(
+        IServiceProvider services,
+        LiveObjectService liveObjects,
+        RootCacheService rootCache,
+        DumpHeapService dumpHeap,
+        IMemoryService memory)
+        : base(services)
     {
-        public NotReachableInRangeCommand(
-            IServiceProvider services,
-            LiveObjectService liveObjects,
-            RootCacheService rootCache,
-            DumpHeapService dumpHeap,
-            IMemoryService memory)
-            : base(services)
+        LiveObjects = liveObjects;
+        RootCache = rootCache;
+        DumpHeap = dumpHeap;
+        Memory = memory;
+    }
+
+    private HashSet<ulong> _nonFQLiveObjects;
+
+    public LiveObjectService LiveObjects { get; }
+
+    public RootCacheService RootCache { get; }
+
+    public DumpHeapService DumpHeap { get; }
+
+    public IMemoryService Memory { get; }
+
+    [Option<bool>(Name = "-short")]
+    public bool Short { get; set; }
+
+    [Option<bool>(Name = "-nofinalizer")]
+    public bool NoFinalizer { get; set; }
+
+    [Argument<string>(Name = "start")]
+    public string StartAddress { get; set; }
+
+    [Argument<string>(Name = "end")]
+    public string EndAddress { get; set; }
+
+    public override void Invoke()
+    {
+        if (!TryParseAddress(StartAddress, out ulong start))
         {
-            LiveObjects = liveObjects;
-            RootCache = rootCache;
-            DumpHeap = dumpHeap;
-            Memory = memory;
+            throw new ArgumentException($"Could not parse start address: {StartAddress}");
         }
 
-        private HashSet<ulong> _nonFQLiveObjects;
-
-        public LiveObjectService LiveObjects { get; }
-
-        public RootCacheService RootCache { get; }
-
-        public DumpHeapService DumpHeap { get; }
-
-        public IMemoryService Memory { get; }
-
-        [Option<bool>(Name = "-short")]
-        public bool Short { get; set; }
-
-        [Option<bool>(Name = "-nofinalizer")]
-        public bool NoFinalizer { get; set; }
-
-        [Argument<string>(Name = "start")]
-        public string StartAddress { get; set; }
-
-        [Argument<string>(Name = "end")]
-        public string EndAddress { get; set; }
-
-        public override void Invoke()
+        if (!TryParseAddress(EndAddress, out ulong end))
         {
-            if (!TryParseAddress(StartAddress, out ulong start))
-            {
-                throw new ArgumentException($"Could not parse start address: {StartAddress}");
-            }
-
-            if (!TryParseAddress(EndAddress, out ulong end))
-            {
-                throw new ArgumentException($"Could not parse end address: {EndAddress}");
-            }
-
-            // pointer align
-            start &= ~(((ulong)Memory.PointerSize) - 1);
-            ulong curr = start;
-
-            IEnumerable<ClrObject> liveObjs = EnumerateLiveObjectsInRange(end, curr);
-            DumpHeap.PrintHeap(liveObjs, Short ? DumpHeapService.DisplayKind.Short : DumpHeapService.DisplayKind.Normal, statsOnly: false, printFragmentation: false);
+            throw new ArgumentException($"Could not parse end address: {EndAddress}");
         }
 
-        private IEnumerable<ClrObject> EnumerateLiveObjectsInRange(ulong end, ulong curr)
+        // pointer align
+        start &= ~(((ulong)Memory.PointerSize) - 1);
+        ulong curr = start;
+
+        IEnumerable<ClrObject> liveObjs = EnumerateLiveObjectsInRange(end, curr);
+        DumpHeap.PrintHeap(liveObjs, Short ? DumpHeapService.DisplayKind.Short : DumpHeapService.DisplayKind.Normal, statsOnly: false, printFragmentation: false);
+    }
+
+    private IEnumerable<ClrObject> EnumerateLiveObjectsInRange(ulong end, ulong curr)
+    {
+        while (curr < end)
         {
-            while (curr < end)
+            Console.CancellationToken.ThrowIfCancellationRequested();
+
+            if (!Memory.ReadPointer(curr, out ulong objAddress))
             {
-                Console.CancellationToken.ThrowIfCancellationRequested();
-
-                if (!Memory.ReadPointer(curr, out ulong objAddress))
-                {
-                    throw new IOException($"Could not read pointer {curr:x}");
-                }
-
-                ClrObject obj = Runtime.Heap.GetObject(objAddress);
-                if (!obj.IsValid)
-                {
-                    Console.WriteLineWarning($"Warning: {objAddress:x} is not a valid object");
-                }
-
-                if (IsDead(obj))
-                {
-                    yield return obj;
-                }
-
-                curr += (uint)Memory.PointerSize;
+                throw new IOException($"Could not read pointer {curr:x}");
             }
+
+            ClrObject obj = Runtime.Heap.GetObject(objAddress);
+            if (!obj.IsValid)
+            {
+                Console.WriteLineWarning($"Warning: {objAddress:x} is not a valid object");
+            }
+
+            if (IsDead(obj))
+            {
+                yield return obj;
+            }
+
+            curr += (uint)Memory.PointerSize;
         }
+    }
 
-        private bool IsDead(ClrObject obj)
+    private bool IsDead(ClrObject obj)
+    {
+        if (NoFinalizer)
         {
-            if (NoFinalizer)
+            _nonFQLiveObjects ??= GetNonFQLiveObjects();
+            return !_nonFQLiveObjects.Contains(obj);
+        }
+        else
+        {
+            return !LiveObjects.IsLive(obj);
+        }
+    }
+
+    private HashSet<ulong> GetNonFQLiveObjects()
+    {
+        // It's really rare to need non-FQ roots (just !finalizerqueue).  We'll calculate this on
+        // demand instead of caching it and possibly holding too much memory for something we'll
+        // never need again.
+        HashSet<ulong> live = new();
+        Queue<ulong> todo = new();
+        IEnumerable<ClrRoot> nonFQRoots = RootCache.GetStackRoots().Concat(RootCache.GetHandleRoots());
+        foreach (ClrRoot root in nonFQRoots)
+        {
+            Console.CancellationToken.ThrowIfCancellationRequested();
+            if (live.Add(root.Object))
             {
-                _nonFQLiveObjects ??= GetNonFQLiveObjects();
-                return !_nonFQLiveObjects.Contains(obj);
-            }
-            else
-            {
-                return !LiveObjects.IsLive(obj);
+                todo.Enqueue(root.Object);
             }
         }
 
-        private HashSet<ulong> GetNonFQLiveObjects()
+        while (todo.Count > 0)
         {
-            // It's really rare to need non-FQ roots (just !finalizerqueue).  We'll calculate this on
-            // demand instead of caching it and possibly holding too much memory for something we'll
-            // never need again.
-            HashSet<ulong> live = new();
-            Queue<ulong> todo = new();
-            IEnumerable<ClrRoot> nonFQRoots = RootCache.GetStackRoots().Concat(RootCache.GetHandleRoots());
-            foreach (ClrRoot root in nonFQRoots)
+            Console.CancellationToken.ThrowIfCancellationRequested();
+
+            ulong currAddress = todo.Dequeue();
+            ClrObject obj = Runtime.Heap.GetObject(currAddress);
+
+            foreach (ulong address in obj.EnumerateReferenceAddresses(carefully: false, considerDependantHandles: true))
             {
-                Console.CancellationToken.ThrowIfCancellationRequested();
-                if (live.Add(root.Object))
+                if (live.Add(address))
                 {
-                    todo.Enqueue(root.Object);
+                    todo.Enqueue(address);
                 }
             }
-
-            while (todo.Count > 0)
-            {
-                Console.CancellationToken.ThrowIfCancellationRequested();
-
-                ulong currAddress = todo.Dequeue();
-                ClrObject obj = Runtime.Heap.GetObject(currAddress);
-
-                foreach (ulong address in obj.EnumerateReferenceAddresses(carefully: false, considerDependantHandles: true))
-                {
-                    if (live.Add(address))
-                    {
-                        todo.Enqueue(address);
-                    }
-                }
-            }
-
-            return live;
         }
+
+        return live;
     }
 }

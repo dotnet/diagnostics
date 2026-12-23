@@ -3,16 +3,15 @@
 
 using System.Net.Sockets;
 
-namespace Microsoft.Diagnostics.NETCore.Client
-{
-    internal sealed class ExposedSocketNetworkStream :
-        NetworkStream
-    {
-        public ExposedSocketNetworkStream(Socket socket, bool ownsSocket)
-            : base(socket, ownsSocket)
-        {
-        }
+namespace Microsoft.Diagnostics.NETCore.Client;
 
-        public new Socket Socket => base.Socket;
+internal sealed class ExposedSocketNetworkStream :
+    NetworkStream
+{
+    public ExposedSocketNetworkStream(Socket socket, bool ownsSocket)
+        : base(socket, ownsSocket)
+    {
     }
+
+    public new Socket Socket => base.Socket;
 }

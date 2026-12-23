@@ -6,40 +6,39 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace Microsoft.FileFormats
+namespace Microsoft.FileFormats;
+
+public class ValidationRule
 {
-    public class ValidationRule
+    private Func<bool> _checkFunc;
+    private ValidationRule[] _prereqs;
+
+    public ValidationRule(string errorMessage, Func<bool> checkFunc) : this(errorMessage, checkFunc, null) { }
+
+    public ValidationRule(string errorMessage, Func<bool> checkFunc, params ValidationRule[] prerequisiteValidations)
     {
-        private Func<bool> _checkFunc;
-        private ValidationRule[] _prereqs;
+        ErrorMessage = errorMessage;
+        _checkFunc = checkFunc;
+        _prereqs = prerequisiteValidations;
+    }
 
-        public ValidationRule(string errorMessage, Func<bool> checkFunc) : this(errorMessage, checkFunc, null) { }
+    public string ErrorMessage { get; private set; }
 
-        public ValidationRule(string errorMessage, Func<bool> checkFunc, params ValidationRule[] prerequisiteValidations)
+    public bool CheckPrerequisites()
+    {
+        return _prereqs == null || _prereqs.All(v => v.Check());
+    }
+
+    public bool Check()
+    {
+        return CheckPrerequisites() && _checkFunc();
+    }
+
+    public void CheckThrowing()
+    {
+        if (!Check())
         {
-            ErrorMessage = errorMessage;
-            _checkFunc = checkFunc;
-            _prereqs = prerequisiteValidations;
-        }
-
-        public string ErrorMessage { get; private set; }
-
-        public bool CheckPrerequisites()
-        {
-            return _prereqs == null || _prereqs.All(v => v.Check());
-        }
-
-        public bool Check()
-        {
-            return CheckPrerequisites() && _checkFunc();
-        }
-
-        public void CheckThrowing()
-        {
-            if (!Check())
-            {
-                throw new BadInputFormatException(ErrorMessage);
-            }
+            throw new BadInputFormatException(ErrorMessage);
         }
     }
 }

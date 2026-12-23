@@ -13,13 +13,12 @@
 // how we should retry. So this give us a way to encode the retry strategy in the
 // profiles without having to introducing new concepts.
 //
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+public enum RetryStrategy
 {
-    public enum RetryStrategy
-    {
-        NothingToRetry = 0,
-        DropKeywordKeepRundown = 1,
-        DropKeywordDropRundown = 2,
-        ForbiddenToRetry = 3
-    }
+    NothingToRetry = 0,
+    DropKeywordKeepRundown = 1,
+    DropKeywordDropRundown = 2,
+    ForbiddenToRetry = 3
 }

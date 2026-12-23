@@ -6,58 +6,57 @@ using Microsoft.Diagnostics.DebugServices;
 using Microsoft.Diagnostics.DebugServices.Implementation;
 using Microsoft.Diagnostics.Runtime.Utilities;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+/// <summary>
+/// Provides the context services on native debuggers
+/// </summary>
+internal sealed class ContextServiceFromDebuggerServices : ContextService
 {
-    /// <summary>
-    /// Provides the context services on native debuggers
-    /// </summary>
-    internal sealed class ContextServiceFromDebuggerServices : ContextService
+    private readonly IDebuggerServices _debuggerServices;
+
+    internal ContextServiceFromDebuggerServices(IHost host, IDebuggerServices debuggerServices)
+        : base(host)
     {
-        private readonly IDebuggerServices _debuggerServices;
+        Debug.Assert(debuggerServices != null);
+        _debuggerServices = debuggerServices;
+    }
 
-        internal ContextServiceFromDebuggerServices(IHost host, IDebuggerServices debuggerServices)
-            : base(host)
+    protected override IThread GetCurrentThread()
+    {
+        HResult hr = _debuggerServices.GetCurrentThreadId(out uint threadId);
+        if (hr != HResult.S_OK)
         {
-            Debug.Assert(debuggerServices != null);
-            _debuggerServices = debuggerServices;
+            Trace.TraceError("GetCurrentThreadId() FAILED {0:X8}", hr);
+            return null;
         }
-
-        protected override IThread GetCurrentThread()
+        IThread currentThread;
+        try
         {
-            HResult hr = _debuggerServices.GetCurrentThreadId(out uint threadId);
+            currentThread = ThreadService?.GetThreadFromId(threadId);
+
+        }
+        catch (DiagnosticsException ex)
+        {
+            Trace.TraceError(ex.ToString());
+            return null;
+        }
+        // This call fires the context change event if the thread obtain by the host debugger differs from the current thread
+        base.SetCurrentThread(currentThread);
+        return currentThread;
+    }
+
+    public override void SetCurrentThread(IThread thread)
+    {
+        if (thread != null)
+        {
+            HResult hr = _debuggerServices.SetCurrentThreadId(thread.ThreadId);
             if (hr != HResult.S_OK)
             {
-                Trace.TraceError("GetCurrentThreadId() FAILED {0:X8}", hr);
-                return null;
+                Trace.TraceError("SetCurrentThreadId() FAILED {0:X8}", hr);
+                return;
             }
-            IThread currentThread;
-            try
-            {
-                currentThread = ThreadService?.GetThreadFromId(threadId);
-
-            }
-            catch (DiagnosticsException ex)
-            {
-                Trace.TraceError(ex.ToString());
-                return null;
-            }
-            // This call fires the context change event if the thread obtain by the host debugger differs from the current thread
-            base.SetCurrentThread(currentThread);
-            return currentThread;
         }
-
-        public override void SetCurrentThread(IThread thread)
-        {
-            if (thread != null)
-            {
-                HResult hr = _debuggerServices.SetCurrentThreadId(thread.ThreadId);
-                if (hr != HResult.S_OK)
-                {
-                    Trace.TraceError("SetCurrentThreadId() FAILED {0:X8}", hr);
-                    return;
-                }
-            }
-            base.SetCurrentThread(thread);
-        }
+        base.SetCurrentThread(thread);
     }
 }

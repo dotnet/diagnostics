@@ -157,8 +157,7 @@ internal sealed class CrashInfoClrmaProvider : ICLRManagedAnalysis
                 if (_crashInfoService is not null)
                 {
                     WeakReference<CrashInfoClrmaProvider> weakSelf = new(this);
-                    _target.OnFlushEvent.RegisterOneShot(() =>
-                    {
+                    _target.OnFlushEvent.RegisterOneShot(() => {
                         if (weakSelf.TryGetTarget(out CrashInfoClrmaProvider? self))
                         {
                             self._crashInfoService = null;

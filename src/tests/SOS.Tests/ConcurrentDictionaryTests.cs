@@ -132,7 +132,7 @@ public sealed class ConcurrentDictionaryTests
             }
         }
 
-        Assert.Equal([ 1, 2 ], keys.Order());
+        Assert.Equal([1, 2], keys.Order());
     }
 
     [SosTheory]

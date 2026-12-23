@@ -3,31 +3,30 @@
 
 #nullable enable
 
-using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+internal readonly ref struct LogRecordScopeContainer
 {
-    internal readonly ref struct LogRecordScopeContainer
+    private readonly ReadOnlySpan<LogObject> _Scopes;
+
+    public LogRecordScopeContainer(
+        ReadOnlySpan<LogObject> scopes)
     {
-        private readonly ReadOnlySpan<LogObject> _Scopes;
-
-        public LogRecordScopeContainer(
-            ReadOnlySpan<LogObject> scopes)
-        {
-            _Scopes = scopes;
-        }
-
-        public void ForEachScope<T>(LogRecordScopeAction<T> callback, ref T state)
-        {
-            foreach (LogObject scope in _Scopes)
-            {
-                callback(scope.ToSpan(), ref state);
-            }
-        }
-
-        public delegate void LogRecordScopeAction<T>(
-            ReadOnlySpan<KeyValuePair<string, object?>> attributes,
-            ref T state);
+        _Scopes = scopes;
     }
+
+    public void ForEachScope<T>(LogRecordScopeAction<T> callback, ref T state)
+    {
+        foreach (LogObject scope in _Scopes)
+        {
+            callback(scope.ToSpan(), ref state);
+        }
+    }
+
+    public delegate void LogRecordScopeAction<T>(
+        ReadOnlySpan<KeyValuePair<string, object?>> attributes,
+        ref T state);
 }

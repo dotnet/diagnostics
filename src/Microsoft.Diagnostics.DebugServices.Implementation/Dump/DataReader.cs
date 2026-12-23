@@ -10,200 +10,199 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.Runtime;
 
-namespace Microsoft.Diagnostics.DebugServices.Implementation
+namespace Microsoft.Diagnostics.DebugServices.Implementation;
+
+/// <summary>
+/// ClrMD runtime service implementation. This MUST never be disposable.
+/// </summary>
+public class DataReader : IDataReader
 {
-    /// <summary>
-    /// ClrMD runtime service implementation. This MUST never be disposable.
-    /// </summary>
-    public class DataReader : IDataReader
+    private readonly ITarget _target;
+    private IEnumerable<ModuleInfo> _modules;
+
+    private IModuleService ModuleService { get; }
+
+    private IMemoryService MemoryService { get; }
+
+    private IThreadService ThreadService { get; }
+
+    public DataReader(ITarget target, IModuleService moduleService, IMemoryService memoryService, IThreadService threadService)
     {
-        private readonly ITarget _target;
-        private IEnumerable<ModuleInfo> _modules;
+        _target = target;
+        ModuleService = moduleService;
+        MemoryService = memoryService;
+        ThreadService = threadService;
+        target.OnFlushEvent.Register(() => _modules = null);
+    }
 
-        private IModuleService ModuleService { get; }
+    #region IDataReader
 
-        private IMemoryService MemoryService { get; }
+    string IDataReader.DisplayName => "";
 
-        private IThreadService ThreadService { get; }
+    bool IDataReader.IsThreadSafe => false;
 
-        public DataReader(ITarget target, IModuleService moduleService, IMemoryService memoryService, IThreadService threadService)
+    OSPlatform IDataReader.TargetPlatform => _target.OperatingSystem;
+
+    Architecture IDataReader.Architecture => _target.Architecture;
+
+    int IDataReader.ProcessId => unchecked((int)_target.ProcessId.GetValueOrDefault());
+
+    IEnumerable<ModuleInfo> IDataReader.EnumerateModules() => _modules ??= ModuleService.EnumerateModules().Select((module) => new DataReaderModule(this, module)).ToList();
+
+    bool IDataReader.GetThreadContext(uint threadId, uint contextFlags, Span<byte> context)
+    {
+        try
         {
-            _target = target;
-            ModuleService = moduleService;
-            MemoryService = memoryService;
-            ThreadService = threadService;
-            target.OnFlushEvent.Register(() => _modules = null);
+            ThreadService.GetThreadFromId(threadId).GetThreadContext(context);
+            return true;
+        }
+        catch (Exception ex) when (ex is DiagnosticsException or ArgumentOutOfRangeException)
+        {
+            Trace.TraceError($"GetThreadContext: {threadId} exception {ex.Message}");
+        }
+        return false;
+    }
+
+    void IDataReader.FlushCachedData()
+    {
+    }
+
+    #endregion
+
+    #region IMemoryReader
+
+    int IMemoryReader.PointerSize => MemoryService.PointerSize;
+
+    int IMemoryReader.Read(ulong address, Span<byte> buffer)
+    {
+        MemoryService.ReadMemory(address, buffer, out int bytesRead);
+        return bytesRead;
+    }
+
+    bool IMemoryReader.Read<T>(ulong address, out T value)
+    {
+        Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<T>()];
+        if (((IMemoryReader)this).Read(address, buffer) == buffer.Length)
+        {
+            value = Unsafe.As<byte, T>(ref MemoryMarshal.GetReference(buffer));
+            return true;
+        }
+        value = default;
+        return false;
+    }
+
+    T IMemoryReader.Read<T>(ulong address)
+    {
+        ((IMemoryReader)this).Read(address, out T result);
+        return result;
+    }
+
+    bool IMemoryReader.ReadPointer(ulong address, out ulong value)
+    {
+        return MemoryService.ReadPointer(address, out value);
+    }
+
+    ulong IMemoryReader.ReadPointer(ulong address)
+    {
+        MemoryService.ReadPointer(address, out ulong value);
+        return value;
+    }
+
+    #endregion
+
+    private sealed class DataReaderModule : ModuleInfo
+    {
+        private readonly IDataReader _reader;
+        private readonly IModule _module;
+        private IResourceNode _resourceRoot;
+
+        public DataReaderModule(IDataReader reader, IModule module)
+            : base(module.ImageBase, module.FileName)
+        {
+            _reader = reader;
+            _module = module;
         }
 
-        #region IDataReader
+        protected override long ImageSizeCore => unchecked((long)_module.ImageSize);
 
-        string IDataReader.DisplayName => "";
+        public override int IndexFileSize => unchecked((int)_module.IndexFileSize.GetValueOrDefault(0));
 
-        bool IDataReader.IsThreadSafe => false;
+        public override int IndexTimeStamp => unchecked((int)_module.IndexTimeStamp.GetValueOrDefault(0));
 
-        OSPlatform IDataReader.TargetPlatform => _target.OperatingSystem;
+        public override ModuleKind Kind => ModuleKind.Unknown;
 
-        Architecture IDataReader.Architecture => _target.Architecture;
-
-        int IDataReader.ProcessId => unchecked((int)_target.ProcessId.GetValueOrDefault());
-
-        IEnumerable<ModuleInfo> IDataReader.EnumerateModules() => _modules ??= ModuleService.EnumerateModules().Select((module) => new DataReaderModule(this, module)).ToList();
-
-        bool IDataReader.GetThreadContext(uint threadId, uint contextFlags, Span<byte> context)
+        public override Version Version
         {
-            try
+            get
             {
-                ThreadService.GetThreadFromId(threadId).GetThreadContext(context);
-                return true;
-            }
-            catch (Exception ex) when (ex is DiagnosticsException or ArgumentOutOfRangeException)
-            {
-                Trace.TraceError($"GetThreadContext: {threadId} exception {ex.Message}");
-            }
-            return false;
-        }
-
-        void IDataReader.FlushCachedData()
-        {
-        }
-
-        #endregion
-
-        #region IMemoryReader
-
-        int IMemoryReader.PointerSize => MemoryService.PointerSize;
-
-        int IMemoryReader.Read(ulong address, Span<byte> buffer)
-        {
-            MemoryService.ReadMemory(address, buffer, out int bytesRead);
-            return bytesRead;
-        }
-
-        bool IMemoryReader.Read<T>(ulong address, out T value)
-        {
-            Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<T>()];
-            if (((IMemoryReader)this).Read(address, buffer) == buffer.Length)
-            {
-                value = Unsafe.As<byte, T>(ref MemoryMarshal.GetReference(buffer));
-                return true;
-            }
-            value = default;
-            return false;
-        }
-
-        T IMemoryReader.Read<T>(ulong address)
-        {
-            ((IMemoryReader)this).Read(address, out T result);
-            return result;
-        }
-
-        bool IMemoryReader.ReadPointer(ulong address, out ulong value)
-        {
-            return MemoryService.ReadPointer(address, out value);
-        }
-
-        ulong IMemoryReader.ReadPointer(ulong address)
-        {
-            MemoryService.ReadPointer(address, out ulong value);
-            return value;
-        }
-
-        #endregion
-
-        private sealed class DataReaderModule : ModuleInfo
-        {
-            private readonly IDataReader _reader;
-            private readonly IModule _module;
-            private IResourceNode _resourceRoot;
-
-            public DataReaderModule(IDataReader reader, IModule module)
-                : base(module.ImageBase, module.FileName)
-            {
-                _reader = reader;
-                _module = module;
-            }
-
-            protected override long ImageSizeCore => unchecked((long)_module.ImageSize);
-
-            public override int IndexFileSize => unchecked((int)_module.IndexFileSize.GetValueOrDefault(0));
-
-            public override int IndexTimeStamp => unchecked((int)_module.IndexTimeStamp.GetValueOrDefault(0));
-
-            public override ModuleKind Kind => ModuleKind.Unknown;
-
-            public override Version Version
-            {
-                get
+                try
                 {
-                    try
-                    {
-                        return _module.GetVersionData() ?? Utilities.EmptyVersion;
-                    }
-                    catch (DiagnosticsException ex)
-                    {
-                        Trace.TraceError($"ModuleInfo.Version: {_module.ImageBase:X16} exception {ex.Message}");
-                    }
-                    return Utilities.EmptyVersion;
+                    return _module.GetVersionData() ?? Utilities.EmptyVersion;
                 }
-            }
-
-            public override ImmutableArray<byte> BuildId
-            {
-                get
+                catch (DiagnosticsException ex)
                 {
-                    try
-                    {
-                        return _module.BuildId;
-                    }
-                    catch (DiagnosticsException ex)
-                    {
-                        Trace.TraceError($"ModuleInfo.BuildId: {_module.ImageBase:X16} exception {ex.Message}");
-                    }
-                    return ImmutableArray<byte>.Empty;
+                    Trace.TraceError($"ModuleInfo.Version: {_module.ImageBase:X16} exception {ex.Message}");
                 }
+                return Utilities.EmptyVersion;
             }
+        }
 
-            public override PdbInfo Pdb
+        public override ImmutableArray<byte> BuildId
+        {
+            get
             {
-                get
+                try
                 {
-                    try
+                    return _module.BuildId;
+                }
+                catch (DiagnosticsException ex)
+                {
+                    Trace.TraceError($"ModuleInfo.BuildId: {_module.ImageBase:X16} exception {ex.Message}");
+                }
+                return ImmutableArray<byte>.Empty;
+            }
+        }
+
+        public override PdbInfo Pdb
+        {
+            get
+            {
+                try
+                {
+                    PdbFileInfo pdbFileInfo = _module.GetPdbFileInfos().Where((pdbFileInfo) => pdbFileInfo.IsPortable).LastOrDefault();
+                    if (pdbFileInfo is null)
                     {
-                        PdbFileInfo pdbFileInfo = _module.GetPdbFileInfos().Where((pdbFileInfo) => pdbFileInfo.IsPortable).LastOrDefault();
+                        pdbFileInfo = _module.GetPdbFileInfos().LastOrDefault();
                         if (pdbFileInfo is null)
                         {
-                            pdbFileInfo = _module.GetPdbFileInfos().LastOrDefault();
-                            if (pdbFileInfo is null)
-                            {
-                                return default;
-                            }
+                            return default;
                         }
-                        return new PdbInfo(pdbFileInfo.Path, pdbFileInfo.Guid, pdbFileInfo.Revision);
                     }
-                    catch (DiagnosticsException ex)
-                    {
-                        Trace.TraceError($"ModuleInfo.Pdb: {_module.ImageBase:X16} exception {ex.Message}");
-                    }
-                    return default;
+                    return new PdbInfo(pdbFileInfo.Path, pdbFileInfo.Guid, pdbFileInfo.Revision);
                 }
-            }
-
-            public override bool IsManaged => _module.IsManaged;
-
-            public override ulong GetExportSymbolAddress(string symbol)
-            {
-                IExportSymbols exportSymbols = _module.Services.GetService<IExportSymbols>();
-                if (exportSymbols is not null)
+                catch (DiagnosticsException ex)
                 {
-                    if (exportSymbols.TryGetSymbolAddress(symbol, out ulong offset))
-                    {
-                        return offset;
-                    }
+                    Trace.TraceError($"ModuleInfo.Pdb: {_module.ImageBase:X16} exception {ex.Message}");
                 }
-                return 0;
+                return default;
             }
-
-            public override IResourceNode ResourceRoot => _resourceRoot ??= ModuleInfo.TryCreateResourceRoot(_reader, _module.ImageBase, _module.ImageSize, _module.IsFileLayout.GetValueOrDefault(false));
         }
+
+        public override bool IsManaged => _module.IsManaged;
+
+        public override ulong GetExportSymbolAddress(string symbol)
+        {
+            IExportSymbols exportSymbols = _module.Services.GetService<IExportSymbols>();
+            if (exportSymbols is not null)
+            {
+                if (exportSymbols.TryGetSymbolAddress(symbol, out ulong offset))
+                {
+                    return offset;
+                }
+            }
+            return 0;
+        }
+
+        public override IResourceNode ResourceRoot => _resourceRoot ??= ModuleInfo.TryCreateResourceRoot(_reader, _module.ImageBase, _module.ImageSize, _module.IsFileLayout.GetValueOrDefault(false));
     }
 }

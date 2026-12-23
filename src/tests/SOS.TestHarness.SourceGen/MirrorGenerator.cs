@@ -37,8 +37,7 @@ public sealed class TestTargetsMirrorGenerator : IIncrementalGenerator
             .Select(static (a, ct) => a.GetText(ct)?.ToString() ?? string.Empty)
             .Collect();
 
-        context.RegisterSourceOutput(sources, static (spc, files) =>
-        {
+        context.RegisterSourceOutput(sources, static (spc, files) => {
             Dictionary<string, MirrorType> types = new(StringComparer.Ordinal);
             foreach (string file in files)
             {
