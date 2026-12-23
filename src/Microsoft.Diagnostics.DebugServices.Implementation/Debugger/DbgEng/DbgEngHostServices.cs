@@ -139,27 +139,13 @@ public sealed class DbgEngHostServices : HostServices
         }
 
         RefreshSymbolPath();
-        if (dbgEngServices.GetCurrentProcessId(out uint processId).IsOK)
-        {
-            hr = UpdateTarget(processId);
-            if (hr < 0)
-            {
-                return hr;
-            }
-        }
+
         return HResult.S_OK;
     }
 
     public override int DispatchCommand(string? commandName, string? commandArguments)
     {
-        if (_dbgEngServices is not null)
-        {
-            _dbgEngServices.FlushCheck();
-            if (_dbgEngServices.GetCurrentProcessId(out uint processId).IsOK)
-            {
-                UpdateTarget(processId);
-            }
-        }
+        _dbgEngServices?.FlushCheck();
         return base.DispatchCommand(commandName, commandArguments);
     }
 
