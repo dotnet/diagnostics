@@ -82,6 +82,7 @@ jobs:
           /p:SOSTestToolLayout=Packaged
           /p:SOSTestPackageDirectory=$(Build.SourcesDirectory)/artifacts/tmp/packaged-sos-packages
           /p:OfficialBuild=false
+          /p:EnableHelixJobMonitor=true
           /bl:$(Build.SourcesDirectory)/artifacts/log/${{ parameters.configuration }}/SendTestsToHelix.binlog
         env:
           HelixSource: official/dotnet/diagnostics/packaged-sos
@@ -94,7 +95,6 @@ jobs:
             HelixTargetQueues: $(helix_${{ parameters.platform.queueKey }}_internal)
             HelixAccessToken: $(HelixApiAccessToken)
           HelixPreCommands: ${{ coalesce(parameters.platform.helixPreCommands, '') }}
-          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
 
     - task: CopyFiles@2
       displayName: Gather Helix logs
