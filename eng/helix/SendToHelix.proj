@@ -5,8 +5,9 @@
     <Language>msbuild</Language>
     <TargetFramework>$(NetCoreAppTestTargetFramework)</TargetFramework>
     <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
-    <EnableAzurePipelinesReporter Condition="'$(SYSTEM_ACCESSTOKEN)' != ''">true</EnableAzurePipelinesReporter>
-    <EnableAzurePipelinesReporter Condition="'$(SYSTEM_ACCESSTOKEN)' == ''">false</EnableAzurePipelinesReporter>
+    <!-- In CI, the Helix job monitor job publishes results to Azure DevOps. -->
+    <EnableAzurePipelinesReporter Condition="'$(SYSTEM_ACCESSTOKEN)' != '' and '$(EnableHelixJobMonitor)' != 'true'">true</EnableAzurePipelinesReporter>
+    <EnableAzurePipelinesReporter Condition="'$(SYSTEM_ACCESSTOKEN)' == '' or '$(EnableHelixJobMonitor)' == 'true'">false</EnableAzurePipelinesReporter>
     <EnableXUnitReporter>true</EnableXUnitReporter>
     <WaitForWorkItemCompletion>true</WaitForWorkItemCompletion>
     <FailOnWorkItemFailure>true</FailOnWorkItemFailure>
