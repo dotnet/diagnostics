@@ -61,6 +61,7 @@ jobs:
           /p:TargetOS=${{ replace(parameters.platform.os, 'windows', 'Windows_NT') }}
           /p:TargetRid=${{ parameters.platform.rid }}
           /p:OfficialBuildId=$(Build.BuildNumber)
+          /p:EnableHelixJobMonitor=true
           /bl:$(Build.SourcesDirectory)/artifacts/log/${{ parameters.configuration }}/SendTestsToHelix.binlog
         env:
           ${{ if parameters.isOfficialBuild }}:
@@ -76,7 +77,6 @@ jobs:
             HelixTargetQueues: $(helix_${{ parameters.platform.queueKey }}_internal)
             HelixAccessToken: $(HelixApiAccessToken)
           HelixPreCommands: ${{ coalesce(parameters.platform.helixPreCommands, '') }}
-          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
         continueOnError: ${{ parameters.isOfficialBuild }}
 
     - task: CopyFiles@2
