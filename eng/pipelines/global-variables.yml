@@ -12,6 +12,8 @@ variables:
 # # Internal build pools.
 - ${{ if ne(variables['System.TeamProject'], 'public') }}:
   - group: DotNet-Diagnostics-SDL-Params
+  # Provides HelixApiAccessToken to the Helix job monitor job.
+  - group: DotNet-HelixApi-Access
   - template: /eng/common/templates-official/variables/pool-providers.yml@self
   - name: BuildPool
     value: $(DncEngInternalBuildPool)
