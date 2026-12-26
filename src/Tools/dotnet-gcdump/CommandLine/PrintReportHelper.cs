@@ -104,7 +104,7 @@ internal static class PrintReportHelper
             {
                 TypeName = type.Name,
                 ModuleName = type.ModuleName,
-                SizeBytes = type.Size,
+                SizeBytes = sizeAndCount.Size,
                 Count = sizeAndCount.Count
             };
         }
