@@ -52,3 +52,10 @@ jobs:
     jobParameters:
       pipelineJobTemplate: ${{ parameters.pipelineJobTemplate }}
       dependsOnBuild: ${{ parameters.dependsOnBuild }}
+
+# Tracks the Helix jobs submitted in this stage and publishes their results
+- template: /eng/common/core-templates/job/helix-job-monitor.yml@self
+  parameters:
+    continueOnError: ${{ parameters.isOfficialBuild }}
+    ${{ if ne(variables['System.TeamProject'], 'public') }}:
+      helixAccessToken: $(HelixApiAccessToken)
