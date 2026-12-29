@@ -29,7 +29,12 @@ public sealed class ClrStackLinesTests
         TargetCatalog.SimpleThrow =>
             [new("UseObject", "UserObject.cs", 19), new("Simple.Main", "SimpleThrow.cs", 12)],
         TargetCatalog.LineNums =>
-            [new(".Bar(", "Program.cs"), new(".Foo(", "Program.cs"), new(".Main(", "Program.cs")],
+            [
+                new(".Bar(", "Program.cs"), new(".Foo(", "Program.cs"),
+                // Both native bodies of Caller<T> must resolve to their own call sites.
+                new(".Caller", "Program.cs", 41), new(".Caller", "Program.cs", 37),
+                new(".Main(", "Program.cs"),
+            ],
         TargetCatalog.DivZero =>
             [
                 new(".DivideByZero(", "DivZero.cs", 15),
