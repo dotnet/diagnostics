@@ -79,23 +79,28 @@ public sealed class ManagedSourceLineService(RuntimeWrapper runtime, IRuntime ru
             return false;
         }
 
-        uint adjustment = target.Architecture switch
+        // The first enumerated generic instance can belong to a different native code body.
+        // Use the code header containing this return address for the call-site boundary.
+        DacpCodeHeaderData header = default;
+        if (process is ISOSDacInterface dac && dac.GetCodeHeaderData(ip, &header) == 0)
+        {
+            ip = GetCallSiteAddress(ip, header.MethodStart, target.Architecture);
+        }
+
+        return TryGetSourceLine(method, ip, out fileName, out line);
+    }
+
+    internal static ulong GetCallSiteAddress(ulong ip, ulong methodStart, Architecture architecture)
+    {
+        uint adjustment = architecture switch
         {
             Architecture.X86 or Architecture.X64 => 1,
             Architecture.Arm => 2,
             Architecture.Arm64 or (Architecture)6 /* LoongArch64 */ or (Architecture)9 /* RiscV64 */ => 4,
-            _ => throw new PlatformNotSupportedException($"Unsupported architecture: {target.Architecture}"),
+            _ => throw new PlatformNotSupportedException($"Unsupported architecture: {architecture}"),
         };
 
-        // Resolve the method before moving a return address back to its call site.
-        ClrDataAddress sourceIp = ip;
-        ClrDataAddress start = default;
-        if (method.GetRepresentativeEntryAddress(&start) == 0 && ip >= start && (ulong)ip - (ulong)start >= adjustment)
-        {
-            sourceIp = (ulong)ip - adjustment;
-        }
-
-        return TryGetSourceLine(method, sourceIp, out fileName, out line);
+        return ip >= methodStart && ip - methodStart >= adjustment ? ip - adjustment : ip;
     }
 
     public bool TryResolveSequencePoint(IXCLRDataModule module, string filePath, int lineNumber, out uint methodToken, out uint ilOffset)

@@ -10,7 +10,7 @@ namespace LineNums
     {
         private static void Main(string[] args)
         {
-            Foo();
+            Caller<int>();
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -27,6 +27,20 @@ namespace LineNums
             {
                 throw new Exception("This should be line #25");
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Caller<T>()
+        {
+            if (typeof(T) == typeof(int))
+            {
+                Caller<long>();
+            }
+            else
+            {
+                Foo();
+            }
+            GC.KeepAlive(typeof(T));
         }
     }
 }
