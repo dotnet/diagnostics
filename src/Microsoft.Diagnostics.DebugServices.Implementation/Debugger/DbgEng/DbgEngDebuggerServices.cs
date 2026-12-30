@@ -761,6 +761,14 @@ internal sealed unsafe partial class DbgEngDebuggerServices :
     public void FlushCheck()
     {
         ThrowIfDisposed();
+
+        // Create the target, or update it if the debugger's current process has changed.
+        if (GetCurrentProcessId(out uint processId).IsOK)
+        {
+            _hostServices.UpdateTarget(processId);
+        }
+
+        // Has the target been continued since the last command?
         if (_flushNeeded)
         {
             _flushNeeded = false;

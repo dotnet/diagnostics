@@ -144,6 +144,34 @@ public class ClrmaUnitTests
         globalServices.DisposeServices();
     }
 
+    [Theory]
+    [InlineData(RuntimeType.NativeAOT, false)]
+    [InlineData(RuntimeType.NetCore, true)]
+    public void ClrmaManagedAnalysisSkipsDacProviderForNativeAot(RuntimeType runtimeType, bool expectDacProvider)
+    {
+        Host host = new(HostType.DotnetDump);
+        host.ServiceManager.RegisterModule(new ClrmaModule());
+        ServiceContainer globalServices = host.CreateServiceContainer();
+        ContextService context = new(host);
+        globalServices.AddService<IContextService>(context);
+
+        FakeRuntime runtime = new(runtimeType);
+        TestTarget target = new(host, factory =>
+        {
+            factory.AddServiceFactory<ICrashInfoModuleService>(_ => new FakeCrashInfoModuleService(null));
+            factory.RemoveServiceFactory<IRuntimeService>();
+            factory.AddServiceFactory<IRuntimeService>(_ => new FakeRuntimeService(runtime));
+        });
+        context.SetCurrentTarget(target);
+
+        ICLRManagedAnalysis analysis = new ClrmaManagedAnalysis(host);
+        Assert.Equal(E_NOINTERFACE, analysis.AssociateClient(0));
+        Assert.Equal(expectDacProvider, runtime.RecordingServices.Requested.Contains(typeof(RuntimeWrapper)));
+
+        target.Destroy();
+        globalServices.DisposeServices();
+    }
+
     [Fact]
     public void CrashInfoProviderResolvesThreadsExceptionsAndFrames()
     {
@@ -311,6 +339,38 @@ public class ClrmaUnitTests
             LastScheme = scheme;
             return service;
         }
+    }
+
+    private sealed class RecordingServiceProvider : IServiceProvider
+    {
+        public List<Type> Requested { get; } = [];
+
+        public object? GetService(Type serviceType)
+        {
+            Requested.Add(serviceType);
+            return null;
+        }
+    }
+
+    private sealed class FakeRuntime(RuntimeType runtimeType) : IRuntime
+    {
+        public RecordingServiceProvider RecordingServices { get; } = new();
+        public int Id => 0;
+        public ITarget Target => throw new NotSupportedException();
+        public IServiceProvider Services => RecordingServices;
+        public RuntimeType RuntimeType => runtimeType;
+        public Version RuntimeVersion => new(10, 0);
+        public IModule RuntimeModule => throw new NotSupportedException();
+        public string RuntimeModuleDirectory { get; set; } = string.Empty;
+        public string GetDacFilePath(out bool verifySignature) => throw new NotSupportedException();
+        public int GetClrDataProcessFromCDac(out IntPtr clrDataProcess) => throw new NotSupportedException();
+        public string GetDbiFilePath() => throw new NotSupportedException();
+    }
+
+    private sealed class FakeRuntimeService(IRuntime runtime) : IRuntimeService
+    {
+        public ulong? PreferredRuntimeModule { get; set; }
+        public IEnumerable<IRuntime> EnumerateRuntimes(RuntimeEnumerationFlags flags = RuntimeEnumerationFlags.Default) => [runtime];
     }
 
     private sealed class FakeCrashInfoService(uint threadId) : ICrashInfoService

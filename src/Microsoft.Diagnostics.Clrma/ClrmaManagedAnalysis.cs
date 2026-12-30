@@ -71,6 +71,16 @@ public sealed partial class ClrmaManagedAnalysis : ICLRManagedAnalysis
 
         if (configuration.DacClrmaEnabled)
         {
+            // Dac based CLRMA does not support NativeAOT. Fallback to other providers if available.
+            IRuntime? runtime = services.GetService<IContextService>()?.GetCurrentRuntime()
+                ?? services.GetService<IRuntimeService>()?.EnumerateRuntimes().FirstOrDefault();
+
+            if (runtime?.RuntimeType == RuntimeType.NativeAOT)
+            {
+                Trace.TraceInformation("ClrmaManagedAnalysis: NativeAOT runtime without crash info; no provider");
+                return E_NOINTERFACE;
+            }
+
             DacClrmaProvider dacProvider = new(target, services);
             int hr = dacProvider.AssociateClient(pUnknown);
             if (hr >= 0)
