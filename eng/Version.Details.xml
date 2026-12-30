@@ -19,17 +19,17 @@
     </Dependency>
   </ProductDependencies>
   <ToolsetDependencies>
-    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="10.0.0-beta.26614.2">
+    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="10.0.0-beta.26628.2">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>3d2e2ce22e71259a0dbbf8df2ec5a5ebe7fd3e6d</Sha>
+      <Sha>d7330b8f1d370447fc31c2cf09b8fcd02d14935c</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.CodeAnalysis" Version="10.0.0-beta.26614.2">
+    <Dependency Name="Microsoft.DotNet.CodeAnalysis" Version="10.0.0-beta.26628.2">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>3d2e2ce22e71259a0dbbf8df2ec5a5ebe7fd3e6d</Sha>
+      <Sha>d7330b8f1d370447fc31c2cf09b8fcd02d14935c</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.RemoteExecutor" Version="10.0.0-beta.26614.2">
+    <Dependency Name="Microsoft.DotNet.RemoteExecutor" Version="10.0.0-beta.26628.2">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>3d2e2ce22e71259a0dbbf8df2ec5a5ebe7fd3e6d</Sha>
+      <Sha>d7330b8f1d370447fc31c2cf09b8fcd02d14935c</Sha>
     </Dependency>
     <!-- dotnet/installer: Testing version of the SDK. Needed for the signed & entitled host. -->
     <Dependency Name="Microsoft.NET.Sdk" Version="12.0.100-alpha.1.26616.108">
@@ -86,13 +86,13 @@
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>3a235681f206d027685f1f5447e147d8eb549e9f</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="10.0.0-beta.26614.2">
+    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="10.0.0-beta.26628.2">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>3d2e2ce22e71259a0dbbf8df2ec5a5ebe7fd3e6d</Sha>
+      <Sha>d7330b8f1d370447fc31c2cf09b8fcd02d14935c</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Helix.JobMonitor" Version="10.0.0-beta.26614.2">
+    <Dependency Name="Microsoft.DotNet.Helix.JobMonitor" Version="10.0.0-beta.26628.2">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>3d2e2ce22e71259a0dbbf8df2ec5a5ebe7fd3e6d</Sha>
+      <Sha>d7330b8f1d370447fc31c2cf09b8fcd02d14935c</Sha>
     </Dependency>
   </ToolsetDependencies>
 </Dependencies>
