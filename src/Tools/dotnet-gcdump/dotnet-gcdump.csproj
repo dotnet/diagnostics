@@ -31,4 +31,8 @@
     <Compile Include="..\Common\ReturnCode.cs" Link="ReturnCode.cs" />
  </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="DotnetGCDump.UnitTests" />
+  </ItemGroup>
+
 </Project>
