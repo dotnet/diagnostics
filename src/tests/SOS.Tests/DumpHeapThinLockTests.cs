@@ -18,6 +18,7 @@ namespace SOS.Tests;
 public sealed class DumpHeapThinLockTests
 {
     public static TheoryData<TestConfig> Matrix => TestConfig.BuildMatrix([TargetCatalog.Scenarios]);
+    public static TheoryData<TestConfig> DumpObjMatrix => TestMatrices.CoreFramework([TargetCatalog.Scenarios]);
 
     [SosTheory]
     [MemberData(nameof(Matrix))]
@@ -47,11 +48,18 @@ public sealed class DumpHeapThinLockTests
         Assert.NotEqual(0u, row["OSId"].AsUInt32(Sos.Hex));
 
         Assert.Equal(1, row["Recursion"].AsInt32(Sos.Integer));
+    }
 
-        if (TestMatrices.SupportsDumpObj(config, OperatingSystem.IsWindows()))
-        {
-            SosOutput output = target.Sos($"dumpobj {lockObj:x}");
-            Assert.Matches(@"(?im)^ThinLock owner [0-9a-f]+ \([0-9a-f]+\), Recursive 1\r?$", output.Text);
-        }
+    [SosTheory]
+    [MemberData(nameof(DumpObjMatrix))]
+    public async Task DumpObj_ThinLock(TestConfig config)
+    {
+        TestMatrices.SkipUnsupportedDumpObj(config);
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToStopPoint(TargetCatalog.StopThinLock);
+
+        ulong lockObj = target.FindUniqueObject("ThinLockMarker");
+        SosOutput output = target.Sos($"dumpobj {lockObj:x}");
+        Assert.Matches(@"(?im)^ThinLock owner [0-9a-f]+ \([0-9a-f]+\), Recursive 1\r?$", output.Text);
     }
 }
