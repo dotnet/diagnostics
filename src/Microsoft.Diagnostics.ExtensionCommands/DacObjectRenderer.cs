@@ -24,6 +24,8 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
     private const byte ClassInitialized = 1;
     private const byte ClassInitializationFailed = 2;
 
+    private static readonly Version s_wideThinLockNet7 = new(7, 0, 1123, 42427); // .NET 7.0.11
+
     private static readonly string[] s_elementTypeNames =
     [
         "", "Void", "Boolean", "Char", "SByte", "Byte", "Int16", "UInt16", "Int32", "UInt32", "Int64", "UInt64",
@@ -31,7 +33,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
         "", "IntPtr", "UIntPtr", "", "FNPTR", "Object", "SZARRAY", "MVAR",
     ];
 
-    internal unsafe void WriteObject(ulong address, bool printFields, HostType hostType)
+    internal unsafe void WriteObject(ulong address, bool printFields, HostType hostType, IRuntime runtime)
     {
         ulong dacAddress = ToClrDataAddress(address, memory.PointerSize);
         DacpObjectData data = ReadObject(address, hostType, warnOnInvalidGc: true, out string name);
@@ -56,7 +58,7 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
             WriteFields(address, data.MethodTable, methodTable);
         }
 
-        WriteThinLock(address);
+        WriteThinLock(address, runtime);
     }
 
     internal unsafe DacpObjectData ReadObject(ulong address, HostType hostType, bool warnOnInvalidGc, out string? name)
@@ -730,25 +732,37 @@ internal sealed class DacObjectRenderer(ISOSDacInterface dac, IConsoleService co
         }
     }
 
-    private unsafe void WriteThinLock(ulong address)
+    private unsafe void WriteThinLock(ulong address, IRuntime runtime)
     {
         const uint IsHashOrSyncBlockIndex = 0x08000000;
         const uint SpinLock = 0x10000000;
-        const uint ThreadIdMask = 0x3ff;
-        const uint RecursionMask = 0xfc00;
         if (address < sizeof(uint) || !memory.ReadDword(address - sizeof(uint), out uint header) || (header & (IsHashOrSyncBlockIndex | SpinLock)) != 0)
         {
             return;
         }
 
-        uint threadId = header & ThreadIdMask;
+        (uint threadId, uint recursion) = DecodeThinLock(header, runtime);
         ClrDataAddress thread = 0;
         if (threadId != 0 && dac.GetThreadFromThinlockID(threadId, &thread) == 0 && thread != 0)
         {
             string pointer = FormatDacAddress(thread, memory.PointerSize, upperCase: targetOS == OSPlatform.Windows);
-            console.WriteLine($"ThinLock owner {threadId:x} ({pointer}), Recursive {(header & RecursionMask) >> 10:x}");
+            console.WriteLine($"ThinLock owner {threadId:x} ({pointer}), Recursive {recursion:x}");
         }
     }
+
+    internal static (uint ThreadId, uint Recursion) DecodeThinLock(uint header, IRuntime runtime)
+    {
+        bool wide = runtime switch
+        {
+            { RuntimeType: RuntimeType.Desktop } or { RuntimeVersion.Major: > 0 and < 7 } => false,
+            { RuntimeVersion: { Major: 7 } version } => version >= s_wideThinLockNet7,
+            _ => true,
+        };
+        return wide
+            ? (header & 0xffff, (header >> 16) & 0x3f)
+            : (header & 0x3ff, (header >> 10) & 0x3f);
+    }
+
     internal static bool IsElementValueType(CorElementType type) =>
         type is (>= CorElementType.Boolean and <= CorElementType.R8) or CorElementType.ValueType or CorElementType.I or CorElementType.U;
 

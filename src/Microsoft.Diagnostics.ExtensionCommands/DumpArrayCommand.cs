@@ -14,7 +14,7 @@ using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
 [Command(Name = "dumparray", Aliases = new[] { "da", "DumpArray" }, Help = "Displays details about a managed array.")]
-public sealed class DumpArrayCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
+public sealed class DumpArrayCommand(IServiceProvider services, RuntimeWrapper runtime, IRuntime runtimeInfo, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "Array address in hexadecimal or a debugger expression.")]
     public string? Address { get; set; }
@@ -180,7 +180,7 @@ public sealed class DumpArrayCommand(IServiceProvider services, RuntimeWrapper r
                             }
                             else
                             {
-                                details.WriteObject(element, !NoFields, hostType);
+                                details.WriteObject(element, !NoFields, hostType, runtimeInfo);
                             }
                         }
                         catch (DiagnosticsException error)

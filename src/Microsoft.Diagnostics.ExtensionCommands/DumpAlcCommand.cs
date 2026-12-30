@@ -13,7 +13,7 @@ using static Microsoft.Diagnostics.DebugServices.Interop.ClrData.ClrDataAddressH
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
 [Command(Name = "dumpalc", Aliases = new[] { "DumpALC" }, Help = "Displays details about a collectible AssemblyLoadContext into which the specified object is loaded.")]
-public sealed class DumpAlcCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
+public sealed class DumpAlcCommand(IServiceProvider services, RuntimeWrapper runtime, IRuntime runtimeInfo, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "Object address in hexadecimal or a debugger expression.")]
     public string? Address { get; set; }
@@ -53,6 +53,6 @@ public sealed class DumpAlcCommand(IServiceProvider services, RuntimeWrapper run
             return;
         }
 
-        renderer.WriteObject(ToTargetAddress(context, memory.PointerSize), printFields: true, hostType);
+        renderer.WriteObject(ToTargetAddress(context, memory.PointerSize), printFields: true, hostType, runtimeInfo);
     }
 }

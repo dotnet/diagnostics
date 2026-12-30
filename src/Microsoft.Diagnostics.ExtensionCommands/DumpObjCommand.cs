@@ -11,7 +11,7 @@ using Microsoft.Diagnostics.DebugServices.Interop.CorDebug;
 namespace Microsoft.Diagnostics.ExtensionCommands;
 
 [Command(Name = "dumpobj", Aliases = new[] { "do", "DumpObj" }, Help = "Displays info about an object at the specified address.")]
-public sealed class DumpObjCommand(IServiceProvider services, RuntimeWrapper runtime, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
+public sealed class DumpObjCommand(IServiceProvider services, RuntimeWrapper runtime, IRuntime runtimeInfo, IMemoryService memory, IModuleService modules, ITarget target) : SosDacCommandBase(services, runtime)
 {
     [Argument<string>(Name = "address", Help = "Object address in hexadecimal or a debugger expression.")]
     public string? Address { get; set; }
@@ -38,7 +38,7 @@ public sealed class DumpObjCommand(IServiceProvider services, RuntimeWrapper run
         }
 
         bool dml = UseDml(target.Host.HostType, DmlEnabled);
-        new DacObjectRenderer(Dac, Console, memory, modules, target.OperatingSystem, dml).WriteObject(address, !NoFields, target.Host.HostType);
+        new DacObjectRenderer(Dac, Console, memory, modules, target.OperatingSystem, dml).WriteObject(address, !NoFields, target.Host.HostType, runtimeInfo);
         if (References)
         {
             new DumpObjGCRefsCommand(Services).WriteReferences(address);

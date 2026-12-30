@@ -269,12 +269,15 @@ public static class SosHarnessScenarios
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void LockHolder()
     {
-        // Take the lock and park while holding it. No other thread contends for s_thinLock and we never
+        // Take the lock recursively and park. No other thread contends for s_thinLock and we never
         // Wait/GetHashCode on it, so it stays a thin lock (no sync-block inflation).
         lock (s_thinLock)
         {
-            s_lockAcquired.Set();
-            s_release.Wait();
+            lock (s_thinLock)
+            {
+                s_lockAcquired.Set();
+                s_release.Wait();
+            }
         }
     }
 
