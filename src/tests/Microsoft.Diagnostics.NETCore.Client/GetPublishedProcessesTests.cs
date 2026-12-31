@@ -13,94 +13,92 @@ using TestRunner = Microsoft.Diagnostics.CommonTestRunner.TestRunner;
 // Avoid unnecessary zero-length array allocations.  Use Array.Empty<object>() instead.
 #pragma warning disable CA1825
 
-namespace Microsoft.Diagnostics.NETCore.Client
+namespace Microsoft.Diagnostics.NETCore.Client;
+
+/// <summary>
+/// Suite of tests that test top-level commands
+/// </summary>
+public class GetPublishedProcessesTest
 {
+    private readonly ITestOutputHelper _output;
 
-    /// <summary>
-    /// Suite of tests that test top-level commands
-    /// </summary>
-    public class GetPublishedProcessesTest
+    public static IEnumerable<object[]> Configurations => TestRunner.Configurations;
+
+    public GetPublishedProcessesTest(ITestOutputHelper outputHelper)
     {
-        private readonly ITestOutputHelper _output;
+        _output = outputHelper;
+    }
 
-        public static IEnumerable<object[]> Configurations => TestRunner.Configurations;
+    [Theory, MemberData(nameof(Configurations))]
+    public async Task PublishedProcessTest1(TestConfiguration config)
+    {
+        await using TestRunner runner = await TestRunner.Create(config, _output, "Tracee");
+        await runner.Start();
 
-        public GetPublishedProcessesTest(ITestOutputHelper outputHelper)
+        List<int> publishedProcesses = new(DiagnosticsClient.GetPublishedProcesses());
+        foreach (int p in publishedProcesses)
         {
-            _output = outputHelper;
+            runner.WriteLine($"Saw published process {p}");
         }
+        Assert.Contains(publishedProcesses, p => p == runner.Pid);
+        runner.WakeupTracee();
+    }
 
-        [Theory, MemberData(nameof(Configurations))]
-        public async Task PublishedProcessTest1(TestConfiguration config)
+    [Theory, MemberData(nameof(Configurations))]
+    public async Task MultiplePublishedProcessTest(TestConfiguration config)
+    {
+        TestRunner[] runner = new TestRunner[3];
+        int[] pids = new int[3];
+
+        try
         {
-            await using TestRunner runner = await TestRunner.Create(config, _output, "Tracee");
-            await runner.Start();
+            for (int i = 0; i < 3; i++)
+            {
+                runner[i] = await TestRunner.Create(config, _output, "Tracee");
+                await runner[i].Start();
+                pids[i] = runner[i].Pid;
+            }
 
             List<int> publishedProcesses = new(DiagnosticsClient.GetPublishedProcesses());
             foreach (int p in publishedProcesses)
             {
-                runner.WriteLine($"Saw published process {p}");
+                _output.WriteLine($"[{DateTime.Now}] Saw published process {p}");
             }
-            Assert.Contains(publishedProcesses, p => p == runner.Pid);
+
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.Contains(publishedProcesses, p => p == pids[i]);
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                runner[i].WakeupTracee();
+            }
+        }
+        finally
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                await runner[i].DisposeAsync();
+            }
+        }
+    }
+
+    [Theory, MemberData(nameof(Configurations))]
+    public async Task WaitForConnectionTest(TestConfiguration config)
+    {
+        await using TestRunner runner = await TestRunner.Create(config, _output, "Tracee");
+        await runner.Start();
+
+        DiagnosticsClient client = new(runner.Pid);
+        using CancellationTokenSource timeoutSource = new(TimeSpan.FromMilliseconds(250));
+        try
+        {
+            await client.WaitForConnectionAsync(timeoutSource.Token);
+        }
+        finally
+        {
             runner.WakeupTracee();
-        }
-
-        [Theory, MemberData(nameof(Configurations))]
-        public async Task MultiplePublishedProcessTest(TestConfiguration config)
-        {
-            TestRunner[] runner = new TestRunner[3];
-            int[] pids = new int[3];
-
-            try
-            {
-                for (int i = 0; i < 3; i++)
-                {
-                    runner[i] = await TestRunner.Create(config, _output, "Tracee");
-                    await runner[i].Start();
-                    pids[i] = runner[i].Pid;
-                }
-
-                List<int> publishedProcesses = new(DiagnosticsClient.GetPublishedProcesses());
-                foreach (int p in publishedProcesses)
-                {
-                    _output.WriteLine($"[{DateTime.Now}] Saw published process {p}");
-                }
-
-                for (int i = 0; i < 3; i++)
-                {
-                    Assert.Contains(publishedProcesses, p => p == pids[i]);
-                }
-
-                for (int i = 0; i < 3; i++)
-                {
-                    runner[i].WakeupTracee();
-                }
-            }
-            finally
-            {
-                for (int i = 0; i < 3; i++)
-                {
-                    await runner[i].DisposeAsync();
-                }
-            }
-        }
-
-        [Theory, MemberData(nameof(Configurations))]
-        public async Task WaitForConnectionTest(TestConfiguration config)
-        {
-            await using TestRunner runner = await TestRunner.Create(config, _output, "Tracee");
-            await runner.Start();
-
-            DiagnosticsClient client = new(runner.Pid);
-            using CancellationTokenSource timeoutSource = new(TimeSpan.FromMilliseconds(250));
-            try
-            {
-                await client.WaitForConnectionAsync(timeoutSource.Token);
-            }
-            finally
-            {
-                runner.WakeupTracee();
-            }
         }
     }
 }

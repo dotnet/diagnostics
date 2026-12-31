@@ -4,17 +4,16 @@
 using System;
 using System.ComponentModel.DataAnnotations;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe.Triggers.AspNet
-{
-    internal sealed class AspNetRequestDurationTriggerSettings : AspNetTriggerSettings
-    {
-        public const string RequestDuration_MaxValue = "01:00:00"; // 1 hour
-        public const string RequestDuration_MinValue = "00:00:00"; // No minimum
+namespace Microsoft.Diagnostics.Monitoring.EventPipe.Triggers.AspNet;
 
-        /// <summary>
-        /// The minimum duration of the request to be considered slow.
-        /// </summary>
-        [Range(typeof(TimeSpan), RequestDuration_MinValue, RequestDuration_MaxValue)]
-        public TimeSpan RequestDuration { get; set; }
-    }
+internal sealed class AspNetRequestDurationTriggerSettings : AspNetTriggerSettings
+{
+    public const string RequestDuration_MaxValue = "01:00:00"; // 1 hour
+    public const string RequestDuration_MinValue = "00:00:00"; // No minimum
+
+    /// <summary>
+    /// The minimum duration of the request to be considered slow.
+    /// </summary>
+    [Range(typeof(TimeSpan), RequestDuration_MinValue, RequestDuration_MaxValue)]
+    public TimeSpan RequestDuration { get; set; }
 }

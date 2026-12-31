@@ -9,9 +9,9 @@ Here are some instructions on how to run the diagnostics repo's tests against a 
 4. On Windows 11 (this doesn't work on Windows 10), add the following DWORD registry key: `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\MiniDumpSettings\DisableAuxProviderSignatureCheck` and set it to 1. This allows the unsigned privately built DAC to be used to generate dumps.
 5. Copy the private runtime binaries over the test SDK/runtimes installed in `.dotnet-test`. This step is hard to automate because there are usually 3 versions of the runtime installed: one as part of the .NET SDK, one as part of the AspNetCore runtime and one from latest runtime DARC update.
 6. Run the diagnostics repo tests either:
-   a. `test.cmd` or `test.sh` - this runs all the diagnostics tests including SOS's. A html test report will be generated in `artifacts/TestResults/{Debug,Release}/SOS.UnitTests_net8.0_x64.html`.
+   a. `test.cmd` or `test.sh` - this runs all the diagnostics tests including SOS's.
    b. Use the VS Test Explorer to run all the SOS tests or a specific one.
-   c. Use `eng\testsos.cmd` or `eng/testsos.sh` to run just the SOS tests. The html test report isn't generated in this case, but the SOS test logs are in artifacts/TestResults/{Debug,Release}/sos_*.
+   c. Use `eng\testsos.cmd` or `eng/testsos.sh` to run just `SOS.Tests` (pass extra arguments as needed, e.g., `-c Release --filter-class SOS.Tests.ClrStackTests`).
 
 The following examples assume a release build of the runtime. The runtime version numbers will vary.
 
@@ -54,18 +54,3 @@ Because the DAC is not properly signed for a private runtime build there are a c
 [HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\MiniDumpAuxiliaryDlls]
 "C:\diagnostics\.dotnet\shared\Microsoft.NETCore.App\5.0.0-alpha.1.20102.3\coreclr.dll"="C:\diagnostics\.dotnet\shared\Microsoft.NETCore.App\5.0.0-alpha.1.20102.3\mscordaccore.dll"
 ```
-
-#### Interpreter-frame tests
-
-The interpreter-frame SOS tests (`SOSInterpreterTests`) are skipped by default because `FEATURE_INTERPRETER` is only compiled into Debug/Checked CoreCLR drops (see `src/coreclr/clrfeatures.cmake` in dotnet/runtime) and is therefore unavailable on the public Release runtimes the SOS tests download by default.
-
-The opt-in is layered:
-
-1. **Per-debuggee csproj flag.** `Debuggees/InterpreterStackTest/InterpreterStackTest.csproj` declares `<InterpreterTest>true</InterpreterTest>` to mark itself as an interpreter SOS test. Methods that should run on the interpreter follow the convention of being named with the prefix `InterpTestMethod` (e.g. `InterpTestMethodRunNested`). The csproj does not need to specify the method-name pattern; it is shared across all interpreter-test debuggees.
-2. **Per-test gate.** `SOS_TEST_INTERPRETER=true` (or `-testInterpreter` to `Build.cmd`/`build.sh`) unskips the `SOSInterpreterTests.InterpreterStackTest` test method. SOSRunner sets `DOTNET_Interpreter=InterpTestMethod*` on the debuggee process at launch when this gate is on. The shared `Debuggees/Directory.Build.targets` additionally no-ops any direct `dotnet build` of an interpreter-test debuggee when the gate is unset, emitting a message rather than producing a binary that wouldn't exercise the interpreter. Other SOS tests are unaffected.
-
-To run them:
-
-1. Build the runtime as Checked: `build.cmd -subset clr -c Checked` (or `-c Debug`).
-2. Overlay that drop onto each `artifacts\dotnet-test\shared\Microsoft.NETCore.App\<version>` directory exactly as for any private build (see the example scripts above).
-3. Set `SOS_TEST_INTERPRETER=true` (or pass `-testInterpreter` to `Build.cmd`/`build.sh` when running with `-test`).

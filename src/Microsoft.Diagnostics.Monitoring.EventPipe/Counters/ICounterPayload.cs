@@ -3,46 +3,45 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+internal enum CounterType
 {
-    internal enum CounterType
-    {
-        //Same as average or mean
-        Metric,
+    //Same as average or mean
+    Metric,
 
-        //Same as sum
-        Rate
-    }
+    //Same as sum
+    Rate
+}
 
-    internal interface ICounterPayload
-    {
-        double Value { get; }
+internal interface ICounterPayload
+{
+    double Value { get; }
 
-        CounterType CounterType { get; }
+    CounterType CounterType { get; }
 
-        CounterMetadata CounterMetadata { get; }
+    CounterMetadata CounterMetadata { get; }
 
-        string DisplayName { get; }
+    string DisplayName { get; }
 
-        string Unit => CounterMetadata.CounterUnit;
+    string Unit => CounterMetadata.CounterUnit;
 
-        DateTime Timestamp { get; }
+    DateTime Timestamp { get; }
 
-        /// <summary>
-        /// The interval between counters. Note this is the actual measure of time elapsed, not the requested interval.
-        /// </summary>
-        float Interval { get; }
+    /// <summary>
+    /// The interval between counters. Note this is the actual measure of time elapsed, not the requested interval.
+    /// </summary>
+    float Interval { get; }
 
-        /// <summary>
-        /// Optional tags for counters. Note that normal counters use ':' as a separator character, while System.Diagnostics.Metrics use ';'.
-        /// We do not immediately convert string to Dictionary, since dotnet-counters does not need this conversion.
-        /// </summary>
-        string ValueTags { get; }
+    /// <summary>
+    /// Optional tags for counters. Note that normal counters use ':' as a separator character, while System.Diagnostics.Metrics use ';'.
+    /// We do not immediately convert string to Dictionary, since dotnet-counters does not need this conversion.
+    /// </summary>
+    string ValueTags { get; }
 
-        EventType EventType { get; }
+    EventType EventType { get; }
 
-        bool IsMeter { get; }
+    bool IsMeter { get; }
 
-        int Series { get; }
-    }
+    int Series { get; }
 }

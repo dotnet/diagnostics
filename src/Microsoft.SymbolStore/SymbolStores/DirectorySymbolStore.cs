@@ -9,83 +9,82 @@ using Microsoft.SymbolStore;
 using Microsoft.SymbolStore.KeyGenerators;
 using Microsoft.SymbolStore.SymbolStores;
 
-namespace SOS
+namespace SOS;
+
+/// <summary>
+/// Basic http symbol store. The request can be authentication with a PAT for VSTS symbol stores.
+/// </summary>
+public class DirectorySymbolStore : SymbolStore
 {
     /// <summary>
-    /// Basic http symbol store. The request can be authentication with a PAT for VSTS symbol stores.
+    /// Directory to search symbols
     /// </summary>
-    public class DirectorySymbolStore : SymbolStore
+    public string Directory { get; }
+
+    /// <summary>
+    /// Create an instance of a directory symbol store
+    /// </summary>
+    /// <param name="backingStore">next symbol store or null</param>
+    /// <param name="directory">symbol search path</param>
+    public DirectorySymbolStore(ITracer tracer, SymbolStore backingStore, string directory)
+        : base(tracer, backingStore)
     {
-        /// <summary>
-        /// Directory to search symbols
-        /// </summary>
-        public string Directory { get; }
+        Directory = directory ?? throw new ArgumentNullException(nameof(directory));
+    }
 
-        /// <summary>
-        /// Create an instance of a directory symbol store
-        /// </summary>
-        /// <param name="backingStore">next symbol store or null</param>
-        /// <param name="directory">symbol search path</param>
-        public DirectorySymbolStore(ITracer tracer, SymbolStore backingStore, string directory)
-            : base(tracer, backingStore)
+    protected override Task<SymbolStoreFile> GetFileInner(SymbolStoreKey key, CancellationToken token)
+    {
+        SymbolStoreFile result = null;
+
+        if (SymbolStoreKey.IsKeyValid(key.Index))
         {
-            Directory = directory ?? throw new ArgumentNullException(nameof(directory));
-        }
-
-        protected override Task<SymbolStoreFile> GetFileInner(SymbolStoreKey key, CancellationToken token)
-        {
-            SymbolStoreFile result = null;
-
-            if (SymbolStoreKey.IsKeyValid(key.Index))
+            string filePath = Path.Combine(Directory, Path.GetFileName(key.FullPathName));
+            if (File.Exists(filePath))
             {
-                string filePath = Path.Combine(Directory, Path.GetFileName(key.FullPathName));
-                if (File.Exists(filePath))
+                try
                 {
-                    try
-                    {
-                        Stream fileStream = File.OpenRead(filePath);
-                        SymbolStoreFile file = new(fileStream, filePath);
-                        FileKeyGenerator generator = new(Tracer, file);
+                    Stream fileStream = File.OpenRead(filePath);
+                    SymbolStoreFile file = new(fileStream, filePath);
+                    FileKeyGenerator generator = new(Tracer, file);
 
-                        foreach (SymbolStoreKey targetKey in generator.GetKeys(KeyTypeFlags.IdentityKey))
+                    foreach (SymbolStoreKey targetKey in generator.GetKeys(KeyTypeFlags.IdentityKey))
+                    {
+                        if (key.Equals(targetKey))
                         {
-                            if (key.Equals(targetKey))
-                            {
-                                result = file;
-                                break;
-                            }
+                            result = file;
+                            break;
                         }
                     }
-                    catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException)
-                    {
-                    }
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException)
+                {
                 }
             }
-            else
-            {
-                Tracer.Error("DirectorySymbolStore: invalid key index {0}", key.Index);
-            }
-
-            return Task.FromResult(result);
         }
-
-        public override bool Equals(object obj)
+        else
         {
-            if (obj is DirectorySymbolStore store)
-            {
-                return IsPathEqual(Directory, store.Directory);
-            }
-            return false;
+            Tracer.Error("DirectorySymbolStore: invalid key index {0}", key.Index);
         }
 
-        public override int GetHashCode()
-        {
-            return HashPath(Directory);
-        }
+        return Task.FromResult(result);
+    }
 
-        public override string ToString()
+    public override bool Equals(object obj)
+    {
+        if (obj is DirectorySymbolStore store)
         {
-            return $"Directory: {Directory}";
+            return IsPathEqual(Directory, store.Directory);
         }
+        return false;
+    }
+
+    public override int GetHashCode()
+    {
+        return HashPath(Directory);
+    }
+
+    public override string ToString()
+    {
+        return $"Directory: {Directory}";
     }
 }

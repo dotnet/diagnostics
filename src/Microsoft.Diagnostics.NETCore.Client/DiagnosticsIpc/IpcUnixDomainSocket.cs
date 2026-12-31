@@ -6,41 +6,40 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 
-namespace Microsoft.Diagnostics.NETCore.Client
+namespace Microsoft.Diagnostics.NETCore.Client;
+
+internal sealed class IpcUnixDomainSocket : IpcSocket
 {
-    internal sealed class IpcUnixDomainSocket : IpcSocket
+    private bool _ownsSocketFile;
+    private string _path;
+
+    internal IpcUnixDomainSocket()
+        : base(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified)
     {
-        private bool _ownsSocketFile;
-        private string _path;
+    }
 
-        internal IpcUnixDomainSocket()
-            : base(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified)
-        {
-        }
+    public void Bind(IpcUnixDomainSocketEndPoint localEP)
+    {
+        base.Bind(localEP);
+        _path = localEP.Path;
+        _ownsSocketFile = true;
+    }
 
-        public void Bind(IpcUnixDomainSocketEndPoint localEP)
-        {
-            base.Bind(localEP);
-            _path = localEP.Path;
-            _ownsSocketFile = true;
-        }
+    public override void Connect(EndPoint localEP, TimeSpan timeout)
+    {
+        base.Connect(localEP, timeout);
+        _ownsSocketFile = false;
+    }
 
-        public override void Connect(EndPoint localEP, TimeSpan timeout)
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
         {
-            base.Connect(localEP, timeout);
-            _ownsSocketFile = false;
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
+            if (_ownsSocketFile && !string.IsNullOrEmpty(_path) && File.Exists(_path))
             {
-                if (_ownsSocketFile && !string.IsNullOrEmpty(_path) && File.Exists(_path))
-                {
-                    File.Delete(_path);
-                }
+                File.Delete(_path);
             }
-            base.Dispose(disposing);
         }
+        base.Dispose(disposing);
     }
 }

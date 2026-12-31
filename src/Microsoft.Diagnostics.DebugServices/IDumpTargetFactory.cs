@@ -3,20 +3,19 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.DebugServices
+namespace Microsoft.Diagnostics.DebugServices;
+
+/// <summary>
+/// Opens and creates minidump and core dump targets.
+/// </summary>
+public interface IDumpTargetFactory
 {
     /// <summary>
-    /// Opens and creates minidump and core dump targets.
+    /// Opens and creates a dump data target.
     /// </summary>
-    public interface IDumpTargetFactory
-    {
-        /// <summary>
-        /// Opens and creates a dump data target.
-        /// </summary>
-        /// <param name="fileName"></param>
-        /// <returns>target instance</returns>
-        /// <exception cref="DiagnosticsException">can not construct target instance</exception>
-        /// <exception cref="NotSupportedException">target platform not supported</exception>
-        ITarget OpenDump(string fileName);
-    }
+    /// <param name="fileName"></param>
+    /// <returns>target instance</returns>
+    /// <exception cref="DiagnosticsException">can not construct target instance</exception>
+    /// <exception cref="NotSupportedException">target platform not supported</exception>
+    ITarget OpenDump(string fileName);
 }

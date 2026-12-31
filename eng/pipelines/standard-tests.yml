@@ -1,0 +1,42 @@
+parameters:
+- name: configuration
+  type: string
+- name: pipelineJobTemplate
+  type: string
+- name: isOfficialBuild
+  type: boolean
+- name: dependsOnBuild
+  type: boolean
+  default: true
+- name: fullMatrix
+  type: boolean
+  default: false
+
+jobs:
+# Helix test jobs
+- template: /eng/pipelines/platform-matrix.yml
+  parameters:
+    jobTemplate: /eng/pipelines/tests-helix.yml
+    isOfficialBuild: ${{ parameters.isOfficialBuild }}
+    configurations:
+    - ${{ parameters.configuration }}
+    platforms:
+    - win-x64
+    - win-x86
+    - win-arm64
+    - linux-x64
+    - linux-arm64
+    - linux-musl-x64
+    - ${{ if eq(parameters.fullMatrix, true) }}:
+      - osx-x64
+    - osx-arm64
+    jobParameters:
+      pipelineJobTemplate: ${{ parameters.pipelineJobTemplate }}
+      dependsOnBuild: ${{ parameters.dependsOnBuild }}
+
+# Tracks the Helix jobs submitted in this stage and publishes their results
+- template: /eng/common/core-templates/job/helix-job-monitor.yml@self
+  parameters:
+    continueOnError: ${{ parameters.isOfficialBuild }}
+    ${{ if ne(variables['System.TeamProject'], 'public') }}:
+      helixAccessToken: $(HelixApiAccessToken)

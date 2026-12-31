@@ -6,90 +6,89 @@ using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Microsoft.Diagnostics.Monitoring.UnitTests
+namespace Microsoft.Diagnostics.Monitoring.UnitTests;
+
+public class PipelineTests
 {
-    public class PipelineTests
+    private readonly ITestOutputHelper _outputHelper;
+
+    public PipelineTests(ITestOutputHelper outputHelper)
     {
-        private readonly ITestOutputHelper _outputHelper;
+        _outputHelper = outputHelper;
+    }
 
-        public PipelineTests(ITestOutputHelper outputHelper)
+    [Fact]
+    public async Task TestStartStopCancelDispose()
+    {
+        DelayPipeline timePipeline = new();
+        CancellationTokenSource cancellationTokenSource = new();
+        CancellationToken token = cancellationTokenSource.Token;
+
+        await Assert.ThrowsAsync<PipelineException>(() => timePipeline.StopAsync(TestContext.Current.CancellationToken));
+
+        Task startTask = timePipeline.RunAsync(token);
+        Task secondStartCall = timePipeline.RunAsync(token);
+        Assert.Equal(startTask, secondStartCall);
+
+        CancellationTokenSource stopSource = new();
+        Task stopTask = timePipeline.StopAsync(stopSource.Token);
+        Task secondStopCall = timePipeline.StopAsync(stopSource.Token);
+        Assert.Equal(stopTask, secondStopCall);
+
+        stopSource.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopTask);
+
+        cancellationTokenSource.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => startTask);
+
+        await timePipeline.DisposeAsync();
+
+        Assert.Equal(1, timePipeline.ExecutedCleanup);
+    }
+
+    [Fact]
+    public async Task TestStart()
+    {
+        DelayPipeline timePipeline = new(TimeSpan.Zero);
+        await timePipeline.RunAsync(CancellationToken.None);
+
+        Assert.Equal(1, timePipeline.ExecutedCleanup);
+
+        await timePipeline.DisposeAsync();
+
+        Assert.Equal(1, timePipeline.ExecutedCleanup);
+    }
+
+    private sealed class DelayPipeline : Pipeline
+    {
+        public int ExecutedCleanup { get; private set; }
+        public TimeSpan Delay { get; }
+
+        public DelayPipeline() : this(Timeout.InfiniteTimeSpan)
         {
-            _outputHelper = outputHelper;
         }
 
-        [Fact]
-        public async Task TestStartStopCancelDispose()
+        public DelayPipeline(TimeSpan delay)
         {
-            DelayPipeline timePipeline = new();
-            CancellationTokenSource cancellationTokenSource = new();
-            CancellationToken token = cancellationTokenSource.Token;
-
-            await Assert.ThrowsAsync<PipelineException>(() => timePipeline.StopAsync(TestContext.Current.CancellationToken));
-
-            Task startTask = timePipeline.RunAsync(token);
-            Task secondStartCall = timePipeline.RunAsync(token);
-            Assert.Equal(startTask, secondStartCall);
-
-            CancellationTokenSource stopSource = new();
-            Task stopTask = timePipeline.StopAsync(stopSource.Token);
-            Task secondStopCall = timePipeline.StopAsync(stopSource.Token);
-            Assert.Equal(stopTask, secondStopCall);
-
-            stopSource.Cancel();
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopTask);
-
-            cancellationTokenSource.Cancel();
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => startTask);
-
-            await timePipeline.DisposeAsync();
-
-            Assert.Equal(1, timePipeline.ExecutedCleanup);
+            Delay = delay;
         }
 
-        [Fact]
-        public async Task TestStart()
+        protected override Task OnRun(CancellationToken token)
         {
-            DelayPipeline timePipeline = new(TimeSpan.Zero);
-            await timePipeline.RunAsync(CancellationToken.None);
-
-            Assert.Equal(1, timePipeline.ExecutedCleanup);
-
-            await timePipeline.DisposeAsync();
-
-            Assert.Equal(1, timePipeline.ExecutedCleanup);
+            return Task.Delay(Delay, token);
         }
 
-        private sealed class DelayPipeline : Pipeline
+        protected override Task OnStop(CancellationToken token)
         {
-            public int ExecutedCleanup { get; private set; }
-            public TimeSpan Delay { get; }
+            return Task.Delay(Delay, token);
+        }
 
-            public DelayPipeline() : this(Timeout.InfiniteTimeSpan)
-            {
-            }
-
-            public DelayPipeline(TimeSpan delay)
-            {
-                Delay = delay;
-            }
-
-            protected override Task OnRun(CancellationToken token)
-            {
-                return Task.Delay(Delay, token);
-            }
-
-            protected override Task OnStop(CancellationToken token)
-            {
-                return Task.Delay(Delay, token);
-            }
-
-            protected override Task OnCleanup()
-            {
-                ExecutedCleanup++;
-                return base.OnCleanup();
-            }
+        protected override Task OnCleanup()
+        {
+            ExecutedCleanup++;
+            return base.OnCleanup();
         }
     }
 }

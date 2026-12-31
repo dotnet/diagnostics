@@ -13,7 +13,9 @@ namespace SOS.Tests;
 /// itself is architecture-specific, so <see cref="ClrUResult"/> models only the stable structure (the
 /// "Normal JIT generated code" banner, method name, <c>Begin/size</c>, the instruction lines, source-line
 /// annotations, and the markers that <c>-gcinfo</c>/<c>-ehinfo</c>/<c>-il</c> interleave). Behaviour follows
-/// the native implementations in <c>src/SOS/Strike/strike.cpp</c> (<c>DECLARE_API(u/EHInfo/GCInfo/DumpIL)</c>).
+/// the historical native implementations in
+/// https://github.com/dotnet/diagnostics/blob/6af4ee4ccef5899e38e4a0f522b38ec0c850c612/src/SOS/Strike/strike.cpp
+/// (<c>DECLARE_API(u/EHInfo/GCInfo/DumpIL)</c>).
 /// <c>clru</c> needs the debugger's native disassembler, so it exists only on the dbgeng (cdb) host.
 /// </summary>
 internal static class CodeCommandParsing
@@ -31,8 +33,8 @@ internal static class CodeCommandParsing
     public static EhInfoResult EhInfo(this Target target, ulong address) =>
         new(target.Sos($"ehinfo {address:x}"));
 
-    public static GcInfoResult GcInfo(this Target target, ulong address) =>
-        new(target.Sos($"gcinfo {address:x}"));
+    public static GcInfoResult GcInfo(this Target target, ulong address, bool legacy = false) =>
+        new(target.Sos($"gcinfo {(legacy ? "-legacy " : "")}{address:x}"));
 
     public static DumpIlResult DumpIl(this Target target, ulong address, bool ilPointer = false) =>
         new(target.Sos(ilPointer ? $"dumpil -i {address:x}" : $"dumpil {address:x}"));
@@ -98,8 +100,9 @@ public sealed class ClrUResult
                 continue;
             }
 
-            // The method name is the non-empty line that precedes Begin and isn't the banner.
-            if (line.Length > 0 && Begin == 0 && line != "Normal JIT generated code")
+            // IL stubs can report a missing IL map between the method name and Begin.
+            if (line.Length > 0 && Begin == 0 && line != "Normal JIT generated code"
+                && line != "Failed to get IL address map, proceeding without IL map")
             {
                 MethodName = line.Trim();
             }
@@ -204,10 +207,10 @@ public sealed class GcInfoResult
     private static readonly Regex s_entry = new(@"^entry point\s+([0-9a-fA-F`]+)", RegexOptions.Compiled);
     private static readonly Regex s_gcinfo = new(@"^GC info\s+([0-9a-fA-F`]+)", RegexOptions.Compiled);
     private static readonly Regex s_codeSize = new(
-        @"^(?:Code size:\s+(?<decimal>\d+)|method\s+size\s*=\s*(?<hex>[0-9a-fA-F]+))",
+        @"^(?:Code size:\s+(?<hex>[0-9a-fA-F]+)|method\s+size\s*=\s*(?<hex>[0-9a-fA-F]+))",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex s_transition =
-        new(@"^[0-9a-fA-F]{4,}\s+(interruptible|not interruptible|[+\-].+|reg .+ becoming (?:live|dead))$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        new(@"^[0-9a-fA-F]{4,}\s+(interruptible|not interruptible|is a safepoint:.*|[+\-].+|reg .+ becoming (?:live|dead).*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public GcInfoResult(SosOutput output)
     {
@@ -233,9 +236,7 @@ public sealed class GcInfoResult
             Match c = s_codeSize.Match(line);
             if (c.Success)
             {
-                CodeSize = c.Groups["decimal"].Success
-                    ? int.Parse(c.Groups["decimal"].Value, CultureInfo.InvariantCulture)
-                    : int.Parse(c.Groups["hex"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                CodeSize = int.Parse(c.Groups["hex"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                 continue;
             }
 

@@ -9,36 +9,35 @@ using System.Text;
 using Microsoft.Diagnostics.DebugServices;
 using Microsoft.FileFormats;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+public class ClrEngineMetrics : TStruct
 {
-    public class ClrEngineMetrics : TStruct
+    public const string Symbol = "g_CLREngineMetrics";
+
+    public readonly int Size;
+    public readonly int DbiVersion;
+    public readonly SizeT ContinueStartupEvent;
+
+    public static bool TryRead(IServiceProvider services, ulong address, out ClrEngineMetrics metrics)
     {
-        public const string Symbol = "g_CLREngineMetrics";
+        metrics = default;
 
-        public readonly int Size;
-        public readonly int DbiVersion;
-        public readonly SizeT ContinueStartupEvent;
-
-        public static bool TryRead(IServiceProvider services, ulong address, out ClrEngineMetrics metrics)
+        Reader reader = services.GetService<Reader>();
+        if (reader is null)
         {
-            metrics = default;
-
-            Reader reader = services.GetService<Reader>();
-            if (reader is null)
-            {
-                return false;
-            }
-
-            try
-            {
-                metrics = reader.Read<ClrEngineMetrics>(address);
-            }
-            catch (Exception ex) when (ex is InvalidVirtualAddressException or BadInputFormatException)
-            {
-                return false;
-            }
-
-            return true;
+            return false;
         }
+
+        try
+        {
+            metrics = reader.Read<ClrEngineMetrics>(address);
+        }
+        catch (Exception ex) when (ex is InvalidVirtualAddressException or BadInputFormatException)
+        {
+            return false;
+        }
+
+        return true;
     }
 }

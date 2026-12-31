@@ -7,48 +7,47 @@ using System.Diagnostics;
 using System.Linq;
 using Microsoft.FileFormats.PerfMap;
 
-namespace Microsoft.SymbolStore.KeyGenerators
+namespace Microsoft.SymbolStore.KeyGenerators;
+
+public class PerfMapFileKeyGenerator : KeyGenerator
 {
-    public class PerfMapFileKeyGenerator : KeyGenerator
+    private readonly SymbolStoreFile _file;
+    private readonly PerfMapFile _perfmapFile;
+
+    public PerfMapFileKeyGenerator(ITracer tracer, SymbolStoreFile file)
+        : base(tracer)
     {
-        private readonly SymbolStoreFile _file;
-        private readonly PerfMapFile _perfmapFile;
+        _file = file ?? throw new ArgumentNullException(nameof(file));
+        _perfmapFile = new PerfMapFile(_file.Stream);
+    }
 
-        public PerfMapFileKeyGenerator(ITracer tracer, SymbolStoreFile file)
-            : base(tracer)
+    public override IEnumerable<SymbolStoreKey> GetKeys(KeyTypeFlags flags)
+    {
+        if (!IsValid() || (flags & KeyTypeFlags.IdentityKey) == 0)
         {
-            _file = file ?? throw new ArgumentNullException(nameof(file));
-            _perfmapFile = new PerfMapFile(_file.Stream);
+            yield break;
         }
+        Debug.Assert(_perfmapFile.Header is not null);
 
-        public override IEnumerable<SymbolStoreKey> GetKeys(KeyTypeFlags flags)
+        PerfMapFile.PerfMapHeader header = _perfmapFile.Header;
+
+        if (header.Version > PerfMapFile.MaxKnownPerfMapVersion)
         {
-            if (!IsValid() || (flags & KeyTypeFlags.IdentityKey) == 0)
-            {
-                yield break;
-            }
-            Debug.Assert(_perfmapFile.Header is not null);
-
-            PerfMapFile.PerfMapHeader header = _perfmapFile.Header;
-
-            if (header.Version > PerfMapFile.MaxKnownPerfMapVersion)
-            {
-                Tracer.Warning("Trying to get key for PerfMap {0} with version {1}, higher than max known version {2}.",
-                    _file.FileName, header.Version, PerfMapFile.MaxKnownPerfMapVersion);
-            }
-            yield return PerfMapFileKeyGenerator.GetKey(_file.FileName, header.Signature, header.Version);
+            Tracer.Warning("Trying to get key for PerfMap {0} with version {1}, higher than max known version {2}.",
+                _file.FileName, header.Version, PerfMapFile.MaxKnownPerfMapVersion);
         }
+        yield return PerfMapFileKeyGenerator.GetKey(_file.FileName, header.Signature, header.Version);
+    }
 
-        public override bool IsValid() => _perfmapFile.IsValid;
+    public override bool IsValid() => _perfmapFile.IsValid;
 
-        internal static SymbolStoreKey GetKey(string path, byte[] signature, uint version)
-        {
-            Debug.Assert(path != null);
-            Debug.Assert(signature != null);
+    internal static SymbolStoreKey GetKey(string path, byte[] signature, uint version)
+    {
+        Debug.Assert(path != null);
+        Debug.Assert(signature != null);
 
-            string stringSignature = string.Concat(signature.Select(b => b.ToString("x2")));;
-            string idComponent = $"r2rmap-v{version}-{stringSignature}";
-            return BuildKey(path, idComponent, clrSpecialFile: false, pdbChecksums: null);
-        }
+        string stringSignature = string.Concat(signature.Select(b => b.ToString("x2"))); ;
+        string idComponent = $"r2rmap-v{version}-{stringSignature}";
+        return BuildKey(path, idComponent, clrSpecialFile: false, pdbChecksums: null);
     }
 }

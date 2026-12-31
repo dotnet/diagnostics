@@ -3,12 +3,11 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.Monitoring
-{
-    internal class MonitoringException : Exception
-    {
-        public MonitoringException(string message) : base(message) { }
+namespace Microsoft.Diagnostics.Monitoring;
 
-        public MonitoringException(string message, Exception innerException) : base(message, innerException) { }
-    }
+internal class MonitoringException : Exception
+{
+    public MonitoringException(string message) : base(message) { }
+
+    public MonitoringException(string message, Exception innerException) : base(message, innerException) { }
 }

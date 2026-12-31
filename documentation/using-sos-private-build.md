@@ -21,6 +21,8 @@ In the attach scenario, we need to do things differently. We couldn't stop WinDB
 
 This will ensure you are using your own sos.dll, of course you might have a different full path to `sos.dll`.
 
+`sos.dll` is a self-contained NativeAOT library and does not require an installed .NET runtime.
+
 ## Linux
 
 On Linux, we have to manually load `libsosplugin.so`, so we can simply load it from the expected location ourselves.

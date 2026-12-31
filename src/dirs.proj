@@ -6,7 +6,11 @@
 
     <!-- SOS -->
     <ProjectReference Include="SOS/*/*.csproj" />
+    <ProjectReference Update="SOS/SOS.NativeAot/SOS.NativeAot.csproj"
+                      ReferenceOutputAssembly="false"
+                      Targets="Publish" />
 
+    <ProjectReference Include="Microsoft.Diagnostics.Clrma/Microsoft.Diagnostics.Clrma.csproj" />
     <ProjectReference Include="Microsoft.Diagnostics.DebugServices/Microsoft.Diagnostics.DebugServices.csproj" />
     <ProjectReference Include="Microsoft.Diagnostics.DebugServices.Implementation/Microsoft.Diagnostics.DebugServices.Implementation.csproj" />
     <ProjectReference Include="Microsoft.Diagnostics.ExtensionCommands/Microsoft.Diagnostics.ExtensionCommands.csproj" />
@@ -20,6 +24,7 @@
     <ProjectReference Include="Microsoft.SymbolManifestGenerator/Microsoft.SymbolManifestGenerator.csproj" />
     <ProjectReference Include="Microsoft.SymbolStore/Microsoft.SymbolStore.csproj" />
 
+    <ProjectReference Include="cdac/dirs.proj" />
   </ItemGroup>
 
   <!-- Native projects to view in Visual Studio -->

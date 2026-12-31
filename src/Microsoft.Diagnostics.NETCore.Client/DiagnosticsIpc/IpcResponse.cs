@@ -4,23 +4,22 @@
 using System;
 using System.IO;
 
-namespace Microsoft.Diagnostics.NETCore.Client
+namespace Microsoft.Diagnostics.NETCore.Client;
+
+internal struct IpcResponse : IDisposable
 {
-    internal struct IpcResponse : IDisposable
+    public readonly IpcMessage Message;
+
+    public readonly Stream Continuation;
+
+    public IpcResponse(IpcMessage message, Stream continuation)
     {
-        public readonly IpcMessage Message;
+        Message = message;
+        Continuation = continuation;
+    }
 
-        public readonly Stream Continuation;
-
-        public IpcResponse(IpcMessage message, Stream continuation)
-        {
-            Message = message;
-            Continuation = continuation;
-        }
-
-        public void Dispose()
-        {
-            Continuation?.Dispose();
-        }
+    public void Dispose()
+    {
+        Continuation?.Dispose();
     }
 }

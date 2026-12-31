@@ -4,12 +4,11 @@
 using System.Collections.Immutable;
 using System.Linq;
 
-namespace Microsoft.Diagnostics.ExtensionCommands.Output
-{
-    public static class ArrayExtensions
-    {
-        public static string ToHex(this ImmutableArray<byte> array) => string.Concat(array.Select((b) => b.ToString("x2")));
+namespace Microsoft.Diagnostics.ExtensionCommands.Output;
 
-        public static string ToHex(this byte[] array) => string.Concat(array.Select((b) => b.ToString("x2")));
-    }
+public static class ArrayExtensions
+{
+    public static string ToHex(this ImmutableArray<byte> array) => string.Concat(array.Select((b) => b.ToString("x2")));
+
+    public static string ToHex(this byte[] array) => string.Concat(array.Select((b) => b.ToString("x2")));
 }

@@ -3,13 +3,12 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+[Flags]
+public enum LogMessageType
 {
-    [Flags]
-    public enum LogMessageType
-    {
-        Message = 0x2,
-        FormattedMessage = 0x4,
-        JsonMessage = 0x8
-    }
+    Message = 0x2,
+    FormattedMessage = 0x4,
+    JsonMessage = 0x8
 }

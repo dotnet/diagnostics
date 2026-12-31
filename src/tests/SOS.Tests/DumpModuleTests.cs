@@ -43,6 +43,8 @@ public sealed class DumpModuleTests
         Assert.NotEqual(0ul, dump.TypeDefToMethodTableMap);
         Assert.NotEqual(0ul, dump.MetaData.Start);
         Assert.True(dump.MetaData.Size > 0, $"metadata size should be positive (was {dump.MetaData.Size})");
+
+        target.Sos($"dumpmodule /d {module.Address:x}").AssertContains("Assembly:");
     }
 
     [SosTheory]
@@ -58,13 +60,14 @@ public sealed class DumpModuleTests
         Assert.NotEmpty(dump.TypesDefined);   // guard: -mt must have actually produced the table
         Assert.NotEmpty(dump.TypesReferenced);
         Assert.Contains(dump.TypesReferenced, t => t.Name == "System.Object");
+        Assert.All(dump.TypesReferenced, t => Assert.Equal(0x01000000u, t.Token & 0xff000000u));
 
         // Every uniquely-named marker type the debuggee defines is present, with a real MT + token.
         foreach (string typeName in s_markerTypes)
         {
             TypeEntry type = dump.DefinedType(typeName);
             Assert.NotEqual(0ul, type.MethodTable);
-            Assert.NotEqual(0u, type.Token);
+            Assert.Equal(0x02000000u, type.Token & 0xff000000u);
         }
     }
 
