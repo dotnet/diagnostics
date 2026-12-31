@@ -7,7 +7,21 @@ namespace Microsoft.Internal.Common.Utils;
 
 internal sealed class LineRewriter
 {
-    public int LineToClear { get; set; }
+    private int _lineToClear;
+    private bool? _isSetCursorPositionSupported;
+
+    public int LineToClear
+    {
+        get => _lineToClear;
+        set
+        {
+            if (_lineToClear != value)
+            {
+                _lineToClear = value;
+                _isSetCursorPositionSupported = null;
+            }
+        }
+    }
 
     private IConsole Console { get; }
 
@@ -44,7 +58,6 @@ internal sealed class LineRewriter
 
     private void SystemConsoleLineRewriter() => Console.SetCursorPosition(0, LineToClear);
 
-    private static bool? _isSetCursorPositionSupported;
     public bool IsRewriteConsoleLineSupported
     {
         get
