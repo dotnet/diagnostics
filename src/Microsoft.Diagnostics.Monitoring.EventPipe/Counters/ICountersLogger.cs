@@ -4,13 +4,12 @@
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
-{
-    internal interface ICountersLogger
-    {
-        void Log(ICounterPayload counter);
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
 
-        Task PipelineStarted(CancellationToken token);
-        Task PipelineStopped(CancellationToken token);
-    }
+internal interface ICountersLogger
+{
+    void Log(ICounterPayload counter);
+
+    Task PipelineStarted(CancellationToken token);
+    Task PipelineStopped(CancellationToken token);
 }

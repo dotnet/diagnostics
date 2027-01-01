@@ -6,41 +6,40 @@ using System.IO;
 using System.Threading;
 using Microsoft.Diagnostics.DebugServices;
 
-namespace Microsoft.Diagnostics.ExtensionCommands.Output
+namespace Microsoft.Diagnostics.ExtensionCommands.Output;
+
+/// <summary>
+/// An <see cref="IConsoleService"/> that writes to an arbitrary <see cref="TextWriter"/>.
+/// This lets <see cref="Table"/> render into a file (for example !dumplog's output file)
+/// instead of the debugger console. DML is not supported.
+/// </summary>
+internal sealed class TextWriterConsole : IConsoleService
 {
-    /// <summary>
-    /// An <see cref="IConsoleService"/> that writes to an arbitrary <see cref="TextWriter"/>.
-    /// This lets <see cref="Table"/> render into a file (for example !dumplog's output file)
-    /// instead of the debugger console. DML is not supported.
-    /// </summary>
-    internal sealed class TextWriterConsole : IConsoleService
+    private readonly TextWriter _writer;
+
+    public TextWriterConsole(TextWriter writer, CancellationToken cancellationToken)
     {
-        private readonly TextWriter _writer;
+        _writer = writer ?? throw new ArgumentNullException(nameof(writer));
+        CancellationToken = cancellationToken;
+    }
 
-        public TextWriterConsole(TextWriter writer, CancellationToken cancellationToken)
+    public bool SupportsDml => false;
+
+    public CancellationToken CancellationToken { get; set; }
+
+    public int WindowWidth => int.MaxValue;
+
+    void IConsoleService.WriteString(OutputType type, OutputLevel level, string text)
+    {
+        switch (type)
         {
-            _writer = writer ?? throw new ArgumentNullException(nameof(writer));
-            CancellationToken = cancellationToken;
-        }
-
-        public bool SupportsDml => false;
-
-        public CancellationToken CancellationToken { get; set; }
-
-        public int WindowWidth => int.MaxValue;
-
-        void IConsoleService.WriteString(OutputType type, OutputLevel level, string text)
-        {
-            switch (type)
-            {
-                case OutputType.Default:
-                    _writer.Write(text);
-                    break;
-                case OutputType.Logging:
-                    break;
-                default:
-                    throw new NotSupportedException($"Output type {type} is not supported in the capture console");
-            }
+            case OutputType.Default:
+                _writer.Write(text);
+                break;
+            case OutputType.Logging:
+                break;
+            default:
+                throw new NotSupportedException($"Output type {type} is not supported in the capture console");
         }
     }
 }

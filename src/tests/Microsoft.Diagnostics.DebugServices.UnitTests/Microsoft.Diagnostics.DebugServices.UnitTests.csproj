@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>$(NetCoreAppTestTargetFramework)</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsHelixTestProject>true</IsHelixTestProject>
     <DebugServicesConfigFileName>$(OutputPath)$(TargetFramework)\Debugger.Tests.Common.txt</DebugServicesConfigFileName>
     <TestAssetsVersion>1.0.736301</TestAssetsVersion>
@@ -14,10 +15,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="$(SrcDir)Microsoft.Diagnostics.DebugServices.Implementation/Exports/DbgEngExports.cs" LogicalName="DbgEngExports.cs" />
+    <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.Clrma/Microsoft.Diagnostics.Clrma.csproj" />
     <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.DebugServices.Implementation/Microsoft.Diagnostics.DebugServices.Implementation.csproj" />
     <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.DebugServices/Microsoft.Diagnostics.DebugServices.csproj" />
+    <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.ExtensionCommands/Microsoft.Diagnostics.ExtensionCommands.csproj" />
     <ProjectReference Include="$(SrcDir)Microsoft.Diagnostics.TestHelpers/Microsoft.Diagnostics.TestHelpers.csproj" />
-    <ProjectReference Include="$(SrcDir)SOS/SOS.Extensions/SOS.Extensions.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="$(RunTests) AND '$(OS)' == 'Windows_NT'">
@@ -100,3 +103,4 @@
 
   <Import Project="HelixPayload.targets" />
 </Project>
+

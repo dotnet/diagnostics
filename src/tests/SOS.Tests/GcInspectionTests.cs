@@ -110,10 +110,7 @@ public sealed class GcInspectionTests
         // Server GC can report the notification on a GC worker; inspect the main thread's local objects.
         TargetExtensions.ThreadStack mainThread = Assert.Single(target.ClrstackAllThreads(),
             thread => thread.Frames.Any(frame => frame.Function.Contains("FindRootsOlderGeneration.Program.Main", StringComparison.Ordinal)));
-        ulong osThreadId = Convert.ToUInt64(mainThread.OsThreadId, 16);
-        string debuggerThreadId = target.Sos("clrthreads").AsThreadsTable()
-            .SingleRow(row => row["OSID"].AsUInt64(Sos.Addr) == osThreadId, "the main managed thread")["DBG"].Value;
-        target.Execute(config.Host == Host.Cdb ? $"~{debuggerThreadId}s" : $"thread select {debuggerThreadId}");
+        target.SelectThread(Convert.ToUInt32(mainThread.OsThreadId, 16));
 
         SosRow thing = target.DumpStackObjects()
             .First(row => row["Name"].Value == "FindRootsOlderGeneration.Thing");
@@ -155,6 +152,15 @@ public sealed class GcInspectionTests
         handles.AssertContains("Handles:");
         Match strong = Regex.Match(handles.Text, @"Strong Handles:\s+(\d+)");
         Assert.True(strong.Success && int.Parse(strong.Groups[1].Value) > 0, $"expected strong handles:\n{handles.Text}");
+
+        SosOutput filtered = target.Sos("gchandles -type sTrOnG");
+        Assert.Matches(@"(?im)^\s*[0-9a-f]+\s+Strong\s+[0-9a-f]+\s+\d+", filtered.Text);
+        Assert.DoesNotContain("Handles:", filtered.Text);
+        Assert.DoesNotContain("WeakShort", filtered.Text);
+
+        SosOutput domains = target.Sos("gchandles -stat -perdomain");
+        domains.AssertContains("GC Handle Statistics for AppDomain");
+        domains.AssertContains("Strong Handles:");
     }
 
     [SosTheory]
@@ -255,6 +261,7 @@ public sealed class GcInspectionTests
     {
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToStopPoint("ready");
+        using IDisposable session = target.AcquireDebuggerSession();
 
         const string sampleType = "DotnetDumpCommands.Program+DumpSampleClass";
         const string sampleArrayType = sampleType + "[]";

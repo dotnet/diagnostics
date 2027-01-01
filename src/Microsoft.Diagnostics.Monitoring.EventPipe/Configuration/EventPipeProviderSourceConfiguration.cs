@@ -5,25 +5,24 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Diagnostics.NETCore.Client;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+public sealed class EventPipeProviderSourceConfiguration : MonitoringSourceConfiguration
 {
-    public sealed class EventPipeProviderSourceConfiguration : MonitoringSourceConfiguration
+    private readonly IEnumerable<EventPipeProvider> _providers;
+    private readonly int _bufferSizeInMB;
+
+    public EventPipeProviderSourceConfiguration(long rundownKeyword = EventPipeSession.DefaultRundownKeyword, int bufferSizeInMB = 256, params EventPipeProvider[] providers)
     {
-        private readonly IEnumerable<EventPipeProvider> _providers;
-        private readonly int _bufferSizeInMB;
-
-        public EventPipeProviderSourceConfiguration(long rundownKeyword = EventPipeSession.DefaultRundownKeyword, int bufferSizeInMB = 256, params EventPipeProvider[] providers)
-        {
-            _providers = providers;
-            RundownKeyword = rundownKeyword;
-            _bufferSizeInMB = bufferSizeInMB;
-        }
-
-        public override IList<EventPipeProvider> GetProviders()
-        {
-            return _providers.ToList();
-        }
-
-        public override int BufferSizeInMB => _bufferSizeInMB;
+        _providers = providers;
+        RundownKeyword = rundownKeyword;
+        _bufferSizeInMB = bufferSizeInMB;
     }
+
+    public override IList<EventPipeProvider> GetProviders()
+    {
+        return _providers.ToList();
+    }
+
+    public override int BufferSizeInMB => _bufferSizeInMB;
 }

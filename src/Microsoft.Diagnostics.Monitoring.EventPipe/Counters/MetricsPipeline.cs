@@ -9,116 +9,115 @@ using System.Threading.Tasks;
 using Microsoft.Diagnostics.NETCore.Client;
 using Microsoft.Diagnostics.Tracing;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+internal class MetricsPipeline : EventSourcePipeline<MetricsPipelineSettings>
 {
-    internal class MetricsPipeline : EventSourcePipeline<MetricsPipelineSettings>
+    private readonly IEnumerable<ICountersLogger> _loggers;
+    private readonly CounterFilter _filter;
+    private string _clientId;
+    private string _sessionId;
+    private CounterConfiguration _counterConfiguration;
+
+    public MetricsPipeline(DiagnosticsClient client,
+        MetricsPipelineSettings settings,
+        IEnumerable<ICountersLogger> loggers) : base(client, settings)
     {
-        private readonly IEnumerable<ICountersLogger> _loggers;
-        private readonly CounterFilter _filter;
-        private string _clientId;
-        private string _sessionId;
-        private CounterConfiguration _counterConfiguration;
+        _loggers = loggers ?? throw new ArgumentNullException(nameof(loggers));
 
-        public MetricsPipeline(DiagnosticsClient client,
-            MetricsPipelineSettings settings,
-            IEnumerable<ICountersLogger> loggers) : base(client, settings)
+        if (settings.CounterGroups.Length > 0)
         {
-            _loggers = loggers ?? throw new ArgumentNullException(nameof(loggers));
-
-            if (settings.CounterGroups.Length > 0)
+            _filter = new CounterFilter(Settings.CounterIntervalSeconds);
+            foreach (EventPipeCounterGroup counterGroup in settings.CounterGroups)
             {
-                _filter = new CounterFilter(Settings.CounterIntervalSeconds);
-                foreach (EventPipeCounterGroup counterGroup in settings.CounterGroups)
-                {
-                    _filter.AddFilter(counterGroup.ProviderName, counterGroup.CounterNames, counterGroup.IntervalSeconds);
-                }
-            }
-            else
-            {
-                _filter = CounterFilter.AllCounters(Settings.CounterIntervalSeconds);
+                _filter.AddFilter(counterGroup.ProviderName, counterGroup.CounterNames, counterGroup.IntervalSeconds);
             }
         }
-
-        protected override MonitoringSourceConfiguration CreateConfiguration()
+        else
         {
-            MetricSourceConfiguration config = new(Settings.CounterIntervalSeconds, Settings.CounterGroups.Select((EventPipeCounterGroup counterGroup) => new MetricEventPipeProvider
-            {
-                Provider = counterGroup.ProviderName,
-                IntervalSeconds = counterGroup.IntervalSeconds,
-                Type = (MetricType)counterGroup.Type
-            }),
-                Settings.MaxHistograms, Settings.MaxTimeSeries, useSharedSession: Settings.UseSharedSession);
-
-            _clientId = config.ClientId;
-            _sessionId = config.SessionId;
-
-            _counterConfiguration = new CounterConfiguration(_filter)
-            {
-                SessionId = _sessionId,
-                ClientId = _clientId,
-                MaxHistograms = Settings.MaxHistograms,
-                MaxTimeseries = Settings.MaxTimeSeries,
-                UseCounterRateAndValuePayload = Settings.UseCounterRateAndValuePayloads
-            };
-
-            return config;
+            _filter = CounterFilter.AllCounters(Settings.CounterIntervalSeconds);
         }
+    }
 
-        protected override async Task OnEventSourceAvailable(EventPipeEventSource eventSource, Func<Task> stopSessionAsync, CancellationToken token)
+    protected override MonitoringSourceConfiguration CreateConfiguration()
+    {
+        MetricSourceConfiguration config = new(Settings.CounterIntervalSeconds, Settings.CounterGroups.Select((EventPipeCounterGroup counterGroup) => new MetricEventPipeProvider
         {
-            await ExecuteCounterLoggerActionAsync((metricLogger) => metricLogger.PipelineStarted(token)).ConfigureAwait(false);
+            Provider = counterGroup.ProviderName,
+            IntervalSeconds = counterGroup.IntervalSeconds,
+            Type = (MetricType)counterGroup.Type
+        }),
+            Settings.MaxHistograms, Settings.MaxTimeSeries, useSharedSession: Settings.UseSharedSession);
 
-            CounterMetadataCache cache = new();
+        _clientId = config.ClientId;
+        _sessionId = config.SessionId;
 
-            eventSource.Dynamic.All += traceEvent => {
-                try
-                {
-                    if (traceEvent.TryGetCounterPayload(cache, _counterConfiguration, out ICounterPayload counterPayload))
-                    {
-                        ExecuteCounterLoggerAction((metricLogger) => metricLogger.Log(counterPayload));
-                    }
-                }
-                catch (Exception)
-                {
-                }
-            };
-
-            using EventTaskSource<Action> sourceCompletedTaskSource = new(
-                taskComplete => taskComplete,
-                handler => eventSource.Completed += handler,
-                handler => eventSource.Completed -= handler,
-                token);
-
-            await sourceCompletedTaskSource.Task.ConfigureAwait(false);
-
-            await ExecuteCounterLoggerActionAsync((metricLogger) => metricLogger.PipelineStopped(token)).ConfigureAwait(false);
-        }
-
-        private async Task ExecuteCounterLoggerActionAsync(Func<ICountersLogger, Task> action)
+        _counterConfiguration = new CounterConfiguration(_filter)
         {
-            foreach (ICountersLogger logger in _loggers)
+            SessionId = _sessionId,
+            ClientId = _clientId,
+            MaxHistograms = Settings.MaxHistograms,
+            MaxTimeseries = Settings.MaxTimeSeries,
+            UseCounterRateAndValuePayload = Settings.UseCounterRateAndValuePayloads
+        };
+
+        return config;
+    }
+
+    protected override async Task OnEventSourceAvailable(EventPipeEventSource eventSource, Func<Task> stopSessionAsync, CancellationToken token)
+    {
+        await ExecuteCounterLoggerActionAsync((metricLogger) => metricLogger.PipelineStarted(token)).ConfigureAwait(false);
+
+        CounterMetadataCache cache = new();
+
+        eventSource.Dynamic.All += traceEvent => {
+            try
             {
-                try
+                if (traceEvent.TryGetCounterPayload(cache, _counterConfiguration, out ICounterPayload counterPayload))
                 {
-                    await action(logger).ConfigureAwait(false);
-                }
-                catch (ObjectDisposedException)
-                {
+                    ExecuteCounterLoggerAction((metricLogger) => metricLogger.Log(counterPayload));
                 }
             }
-        }
-
-        private void ExecuteCounterLoggerAction(Action<ICountersLogger> action)
-        {
-            foreach (ICountersLogger logger in _loggers)
+            catch (Exception)
             {
-                try
-                {
-                    action(logger);
-                }
-                catch (ObjectDisposedException)
-                {
-                }
+            }
+        };
+
+        using EventTaskSource<Action> sourceCompletedTaskSource = new(
+            taskComplete => taskComplete,
+            handler => eventSource.Completed += handler,
+            handler => eventSource.Completed -= handler,
+            token);
+
+        await sourceCompletedTaskSource.Task.ConfigureAwait(false);
+
+        await ExecuteCounterLoggerActionAsync((metricLogger) => metricLogger.PipelineStopped(token)).ConfigureAwait(false);
+    }
+
+    private async Task ExecuteCounterLoggerActionAsync(Func<ICountersLogger, Task> action)
+    {
+        foreach (ICountersLogger logger in _loggers)
+        {
+            try
+            {
+                await action(logger).ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+    }
+
+    private void ExecuteCounterLoggerAction(Action<ICountersLogger> action)
+    {
+        foreach (ICountersLogger logger in _loggers)
+        {
+            try
+            {
+                action(logger);
+            }
+            catch (ObjectDisposedException)
+            {
             }
         }
     }

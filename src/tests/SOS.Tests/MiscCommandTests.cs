@@ -41,18 +41,10 @@ public sealed class MiscCommandTests
                 return;
             }
 
-            // enummem (EnumMemoryRegions) is E_NOTIMPL under the cDAC on the dotnet-dump host — by design, the
-            // cDAC doesn't implement the memory-region enumeration contract, surfaced as "Unrecognized SOS
-            // command". The native (cdb) host services enummem itself, so
-            // it's only unavailable on dotnet-dump. Return early rather than skipping — sosflush above has
-            // already been verified on this config. cDAC only exists on net11+, so no version check is needed.
-            if (config.Dac == Dac.CDac && config.Host == Host.DotnetDump)
-            {
-                return;
-            }
-
-            // enummem produces no output but must be a recognised command that runs cleanly.
+            // enummem produces no output by default, and --summary reports enumerated region counts.
             AssertRuns(target.Sos("enummem"));
+            target.Sos("enummem -s").AssertContains("Enumerated ").AssertContains(" regions (");
+            target.Sos("enummem -m invalid").AssertContains("Unknown mode");
         }
         finally
         {

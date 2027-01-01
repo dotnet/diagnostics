@@ -7,31 +7,30 @@ using System.Threading.Tasks;
 using Microsoft.DotNet.RemoteExecutor;
 using Xunit;
 
-namespace EventPipe.UnitTests.Common
+namespace EventPipe.UnitTests.Common;
+
+public static class RemoteTestExecutorHelper
 {
-    public static class RemoteTestExecutorHelper
+    public static async Task RunTestCaseAsync(Action testCase, ITestOutputHelper output)
     {
-        public static async Task RunTestCaseAsync(Action testCase, ITestOutputHelper output)
+        RemoteInvokeOptions options = new()
         {
-            RemoteInvokeOptions options = new()
-            {
-                StartInfo = new ProcessStartInfo() { RedirectStandardOutput = true, RedirectStandardError = true }
-            };
+            StartInfo = new ProcessStartInfo() { RedirectStandardOutput = true, RedirectStandardError = true }
+        };
 
-            using RemoteInvokeHandle remoteInvokeHandle = RemoteExecutor.Invoke(testCase, options);
+        using RemoteInvokeHandle remoteInvokeHandle = RemoteExecutor.Invoke(testCase, options);
 
-            try
-            {
-                Task<string> stdOutputTask = remoteInvokeHandle.Process.StandardOutput.ReadToEndAsync();
-                Task<string> stdErrorTask = remoteInvokeHandle.Process.StandardError.ReadToEndAsync();
-                await Task.WhenAll(stdErrorTask, stdOutputTask);
-                output.WriteLine(stdOutputTask.Result);
-                Console.Error.Write(stdErrorTask.Result);
-            }
-            catch (ObjectDisposedException)
-            {
-                Console.Error.WriteLine("Failed to collect remote process's output");
-            }
+        try
+        {
+            Task<string> stdOutputTask = remoteInvokeHandle.Process.StandardOutput.ReadToEndAsync();
+            Task<string> stdErrorTask = remoteInvokeHandle.Process.StandardError.ReadToEndAsync();
+            await Task.WhenAll(stdErrorTask, stdOutputTask);
+            output.WriteLine(stdOutputTask.Result);
+            Console.Error.Write(stdErrorTask.Result);
+        }
+        catch (ObjectDisposedException)
+        {
+            Console.Error.WriteLine("Failed to collect remote process's output");
         }
     }
 }

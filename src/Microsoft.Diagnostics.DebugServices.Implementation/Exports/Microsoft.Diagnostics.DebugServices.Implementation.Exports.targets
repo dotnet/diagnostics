@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <_SosExportsDir>$(MSBuildThisFileDirectory)</_SosExportsDir>
+    <_SosExportsDir Condition="Exists('$(MSBuildThisFileDirectory)Exports\DbgEngExports.cs')">$(MSBuildThisFileDirectory)Exports\</_SosExportsDir>
+    <_SosTargetIsWindows Condition="'$(TargetOS)' == 'Windows_NT' or ('$(TargetOS)' == '' and $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win'))) or ('$(TargetOS)' == '' and '$(RuntimeIdentifier)' == '' and '$(OS)' == 'Windows_NT')">true</_SosTargetIsWindows>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IncludeSosNativeAotExports)' == 'true'">
+    <Compile Include="$(_SosExportsDir)ClrmaExports.cs" Link="Exports\ClrmaExports.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IncludeSosNativeAotExports)' == 'true' and '$(_SosTargetIsWindows)' == 'true'">
+    <Compile Include="$(_SosExportsDir)DbgEngExports.cs" Link="Exports\DbgEngExports.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IncludeSosNativeAotExports)' == 'true' and '$(_SosTargetIsWindows)' != 'true'">
+    <Compile Include="$(_SosExportsDir)LldbExports.cs" Link="Exports\LldbExports.cs" />
+  </ItemGroup>
+</Project>

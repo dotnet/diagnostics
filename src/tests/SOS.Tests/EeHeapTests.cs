@@ -45,8 +45,7 @@ public sealed class EeHeapTests
         AssertWellFormed(ee, expectMultiHeap: true, expectPoh: true);
 
         // Each heap is independently well-formed with its own gen0/1/2 segments.
-        Assert.All(ee.Heaps, h =>
-        {
+        Assert.All(ee.Heaps, h => {
             Assert.NotEmpty(h.Ranges(GcGeneration.Gen0));
             Assert.NotEmpty(h.Ranges(GcGeneration.Gen1));
             Assert.NotEmpty(h.Ranges(GcGeneration.Gen2));

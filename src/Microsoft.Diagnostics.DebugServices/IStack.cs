@@ -4,24 +4,23 @@
 using System;
 using System.Collections.Generic;
 
-namespace Microsoft.Diagnostics.DebugServices
+namespace Microsoft.Diagnostics.DebugServices;
+
+/// <summary>
+/// Native or managed stack
+/// </summary>
+public interface IStack
 {
     /// <summary>
-    /// Native or managed stack
+    /// Number of total stack frames
     /// </summary>
-    public interface IStack
-    {
-        /// <summary>
-        /// Number of total stack frames
-        /// </summary>
-        int FrameCount { get; }
+    int FrameCount { get; }
 
-        /// <summary>
-        /// Get an individual stack frame
-        /// </summary>
-        /// <param name="index">stack frame index</param>
-        /// <returns>frame</returns>
-        /// <exception cref="ArgumentOutOfRangeException">invalid index</exception>
-        IStackFrame GetStackFrame(int index);
-    }
+    /// <summary>
+    /// Get an individual stack frame
+    /// </summary>
+    /// <param name="index">stack frame index</param>
+    /// <returns>frame</returns>
+    /// <exception cref="ArgumentOutOfRangeException">invalid index</exception>
+    IStackFrame GetStackFrame(int index);
 }

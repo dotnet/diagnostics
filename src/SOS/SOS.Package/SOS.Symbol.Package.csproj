@@ -21,15 +21,15 @@
 
   <ItemGroup>
     <Compile Remove="**/*.cs" />
-    <None Include="$(ArtifactsBinDir)\Windows_NT.x64.$(Configuration)\PDB\sos.pdb" Pack="true" Visible="false"
+    <None Include="$(ArtifactsBinDir)\Windows_NT.x64.$(Configuration)\sos.pdb" Pack="true" Visible="false"
           Condition="'$(_PackAllTargetRids)' == 'true' or '$(TargetRid)' == 'win-x64'">
       <PackagePath>$(SOSPackagePathPrefix)/win-x64</PackagePath>
     </None>
-    <None Include="$(ArtifactsBinDir)\Windows_NT.x86.$(Configuration)\PDB\sos.pdb" Pack="true" Visible="false"
+    <None Include="$(ArtifactsBinDir)\Windows_NT.x86.$(Configuration)\sos.pdb" Pack="true" Visible="false"
           Condition="'$(_PackAllTargetRids)' == 'true' or '$(TargetRid)' == 'win-x86'">
       <PackagePath>$(SOSPackagePathPrefix)/win-x86</PackagePath>
     </None>
-    <None Include="$(ArtifactsBinDir)\Windows_NT.arm64.$(Configuration)\PDB\sos.pdb" Pack="true" Visible="false"
+    <None Include="$(ArtifactsBinDir)\Windows_NT.arm64.$(Configuration)\sos.pdb" Pack="true" Visible="false"
           Condition="'$(_PackAllTargetRids)' == 'true' or '$(TargetRid)' == 'win-arm64'">
       <PackagePath>$(SOSPackagePathPrefix)/win-arm64</PackagePath>
     </None>

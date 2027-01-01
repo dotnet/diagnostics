@@ -10,7 +10,6 @@ internal sealed class PackagedToolLayout : IToolLayout
 
     private string Root { get; }
     public string SosDirectory => Path.Combine(Root, "sos");
-    public string SosAssemblyPath => Path.Combine(SosDirectory, "net8.0", "SOS.Extensions.dll");
     public ToolCommand DotNetDump { get; }
     public string DumpCacheDirectory => Path.Combine(Root, "test-artifacts", "dumps");
     public string? CDacOverrideDirectory => _cdacOverrideDirectory.Value;
@@ -21,7 +20,11 @@ internal sealed class PackagedToolLayout : IToolLayout
         string nativeSosName = OperatingSystem.IsWindows() ? "sos.dll" :
             OperatingSystem.IsMacOS() ? "libsosplugin.dylib" : "libsosplugin.so";
         ToolLayout.RequireFile(Path.Combine(SosDirectory, nativeSosName));
-        ToolLayout.RequireFile(SosAssemblyPath);
+        if (!OperatingSystem.IsWindows())
+        {
+            string nativeAotExtensionsName = OperatingSystem.IsMacOS() ? "libsos.dylib" : "libsos.so";
+            ToolLayout.RequireFile(Path.Combine(SosDirectory, nativeAotExtensionsName));
+        }
         DotNetDump = new(ToolLayout.RequireFile(Path.Combine(Root, "tools", "dotnet-dump" + RepoLayout.ExeSuffix)));
     }
 

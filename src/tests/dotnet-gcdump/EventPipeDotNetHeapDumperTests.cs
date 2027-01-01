@@ -9,59 +9,58 @@ using Graphs;
 using Microsoft.Diagnostics.Tools.GCDump;
 using Xunit;
 
-namespace DotnetGCDump.UnitTests
+namespace DotnetGCDump.UnitTests;
+
+public class EventPipeDotNetHeapDumperTests
 {
-    public class EventPipeDotNetHeapDumperTests
+    [Fact]
+    public void DumpFromEventPipeReturnsFalseWhenShutdownLoggingFails()
     {
-        [Fact]
-        public void DumpFromEventPipeReturnsFalseWhenShutdownLoggingFails()
+        using ThrowingTextWriter writer = new();
+        DotNetHeapInfo heapInfo = new();
+        MemoryGraph memoryGraph = new(50_000);
+
+        bool success = EventPipeDotNetHeapDumper.DumpFromEventPipe(
+            CancellationToken.None,
+            Environment.ProcessId,
+            diagnosticPort: null,
+            memoryGraph,
+            TextWriter.Synchronized(writer),
+            timeout: 30,
+            heapInfo);
+
+        Assert.False(success);
+        Assert.Contains("[Error] Exception during gcdump:", writer.ToString());
+        Assert.Contains("Simulated shutdown logging failure.", writer.ToString());
+    }
+
+    private sealed class ThrowingTextWriter : StringWriter
+    {
+        private int _throwOnShutdown = 1;
+
+        public ThrowingTextWriter()
+            : base(CultureInfo.InvariantCulture)
         {
-            using ThrowingTextWriter writer = new();
-            DotNetHeapInfo heapInfo = new();
-            MemoryGraph memoryGraph = new(50_000);
-
-            bool success = EventPipeDotNetHeapDumper.DumpFromEventPipe(
-                CancellationToken.None,
-                Environment.ProcessId,
-                diagnosticPort: null,
-                memoryGraph,
-                TextWriter.Synchronized(writer),
-                timeout: 30,
-                heapInfo);
-
-            Assert.False(success);
-            Assert.Contains("[Error] Exception during gcdump:", writer.ToString());
-            Assert.Contains("Simulated shutdown logging failure.", writer.ToString());
         }
 
-        private sealed class ThrowingTextWriter : StringWriter
+        public override void WriteLine(string value)
         {
-            private int _throwOnShutdown = 1;
+            ThrowIfShutdownMessage(value);
+            base.WriteLine(value);
+        }
 
-            public ThrowingTextWriter()
-                : base(CultureInfo.InvariantCulture)
-            {
-            }
+        public override void WriteLine(string format, object arg0)
+        {
+            ThrowIfShutdownMessage(format);
+            base.WriteLine(format, arg0);
+        }
 
-            public override void WriteLine(string value)
+        private void ThrowIfShutdownMessage(string value)
+        {
+            if (value.Contains("gcdump EventPipe session shut down", StringComparison.Ordinal) &&
+                Interlocked.Exchange(ref _throwOnShutdown, 0) != 0)
             {
-                ThrowIfShutdownMessage(value);
-                base.WriteLine(value);
-            }
-
-            public override void WriteLine(string format, object arg0)
-            {
-                ThrowIfShutdownMessage(format);
-                base.WriteLine(format, arg0);
-            }
-
-            private void ThrowIfShutdownMessage(string value)
-            {
-                if (value.Contains("gcdump EventPipe session shut down", StringComparison.Ordinal) &&
-                    Interlocked.Exchange(ref _throwOnShutdown, 0) != 0)
-                {
-                    throw new IOException("Simulated shutdown logging failure.");
-                }
+                throw new IOException("Simulated shutdown logging failure.");
             }
         }
     }

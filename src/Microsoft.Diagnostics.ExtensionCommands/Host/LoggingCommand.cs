@@ -1,45 +1,50 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System;
 using Microsoft.Diagnostics.DebugServices;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+[Command(Name = "logging", Help = "Enables/disables internal diagnostic logging.")]
+public class LoggingCommand : CommandBase
 {
-    [Command(Name = "logging", Help = "Enables/disables internal diagnostic logging.")]
-    public class LoggingCommand : CommandBase
+    public LoggingCommand(IServiceProvider services, IDiagnosticLoggingService diagnosticLoggingService = null)
+        : base(services)
     {
-        [ServiceImport(Optional = true)]
-        public IDiagnosticLoggingService DiagnosticLoggingService { get; set; }
+        DiagnosticLoggingService = diagnosticLoggingService;
+    }
 
-        [Argument(Name = "path", Help = "Log file path.")]
-        public string FilePath { get; set; }
+    public IDiagnosticLoggingService DiagnosticLoggingService { get; }
 
-        [Option(Name = "--enable", Aliases = new string[] { "enable", "-e" }, Help = "Enable internal logging.")]
-        public bool Enable { get; set; }
+    [Argument<string>(Name = "path", Help = "Log file path.")]
+    public string FilePath { get; set; }
 
-        [Option(Name = "--disable", Aliases = new string[] { "disable", "-d" }, Help = "Disable internal logging.")]
-        public bool Disable { get; set; }
+    [Option<bool>(Name = "--enable", Aliases = new string[] { "enable", "-e" }, Help = "Enable internal logging.")]
+    public bool Enable { get; set; }
 
-        public override void Invoke()
+    [Option<bool>(Name = "--disable", Aliases = new string[] { "disable", "-d" }, Help = "Disable internal logging.")]
+    public bool Disable { get; set; }
+
+    public override void Invoke()
+    {
+        if (DiagnosticLoggingService is null)
         {
-            if (DiagnosticLoggingService is null)
-            {
-                throw new DiagnosticsException("Diagnostic logging is not supported");
-            }
-            if (Disable)
-            {
-                DiagnosticLoggingService.Disable();
-            }
-            else if (Enable || !string.IsNullOrWhiteSpace(FilePath))
-            {
-                DiagnosticLoggingService.Enable(FilePath);
-            }
-            WriteLine("Logging is {0}", DiagnosticLoggingService.IsEnabled ? "enabled" : "disabled");
+            throw new DiagnosticsException("Diagnostic logging is not supported");
+        }
+        if (Disable)
+        {
+            DiagnosticLoggingService.Disable();
+        }
+        else if (Enable || !string.IsNullOrWhiteSpace(FilePath))
+        {
+            DiagnosticLoggingService.Enable(FilePath);
+        }
+        WriteLine("Logging is {0}", DiagnosticLoggingService.IsEnabled ? "enabled" : "disabled");
 
-            if (!string.IsNullOrWhiteSpace(DiagnosticLoggingService.FilePath))
-            {
-                WriteLine(DiagnosticLoggingService.FilePath);
-            }
+        if (!string.IsNullOrWhiteSpace(DiagnosticLoggingService.FilePath))
+        {
+            WriteLine(DiagnosticLoggingService.FilePath);
         }
     }
 }

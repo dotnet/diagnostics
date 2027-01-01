@@ -6,12 +6,11 @@
 using System;
 using System.Collections.Generic;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
-{
-    internal ref struct ActivityPayload
-    {
-        public ActivityData ActivityData;
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
 
-        public ReadOnlySpan<KeyValuePair<string, object?>> Tags;
-    }
+internal ref struct ActivityPayload
+{
+    public ActivityData ActivityData;
+
+    public ReadOnlySpan<KeyValuePair<string, object?>> Tags;
 }

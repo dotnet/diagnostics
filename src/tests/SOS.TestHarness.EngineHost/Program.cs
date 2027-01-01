@@ -108,8 +108,8 @@ internal static class EngineHostMain
                         result = host.Execute(line);
                     }
 
-                    Console.Out.Write(result.Text);
-                    if (!result.Text.EndsWith('\n'))
+                    Console.Out.Write(result.RawText);
+                    if (!result.RawText.EndsWith('\n'))
                     {
                         Console.Out.Write('\n');
                     }

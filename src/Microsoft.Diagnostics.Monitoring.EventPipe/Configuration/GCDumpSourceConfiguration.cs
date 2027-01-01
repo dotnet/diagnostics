@@ -6,26 +6,25 @@ using System.Diagnostics.Tracing;
 using Microsoft.Diagnostics.NETCore.Client;
 using Microsoft.Diagnostics.Tracing.Parsers;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+public sealed class GCDumpSourceConfiguration : MonitoringSourceConfiguration
 {
-    public sealed class GCDumpSourceConfiguration : MonitoringSourceConfiguration
+    public GCDumpSourceConfiguration()
     {
-        public GCDumpSourceConfiguration()
-        {
-            RundownKeyword = 0;
-        }
+        RundownKeyword = 0;
+    }
 
-        public override IList<EventPipeProvider> GetProviders()
+    public override IList<EventPipeProvider> GetProviders()
+    {
+        List<EventPipeProvider> providers = new()
         {
-            List<EventPipeProvider> providers = new()
-            {
-                new EventPipeProvider(
-                    "Microsoft-Windows-DotNETRuntime",
-                    EventLevel.Verbose,
-                    (long)ClrTraceEventParser.Keywords.GCHeapSnapshot)
-            };
+            new EventPipeProvider(
+                "Microsoft-Windows-DotNETRuntime",
+                EventLevel.Verbose,
+                (long)ClrTraceEventParser.Keywords.GCHeapSnapshot)
+        };
 
-            return providers;
-        }
+        return providers;
     }
 }

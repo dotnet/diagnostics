@@ -19,6 +19,7 @@ public sealed class DiagnosticCommandTests
     public static TheoryData<TestConfig> Matrix => TestConfig.BuildMatrix([TargetCatalog.Scenarios]);
     public static TheoryData<TestConfig> DotnetDumpMatrix => TestConfig.BuildMatrix([TargetCatalog.Scenarios], Flavor.AllValid, Host.DotnetDump);
     public static TheoryData<TestConfig> DumpLogMatrix => TestConfig.BuildMatrix([TargetCatalog.StressLog], liveness: Liveness.AllValid);
+    public static TheoryData<TestConfig> StressHistoryMatrix => TestConfig.BuildMatrix([TargetCatalog.StressLog]);
     public static TheoryData<TestConfig> GcCollectionMatrix => TestConfig.BuildMatrix(
         [TargetCatalog.DumpGcData],
         Flavor.Core,
@@ -31,10 +32,11 @@ public sealed class DiagnosticCommandTests
     public static TheoryData<TestConfig> ClrmaMatrix => TestConfig.BuildMatrix(
         [TargetCatalog.Scenarios],
         Flavor.AllValid,
-        Host.Cdb | Host.DotnetDump,
-        hostRuntime: HostRuntime.AllValid);
+        Host.Cdb | Host.DotnetDump);
     public static TheoryData<TestConfig> ClrmaExceptionMatrix =>
-        TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.AllValid, Host.DotnetDump, dumpKind: DumpKind.All);
+        TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.AllValid, Host.Cdb | Host.DotnetDump, dumpKind: DumpKind.All);
+    public static TheoryData<TestConfig> WatsonBucketsMatrix =>
+        TestConfig.BuildMatrix([TargetCatalog.NestedException], Flavor.AllValid, Host.Cdb | Host.DotnetDump, dumpKind: DumpKind.All);
 
     [SosTheory]
     [MemberData(nameof(Matrix))]
@@ -138,6 +140,32 @@ public sealed class DiagnosticCommandTests
     }
 
     [SosTheory]
+    [MemberData(nameof(StressHistoryMatrix))]
+    public async Task HistCommands_InspectStressLog(TestConfig config)
+    {
+        SOSTestSkips.SkipDumpLog(config);
+
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+        using IDisposable session = target.AcquireDebuggerSession();
+
+        SosOutput init = target.Sos("histinit");
+        init.AssertContains("SUCCESS: GCHist structures initialized");
+        try
+        {
+            ulong sample = target.FirstObjectOfExactType("DotnetDumpCommands.Program+DumpSampleClass");
+
+            target.Sos($"histobj {sample:x}").AssertContains("GCCount");
+            target.Sos($"histobjfind {sample:x}").AssertContains("GCCount");
+            target.Sos($"histroot {sample:x}").AssertContains("GCCount");
+        }
+        finally
+        {
+            target.Sos("histclear").AssertContains("Completed successfully.");
+        }
+    }
+
+    [SosTheory]
     [MemberData(nameof(ClrmaMatrix))]
     public async Task Clrma_DrivesManagedAnalysis(TestConfig config)
     {
@@ -148,6 +176,8 @@ public sealed class DiagnosticCommandTests
         SosOutput clrma = target.Sos("clrma");
         clrma.AssertContains("Managed analysis provider");
         clrma.AssertContains("OSThreadId:");
+        clrma.AssertContains("SosHarnessScenarios.AtHeap");
+        clrma.AssertContains(TargetCatalog.Get(config.Target).ModuleFor(config.Flavor).Replace(".dll", string.Empty, StringComparison.OrdinalIgnoreCase).Replace(".exe", string.Empty, StringComparison.OrdinalIgnoreCase));
     }
 
     [SosTheory]
@@ -164,5 +194,38 @@ public sealed class DiagnosticCommandTests
         clrma.AssertContains("InnerException:");
         Assert.Matches(@"Exception type:\s+System\.FormatException", clrma.Text);
         Assert.Matches(@"HResult:\s+80131537", clrma.Text);
+    }
+
+    [SosTheory]
+    [MemberData(nameof(WatsonBucketsMatrix))]
+    public async Task WatsonBuckets_ReportsExceptionBuckets(TestConfig config)
+    {
+        using Target target = await Targets.GetTargetAsync(config);
+        target.GoToFirstStop();
+
+        SosOutput output = target.Sos("watsonbuckets");
+        if (!OperatingSystem.IsWindows())
+        {
+            output.AssertContains("Command is only supported on Windows targets.");
+            return;
+        }
+
+        // Mini dumps omit managed heap/exception metadata needed to populate Watson buckets, and
+        // .NET 8 single-file dumps can lack the PE metadata required by DAC bucket resolution.
+        bool expectBuckets = config.DumpKind is DumpKind.Heap or DumpKind.Full
+            && !(config.Flavor == Flavor.SingleFile && config.CoreVersion == CoreVersion.Net8);
+        if (expectBuckets)
+        {
+            output.AssertContains("Watson Bucket parameters:");
+            output.AssertContains("b1: NestedExceptionTest");
+            output.AssertContains("b9: System.InvalidOperationException");
+        }
+        else
+        {
+            Assert.True(
+                output.Text.Contains("Watson Bucket parameters:", StringComparison.Ordinal) ||
+                output.Text.Contains("Can't get Watson Buckets", StringComparison.Ordinal),
+                $"Unexpected watsonbuckets output:\n{output.Text}");
+        }
     }
 }

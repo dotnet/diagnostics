@@ -59,5 +59,7 @@ public sealed class DynamicMethodTests
             il.Instructions.Select(instruction => instruction.OpCode));
         Assert.Equal(0, il.Instructions[0].Offset);
         Assert.Equal(1, il.Instructions[1].Offset);
+        Assert.Equal("IL_0006", il.Instructions[2].Operands);
+        Assert.Equal("IL_000c", il.Instructions[7].Operands);
     }
 }

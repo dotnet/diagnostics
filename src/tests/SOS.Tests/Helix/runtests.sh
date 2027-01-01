@@ -110,7 +110,7 @@ test_dll="${test_dlls[0]}"
 max_parallel_threads=""
 if [[ "$(uname -s)" == "Darwin" ]]; then
   max_parallel_threads=2
-elif [[ "$rid" == linux-musl-* || "$rid" == linux-arm64 ]]; then
+elif [[ "$rid" == linux-musl-* ]]; then
   max_parallel_threads=1
 fi
 
@@ -176,7 +176,7 @@ configure_lldb()
   fi
 
   if [[ -z "${LLDB_PATH:-}" ]]; then
-    for candidate in lldb-16 lldb16 lldb-15 lldb15 lldb-14 lldb14 lldb-13 lldb13 lldb-12 lldb12 lldb; do
+    for candidate in lldb-21 lldb21 lldb-16 lldb16 lldb-15 lldb15 lldb-14 lldb14 lldb-13 lldb13 lldb-12 lldb12 lldb; do
       if command -v "$candidate" > /dev/null 2>&1; then
         LLDB_PATH="$(command -v "$candidate")"
         break

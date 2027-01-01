@@ -4,61 +4,60 @@
 using System;
 using System.Collections.Generic;
 
-namespace Microsoft.Diagnostics.DebugServices
+namespace Microsoft.Diagnostics.DebugServices;
+
+/// <summary>
+/// The type of the debugger or host. Must match IHost::HostType.
+/// </summary>
+public enum HostType
+{
+    DotnetDump,
+    Lldb,
+    DbgEng,
+    Vs
+};
+
+/// <summary>
+/// Host interface
+/// </summary>
+public interface IHost
 {
     /// <summary>
-    /// The type of the debugger or host. Must match IHost::HostType.
+    /// Fires on hosting debugger or dotnet-dump shutdown
     /// </summary>
-    public enum HostType
-    {
-        DotnetDump,
-        Lldb,
-        DbgEng,
-        Vs
-    };
+    IServiceEvent OnShutdownEvent { get; }
 
     /// <summary>
-    /// Host interface
+    /// Fires when an new target is created.
     /// </summary>
-    public interface IHost
-    {
-        /// <summary>
-        /// Fires on hosting debugger or dotnet-dump shutdown
-        /// </summary>
-        IServiceEvent OnShutdownEvent { get; }
+    IServiceEvent<ITarget> OnTargetCreate { get; }
 
-        /// <summary>
-        /// Fires when an new target is created.
-        /// </summary>
-        IServiceEvent<ITarget> OnTargetCreate { get; }
+    /// <summary>
+    /// Returns the hosting debugger type
+    /// </summary>
+    HostType HostType { get; }
 
-        /// <summary>
-        /// Returns the hosting debugger type
-        /// </summary>
-        HostType HostType { get; }
+    /// <summary>
+    /// Global service provider
+    /// </summary>
+    IServiceProvider Services { get; }
 
-        /// <summary>
-        /// Global service provider
-        /// </summary>
-        IServiceProvider Services { get; }
+    /// <summary>
+    /// Enumerates all the targets
+    /// </summary>
+    IEnumerable<ITarget> EnumerateTargets();
 
-        /// <summary>
-        /// Enumerates all the targets
-        /// </summary>
-        IEnumerable<ITarget> EnumerateTargets();
+    /// <summary>
+    /// Add this target to the host. It is left up to the target
+    /// implementation to fire the OnTargetCreate event when the
+    /// it is completely instaniated.
+    /// </summary>
+    /// <param name="target">target instance</param>
+    /// <returns>target id</returns>
+    int AddTarget(ITarget target);
 
-        /// <summary>
-        /// Add this target to the host. It is left up to the target
-        /// implementation to fire the OnTargetCreate event when the
-        /// it is completely instaniated.
-        /// </summary>
-        /// <param name="target">target instance</param>
-        /// <returns>target id</returns>
-        int AddTarget(ITarget target);
-
-        /// <summary>
-        /// Returns the unique temporary directory for this debug session
-        /// </summary>
-        string GetTempDirectory();
-    }
+    /// <summary>
+    /// Returns the unique temporary directory for this debug session
+    /// </summary>
+    string GetTempDirectory();
 }
