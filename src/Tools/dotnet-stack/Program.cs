@@ -7,21 +7,20 @@ using System.Threading.Tasks;
 using Microsoft.Internal.Common;
 using Microsoft.Internal.Common.Commands;
 
-namespace Microsoft.Diagnostics.Tools.Stack
-{
-    internal static class Program
-    {
-        public static Task<int> Main(string[] args)
-        {
-            RootCommand rootCommand = new()
-            {
-                ReportCommandHandler.ReportCommand(),
-                ProcessStatusCommandHandler.ProcessStatusCommand("Lists the dotnet processes that stack traces can be collected from."),
-                SymbolicateHandler.SymbolicateCommand()
-            };
-            rootCommand.Action = new HelpAction();
+namespace Microsoft.Diagnostics.Tools.Stack;
 
-            return rootCommand.Parse(args).InvokeAsync();
-        }
+internal static class Program
+{
+    public static Task<int> Main(string[] args)
+    {
+        RootCommand rootCommand = new()
+        {
+            ReportCommandHandler.ReportCommand(),
+            ProcessStatusCommandHandler.ProcessStatusCommand("Lists the dotnet processes that stack traces can be collected from."),
+            SymbolicateHandler.SymbolicateCommand()
+        };
+        rootCommand.Action = new HelpAction();
+
+        return rootCommand.Parse(args).InvokeAsync();
     }
 }

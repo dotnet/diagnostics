@@ -45,14 +45,12 @@ public sealed class TestConfigValidityTests
     }
 
     [Fact]
-    public void HostRuntimeDefaultsAndValidityAreCorrect()
+    public void Net12RequiresCDac()
     {
-        TestConfig config = Config();
+        TestConfig config = Config() with { CoreVersion = CoreVersion.Net12 };
 
-        Assert.Equal(HostRuntime.Managed, config.HostRuntime);
-        Assert.True(TestConfig.IsValid(config with { HostRuntime = HostRuntime.None }));
-        Assert.False(TestConfig.IsValid(config with { Host = Host.DotnetDump, HostRuntime = HostRuntime.None }));
-        Assert.EndsWith("/nohost", (config with { HostRuntime = HostRuntime.None }).ToString());
+        Assert.False(TestConfig.IsValid(config));
+        Assert.True(TestConfig.IsValid(config with { Dac = Dac.CDac }));
     }
 
     [Theory]
@@ -91,6 +89,18 @@ public sealed class TestConfigValidityTests
             CoreVersion.Net8, Architecture.X64, isLinux: false, error, string.Empty);
         SnapshotStore.SkipKnownCreatedumpPermissionFailure(
             CoreVersion.Net8, Architecture.X64, isLinux: true, "unrelated failure", string.Empty);
+    }
+
+    [Fact]
+    public void LinuxCreatedumpThreadSuspendRaceIsRetryable()
+    {
+        const string eperm = "Problem suspending thread: ptrace(ATTACH, 3543) FAILED Operation not permitted (1)";
+        const string esrch = "Problem suspending threads: ptrace(ATTACH, 3426) FAILED No such process (3)";
+
+        Assert.True(SnapshotStore.IsTransientCreatedumpThreadSuspendFailure(isLinux: true, string.Empty, eperm));
+        Assert.True(SnapshotStore.IsTransientCreatedumpThreadSuspendFailure(isLinux: true, string.Empty, esrch));
+        Assert.False(SnapshotStore.IsTransientCreatedumpThreadSuspendFailure(isLinux: false, string.Empty, eperm));
+        Assert.False(SnapshotStore.IsTransientCreatedumpThreadSuspendFailure(isLinux: true, string.Empty, "unrelated failure"));
     }
 
     [Theory]

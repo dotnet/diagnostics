@@ -2,13 +2,13 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
+using Microsoft.Diagnostics.Monitoring.EventPipe;
 using Microsoft.Diagnostics.Tools.Counters;
 using Microsoft.Diagnostics.Tools.Counters.Exporters;
 using Newtonsoft.Json;
-using Microsoft.Diagnostics.Monitoring.EventPipe;
 using Xunit;
-using System.Collections.Generic;
 
 #pragma warning disable CA1507 // Use nameof to express symbol names
 

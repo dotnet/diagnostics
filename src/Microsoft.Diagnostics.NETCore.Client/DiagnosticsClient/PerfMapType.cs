@@ -5,13 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace Microsoft.Diagnostics.NETCore.Client
+namespace Microsoft.Diagnostics.NETCore.Client;
+
+public enum PerfMapType
 {
-    public enum PerfMapType
-    {
-        None = 0,
-        All = 1,
-        JitDump = 2,
-        PerfMap = 3
-    }
+    None = 0,
+    All = 1,
+    JitDump = 2,
+    PerfMap = 3
 }

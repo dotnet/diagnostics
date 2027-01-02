@@ -4,19 +4,18 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace Microsoft.Diagnostics.ExtensionCommands
+namespace Microsoft.Diagnostics.ExtensionCommands;
+
+/// <summary>
+/// Native CLR_DEBUG_RESOURCE struct
+/// </summary>
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public struct ClrDebugResource
 {
-    /// <summary>
-    /// Native CLR_DEBUG_RESOURCE struct
-    /// </summary>
-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    public struct ClrDebugResource
-    {
-        public uint dwVersion;
-        public Guid signature;
-        public int dwDacTimeStamp;
-        public int dwDacSizeOfImage;
-        public int dwDbiTimeStamp;
-        public int dwDbiSizeOfImage;
-    }
+    public uint dwVersion;
+    public Guid signature;
+    public int dwDacTimeStamp;
+    public int dwDacSizeOfImage;
+    public int dwDbiTimeStamp;
+    public int dwDbiSizeOfImage;
 }

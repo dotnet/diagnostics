@@ -8,171 +8,170 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
-namespace Microsoft.Diagnostics.NETCore.Client
+namespace Microsoft.Diagnostics.NETCore.Client;
+
+/// <summary>
+/// Class used to run different flavours of Diagnostics Server routers.
+/// </summary>
+internal static class DiagnosticsServerRouterRunner
 {
-    /// <summary>
-    /// Class used to run different flavours of Diagnostics Server routers.
-    /// </summary>
-    internal static class DiagnosticsServerRouterRunner
+    internal interface ICallbacks
     {
-        internal interface ICallbacks
+        void OnRouterStarted(string tcpAddress);
+        void OnRouterStopped();
+    }
+
+    public static async Task<int> runIpcClientTcpServerRouter(CancellationToken token, string ipcClient, string tcpServer, int runtimeTimeoutMs, NetServerRouterFactory.CreateInstanceDelegate tcpServerRouterFactory, ILogger logger, ICallbacks callbacks)
+    {
+        return await runRouter(token, new IpcClientTcpServerRouterFactory(ipcClient, tcpServer, runtimeTimeoutMs, tcpServerRouterFactory, logger), callbacks).ConfigureAwait(false);
+    }
+
+    public static async Task<int> runIpcServerTcpServerRouter(CancellationToken token, string ipcServer, string tcpServer, int runtimeTimeoutMs, NetServerRouterFactory.CreateInstanceDelegate tcpServerRouterFactory, ILogger logger, ICallbacks callbacks)
+    {
+        return await runRouter(token, new IpcServerTcpServerRouterFactory(ipcServer, tcpServer, runtimeTimeoutMs, tcpServerRouterFactory, logger), callbacks).ConfigureAwait(false);
+    }
+
+    public static async Task<int> runIpcServerTcpClientRouter(CancellationToken token, string ipcServer, string tcpClient, int runtimeTimeoutMs, TcpClientRouterFactory.CreateInstanceDelegate tcpClientRouterFactory, ILogger logger, ICallbacks callbacks)
+    {
+        return await runRouter(token, new IpcServerTcpClientRouterFactory(ipcServer, tcpClient, runtimeTimeoutMs, tcpClientRouterFactory, logger), callbacks).ConfigureAwait(false);
+    }
+
+    public static async Task<int> runIpcClientTcpClientRouter(CancellationToken token, string ipcClient, string tcpClient, int runtimeTimeoutMs, TcpClientRouterFactory.CreateInstanceDelegate tcpClientRouterFactory, ILogger logger, ICallbacks callbacks)
+    {
+        return await runRouter(token, new IpcClientTcpClientRouterFactory(ipcClient, tcpClient, runtimeTimeoutMs, tcpClientRouterFactory, logger), callbacks).ConfigureAwait(false);
+    }
+
+    public static bool isLoopbackOnly(string address)
+    {
+        bool isLooback = false;
+
+        try
         {
-            void OnRouterStarted(string tcpAddress);
-            void OnRouterStopped();
+            IpcTcpSocketEndPoint value = new(address);
+            isLooback = IPAddress.IsLoopback(value.EndPoint.Address);
         }
+        catch { }
 
-        public static async Task<int> runIpcClientTcpServerRouter(CancellationToken token, string ipcClient, string tcpServer, int runtimeTimeoutMs, NetServerRouterFactory.CreateInstanceDelegate tcpServerRouterFactory, ILogger logger, ICallbacks callbacks)
+        return isLooback;
+    }
+
+    private static async Task<int> runRouter(CancellationToken token, DiagnosticsServerRouterFactory routerFactory, ICallbacks callbacks)
+    {
+        List<Task> runningTasks = new();
+        List<Router> runningRouters = new();
+
+        try
         {
-            return await runRouter(token, new IpcClientTcpServerRouterFactory(ipcClient, tcpServer, runtimeTimeoutMs, tcpServerRouterFactory, logger), callbacks).ConfigureAwait(false);
-        }
-
-        public static async Task<int> runIpcServerTcpServerRouter(CancellationToken token, string ipcServer, string tcpServer, int runtimeTimeoutMs, NetServerRouterFactory.CreateInstanceDelegate tcpServerRouterFactory, ILogger logger, ICallbacks callbacks)
-        {
-            return await runRouter(token, new IpcServerTcpServerRouterFactory(ipcServer, tcpServer, runtimeTimeoutMs, tcpServerRouterFactory, logger), callbacks).ConfigureAwait(false);
-        }
-
-        public static async Task<int> runIpcServerTcpClientRouter(CancellationToken token, string ipcServer, string tcpClient, int runtimeTimeoutMs, TcpClientRouterFactory.CreateInstanceDelegate tcpClientRouterFactory, ILogger logger, ICallbacks callbacks)
-        {
-            return await runRouter(token, new IpcServerTcpClientRouterFactory(ipcServer, tcpClient, runtimeTimeoutMs, tcpClientRouterFactory, logger), callbacks).ConfigureAwait(false);
-        }
-
-        public static async Task<int> runIpcClientTcpClientRouter(CancellationToken token, string ipcClient, string tcpClient, int runtimeTimeoutMs, TcpClientRouterFactory.CreateInstanceDelegate tcpClientRouterFactory, ILogger logger, ICallbacks callbacks)
-        {
-            return await runRouter(token, new IpcClientTcpClientRouterFactory(ipcClient, tcpClient, runtimeTimeoutMs, tcpClientRouterFactory, logger), callbacks).ConfigureAwait(false);
-        }
-
-        public static bool isLoopbackOnly(string address)
-        {
-            bool isLooback = false;
-
-            try
+            await routerFactory.Start(token).ConfigureAwait(false);
+            if (!token.IsCancellationRequested)
             {
-                IpcTcpSocketEndPoint value = new(address);
-                isLooback = IPAddress.IsLoopback(value.EndPoint.Address);
+                callbacks?.OnRouterStarted(routerFactory.TcpAddress);
             }
-            catch { }
 
-            return isLooback;
-        }
-
-        private static async Task<int> runRouter(CancellationToken token, DiagnosticsServerRouterFactory routerFactory, ICallbacks callbacks)
-        {
-            List<Task> runningTasks = new();
-            List<Router> runningRouters = new();
-
-            try
+            while (!token.IsCancellationRequested)
             {
-                await routerFactory.Start(token).ConfigureAwait(false);
-                if (!token.IsCancellationRequested)
-                {
-                    callbacks?.OnRouterStarted(routerFactory.TcpAddress);
-                }
+                Task<Router> routerTask = null;
+                Router router = null;
 
-                while (!token.IsCancellationRequested)
+                try
                 {
-                    Task<Router> routerTask = null;
-                    Router router = null;
+                    routerTask = routerFactory.CreateRouterAsync(token);
 
-                    try
+                    do
                     {
-                        routerTask = routerFactory.CreateRouterAsync(token);
+                        // Search list and clean up dead router instances before continue waiting on new instances.
+                        runningRouters.RemoveAll(IsRouterDead);
 
-                        do
+                        runningTasks.Clear();
+                        foreach (Router runningRouter in runningRouters)
                         {
-                            // Search list and clean up dead router instances before continue waiting on new instances.
-                            runningRouters.RemoveAll(IsRouterDead);
-
-                            runningTasks.Clear();
-                            foreach (Router runningRouter in runningRouters)
-                            {
-                                runningTasks.Add(runningRouter.RouterTaskCompleted.Task);
-                            }
-
-                            runningTasks.Add(routerTask);
-                        }
-                        while (await Task.WhenAny(runningTasks.ToArray()).ConfigureAwait(false) != routerTask);
-
-                        if (routerTask.IsFaulted || routerTask.IsCanceled)
-                        {
-                            //Throw original exception.
-                            routerTask.GetAwaiter().GetResult();
+                            runningTasks.Add(runningRouter.RouterTaskCompleted.Task);
                         }
 
-                        if (routerTask.IsCompleted)
-                        {
-                            router = routerTask.Result;
-                            router.Start();
-
-                            // Add to list of running router instances.
-                            runningRouters.Add(router);
-                            router = null;
-                        }
-
-                        routerTask.Dispose();
-                        routerTask = null;
+                        runningTasks.Add(routerTask);
                     }
-                    catch (Exception ex)
+                    while (await Task.WhenAny(runningTasks.ToArray()).ConfigureAwait(false) != routerTask);
+
+                    if (routerTask.IsFaulted || routerTask.IsCanceled)
                     {
-                        router?.Dispose();
+                        //Throw original exception.
+                        routerTask.GetAwaiter().GetResult();
+                    }
+
+                    if (routerTask.IsCompleted)
+                    {
+                        router = routerTask.Result;
+                        router.Start();
+
+                        // Add to list of running router instances.
+                        runningRouters.Add(router);
                         router = null;
-
-                        routerTask?.Dispose();
-                        routerTask = null;
-
-                        // Timing out on accepting new streams could mean that either the frontend holds an open connection
-                        // alive (but currently not using it), or we have a dead backend. If there are no running
-                        // routers we assume a dead backend. Reset current backend endpoint and see if we get
-                        // reconnect using same or different runtime instance.
-                        if (ex is BackendStreamTimeoutException && runningRouters.Count == 0)
-                        {
-                            routerFactory.Logger?.LogDebug("No backend stream available before timeout.");
-                            routerFactory.Reset();
-                        }
-
-                        // Timing out on accepting a new runtime connection means there is no runtime alive.
-                        // Shutdown router to prevent instances to outlive runtime process (if auto shutdown is enabled).
-                        if (ex is RuntimeTimeoutException)
-                        {
-                            routerFactory.Logger?.LogInformation("No runtime connected before timeout.");
-                            routerFactory.Logger?.LogInformation("Starting automatic shutdown.");
-                            throw;
-                        }
-
-                        routerFactory.Logger?.LogTrace($"runRouter continues after exception: {ex.Message}");
                     }
+
+                    routerTask.Dispose();
+                    routerTask = null;
                 }
-            }
-            catch (Exception ex)
-            {
-                routerFactory.Logger?.LogInformation($"Shutting down due to error: {ex.Message}");
-            }
-            finally
-            {
-                if (token.IsCancellationRequested)
+                catch (Exception ex)
                 {
-                    routerFactory.Logger?.LogInformation("Shutting down due to cancelation request.");
+                    router?.Dispose();
+                    router = null;
+
+                    routerTask?.Dispose();
+                    routerTask = null;
+
+                    // Timing out on accepting new streams could mean that either the frontend holds an open connection
+                    // alive (but currently not using it), or we have a dead backend. If there are no running
+                    // routers we assume a dead backend. Reset current backend endpoint and see if we get
+                    // reconnect using same or different runtime instance.
+                    if (ex is BackendStreamTimeoutException && runningRouters.Count == 0)
+                    {
+                        routerFactory.Logger?.LogDebug("No backend stream available before timeout.");
+                        routerFactory.Reset();
+                    }
+
+                    // Timing out on accepting a new runtime connection means there is no runtime alive.
+                    // Shutdown router to prevent instances to outlive runtime process (if auto shutdown is enabled).
+                    if (ex is RuntimeTimeoutException)
+                    {
+                        routerFactory.Logger?.LogInformation("No runtime connected before timeout.");
+                        routerFactory.Logger?.LogInformation("Starting automatic shutdown.");
+                        throw;
+                    }
+
+                    routerFactory.Logger?.LogTrace($"runRouter continues after exception: {ex.Message}");
                 }
-
-                runningRouters.RemoveAll(IsRouterDead);
-                runningRouters.Clear();
-
-                await (routerFactory?.Stop()).ConfigureAwait(false);
-                callbacks?.OnRouterStopped();
-
-                routerFactory.Logger?.LogInformation("Router stopped.");
             }
-            return 0;
         }
-
-        private static bool IsRouterDead(Router router)
+        catch (Exception ex)
         {
-            bool isRunning = router.IsRunning && !router.RouterTaskCompleted.Task.IsCompleted;
-            if (!isRunning)
+            routerFactory.Logger?.LogInformation($"Shutting down due to error: {ex.Message}");
+        }
+        finally
+        {
+            if (token.IsCancellationRequested)
             {
-                router.Dispose();
+                routerFactory.Logger?.LogInformation("Shutting down due to cancelation request.");
             }
 
-            return !isRunning;
+            runningRouters.RemoveAll(IsRouterDead);
+            runningRouters.Clear();
+
+            await (routerFactory?.Stop()).ConfigureAwait(false);
+            callbacks?.OnRouterStopped();
+
+            routerFactory.Logger?.LogInformation("Router stopped.");
         }
+        return 0;
+    }
+
+    private static bool IsRouterDead(Router router)
+    {
+        bool isRunning = router.IsRunning && !router.RouterTaskCompleted.Task.IsCompleted;
+        if (!isRunning)
+        {
+            router.Dispose();
+        }
+
+        return !isRunning;
     }
 }

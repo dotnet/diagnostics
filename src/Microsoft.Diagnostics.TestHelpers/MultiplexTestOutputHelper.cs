@@ -3,49 +3,48 @@
 
 using Xunit;
 
-namespace Microsoft.Diagnostics.TestHelpers
+namespace Microsoft.Diagnostics.TestHelpers;
+
+public class MultiplexTestOutputHelper : ITestOutputHelper
 {
-    public class MultiplexTestOutputHelper : ITestOutputHelper
+    private readonly ITestOutputHelper[] _outputs;
+
+    public MultiplexTestOutputHelper(params ITestOutputHelper[] outputs)
     {
-        private readonly ITestOutputHelper[] _outputs;
+        _outputs = outputs;
+    }
 
-        public MultiplexTestOutputHelper(params ITestOutputHelper[] outputs)
+    public string Output => _outputs.Length > 0 ? _outputs[0].Output : string.Empty;
+
+    public void Write(string message)
+    {
+        foreach (ITestOutputHelper output in _outputs)
         {
-            _outputs = outputs;
+            output.Write(message);
         }
+    }
 
-        public string Output => _outputs.Length > 0 ? _outputs[0].Output : string.Empty;
-
-        public void Write(string message)
+    public void Write(string format, params object[] args)
+    {
+        foreach (ITestOutputHelper output in _outputs)
         {
-            foreach (ITestOutputHelper output in _outputs)
-            {
-                output.Write(message);
-            }
+            output.Write(format, args);
         }
+    }
 
-        public void Write(string format, params object[] args)
+    public void WriteLine(string message)
+    {
+        foreach (ITestOutputHelper output in _outputs)
         {
-            foreach (ITestOutputHelper output in _outputs)
-            {
-                output.Write(format, args);
-            }
+            output.WriteLine(message);
         }
+    }
 
-        public void WriteLine(string message)
+    public void WriteLine(string format, params object[] args)
+    {
+        foreach (ITestOutputHelper output in _outputs)
         {
-            foreach (ITestOutputHelper output in _outputs)
-            {
-                output.WriteLine(message);
-            }
-        }
-
-        public void WriteLine(string format, params object[] args)
-        {
-            foreach (ITestOutputHelper output in _outputs)
-            {
-                output.WriteLine(format, args);
-            }
+            output.WriteLine(format, args);
         }
     }
 }

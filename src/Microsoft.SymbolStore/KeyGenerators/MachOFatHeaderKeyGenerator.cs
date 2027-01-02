@@ -6,42 +6,41 @@ using System.Linq;
 using Microsoft.FileFormats;
 using Microsoft.FileFormats.MachO;
 
-namespace Microsoft.SymbolStore.KeyGenerators
+namespace Microsoft.SymbolStore.KeyGenerators;
+
+public class MachOFatHeaderKeyGenerator : KeyGenerator
 {
-    public class MachOFatHeaderKeyGenerator : KeyGenerator
+    private readonly MachOFatFile _machoFatFile;
+    private readonly string _path;
+
+    public MachOFatHeaderKeyGenerator(ITracer tracer, SymbolStoreFile file)
+        : base(tracer)
     {
-        private readonly MachOFatFile _machoFatFile;
-        private readonly string _path;
+        _machoFatFile = new MachOFatFile(new StreamAddressSpace(file.Stream));
+        _path = file.FileName;
+    }
 
-        public MachOFatHeaderKeyGenerator(ITracer tracer, SymbolStoreFile file)
-            : base(tracer)
-        {
-            _machoFatFile = new MachOFatFile(new StreamAddressSpace(file.Stream));
-            _path = file.FileName;
-        }
+    public override bool IsValid()
+    {
+        return _machoFatFile.IsValid();
+    }
 
-        public override bool IsValid()
+    public override IEnumerable<SymbolStoreKey> GetKeys(KeyTypeFlags flags)
+    {
+        if (IsValid())
         {
-            return _machoFatFile.IsValid();
-        }
+            MachOFileKeyGenerator[] generators = _machoFatFile.ArchSpecificFiles
+                .Select((MachOFile file) => new MachOFileKeyGenerator(Tracer, file, _path))
+                .ToArray();
 
-        public override IEnumerable<SymbolStoreKey> GetKeys(KeyTypeFlags flags)
-        {
-            if (IsValid())
+            if (generators.Length == 0)
             {
-                MachOFileKeyGenerator[] generators = _machoFatFile.ArchSpecificFiles
-                    .Select((MachOFile file) => new MachOFileKeyGenerator(Tracer, file, _path))
-                    .ToArray();
-
-                if (generators.Length == 0)
-                {
-                    Tracer.Verbose("Mach-O fat file `{0}`: missing arch-specific slices. No keys will be generated.", _path);
-                    return SymbolStoreKey.EmptyArray;
-                }
-
-                return generators.SelectMany((KeyGenerator generator) => generator.GetKeys(flags));
+                Tracer.Verbose("Mach-O fat file `{0}`: missing arch-specific slices. No keys will be generated.", _path);
+                return SymbolStoreKey.EmptyArray;
             }
-            return SymbolStoreKey.EmptyArray;
+
+            return generators.SelectMany((KeyGenerator generator) => generator.GetKeys(flags));
         }
+        return SymbolStoreKey.EmptyArray;
     }
 }

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework Condition="'$(BuildProjectFramework)' != ''">$(BuildProjectFramework)</TargetFramework>
+    <TargetFrameworks Condition="'$(BuildProjectFramework)' == ''">$(SupportedSubProcessTargetFrameworks)</TargetFrameworks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Trampoline\ has its own csproj; exclude its sources from this project's default glob. -->
+    <Compile Remove="Trampoline\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Trampoline is a separate assembly so its methods are NOT in g_interpModule
+         (the interpreter only interprets methods from a single module) and stay
+         JIT'd, producing two distinct InterpreterFrame regions on the stack. -->
+    <ProjectReference Include="Trampoline\Trampoline.csproj" />
+  </ItemGroup>
+</Project>

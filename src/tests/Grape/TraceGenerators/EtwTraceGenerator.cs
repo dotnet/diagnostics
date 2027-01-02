@@ -11,8 +11,8 @@ using Microsoft.Diagnostics.Tracing.Session;
 
 
 
-namespace Microsoft.Diagnostics.Grape
-{
+namespace Microsoft.Diagnostics.Grape;
+
 	public class EtwTraceGenerator
 	{
 		TestRunner _runner;
@@ -24,7 +24,7 @@ namespace Microsoft.Diagnostics.Grape
 		{
 			_pathToExe = pathToExe;
 			_traceName = traceName;
-            _providers = providers;
+        _providers = providers;
 		}
 
 	    public void Collect(int duration)
@@ -43,20 +43,19 @@ namespace Microsoft.Diagnostics.Grape
 
 	    public void TraceProcessForDuration(int duration, string traceName)
 		{
-            var tracesession = new TraceEventSession("testname", _traceName);
+        var tracesession = new TraceEventSession("testname", _traceName);
 
-            foreach (var provider in _providers)
-            {
-                tracesession.EnableProvider(provider.Name, (TraceEventLevel)provider.EventLevel, (ulong)provider.Keywords);
-            }
-            
-            tracesession.EnableProvider("My-Test-EventSource");
+        foreach (var provider in _providers)
+        {
+            tracesession.EnableProvider(provider.Name, (TraceEventLevel)provider.EventLevel, (ulong)provider.Keywords);
+        }
+        
+        tracesession.EnableProvider("My-Test-EventSource");
 
-            System.Threading.Thread.Sleep(duration * 1000);
-            tracesession.Flush();
+        System.Threading.Thread.Sleep(duration * 1000);
+        tracesession.Flush();
 
-            tracesession.DisableProvider("My-Test-EventSource");
-            tracesession.Dispose();
+        tracesession.DisableProvider("My-Test-EventSource");
+        tracesession.Dispose();
 		}
 	}
-}

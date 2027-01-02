@@ -7,22 +7,21 @@ using System.Threading.Tasks;
 using Microsoft.Internal.Common;
 using Microsoft.Internal.Common.Commands;
 
-namespace Microsoft.Diagnostics.Tools.GCDump
-{
-    internal static class Program
-    {
-        public static Task<int> Main(string[] args)
-        {
-            RootCommand rootCommand = new()
-            {
-                CollectCommandHandler.CollectCommand(),
-                ProcessStatusCommandHandler.ProcessStatusCommand("Lists the dotnet processes that gcdumps can be collected from."),
-                ReportCommandHandler.ReportCommand(),
-                ConvertCommandHandler.ConvertCommand()
-            };
-            rootCommand.Action = new HelpAction();
+namespace Microsoft.Diagnostics.Tools.GCDump;
 
-            return rootCommand.Parse(args).InvokeAsync();
-        }
+internal static class Program
+{
+    public static Task<int> Main(string[] args)
+    {
+        RootCommand rootCommand = new()
+        {
+            CollectCommandHandler.CollectCommand(),
+            ProcessStatusCommandHandler.ProcessStatusCommand("Lists the dotnet processes that gcdumps can be collected from."),
+            ReportCommandHandler.ReportCommand(),
+            ConvertCommandHandler.ConvertCommand()
+        };
+        rootCommand.Action = new HelpAction();
+
+        return rootCommand.Parse(args).InvokeAsync();
     }
 }

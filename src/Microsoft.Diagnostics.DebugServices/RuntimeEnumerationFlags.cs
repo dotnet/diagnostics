@@ -3,22 +3,21 @@
 
 using System;
 
-namespace Microsoft.Diagnostics.DebugServices
+namespace Microsoft.Diagnostics.DebugServices;
+
+/// <summary>
+/// Enumeration control flags
+/// </summary>
+[Flags]
+public enum RuntimeEnumerationFlags
 {
     /// <summary>
-    /// Enumeration control flags
+    /// Providers can return only the runtimes they feel are important like ones involved in a crash.
     /// </summary>
-    [Flags]
-    public enum RuntimeEnumerationFlags
-    {
-        /// <summary>
-        /// Providers can return only the runtimes they feel are important like ones involved in a crash.
-        /// </summary>
-        Default = 0x00,
+    Default = 0x00,
 
-        /// <summary>
-        /// Force enumeration of all runtimes.  If set, all the possible runtimes in the target process are enumerated.
-        /// </summary>
-        All = 0x01,
-    }
+    /// <summary>
+    /// Force enumeration of all runtimes.  If set, all the possible runtimes in the target process are enumerated.
+    /// </summary>
+    All = 0x01,
 }

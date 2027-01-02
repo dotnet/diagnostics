@@ -6,124 +6,123 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Microsoft.Diagnostics.NETCore.Client
+namespace Microsoft.Diagnostics.NETCore.Client;
+
+/// <summary>
+/// Unifies the async and non-async methods of the DiagnosticsClient class
+/// so that tests do not need to be duplicated for testing each version of the
+/// same API.
+/// </summary>
+internal sealed class DiagnosticsClientApiShim
 {
-    /// <summary>
-    /// Unifies the async and non-async methods of the DiagnosticsClient class
-    /// so that tests do not need to be duplicated for testing each version of the
-    /// same API.
-    /// </summary>
-    internal sealed class DiagnosticsClientApiShim
+    private readonly DiagnosticsClient _client;
+    private readonly bool _useAsync;
+
+    public DiagnosticsClientApiShim(DiagnosticsClient client, bool useAsync)
     {
-        private readonly DiagnosticsClient _client;
-        private readonly bool _useAsync;
+        _client = client;
+        _useAsync = useAsync;
+    }
 
-        public DiagnosticsClientApiShim(DiagnosticsClient client, bool useAsync)
+    public async Task<Dictionary<string, string>> GetProcessEnvironment(TimeSpan timeout)
+    {
+        if (_useAsync)
         {
-            _client = client;
-            _useAsync = useAsync;
+            using CancellationTokenSource cancellation = new(timeout);
+            return await _client.GetProcessEnvironmentAsync(cancellation.Token).ConfigureAwait(false);
+        }
+        else
+        {
+            return _client.GetProcessEnvironment();
+        }
+    }
+
+    public async Task<ProcessInfo> GetProcessInfo(TimeSpan timeout)
+    {
+        if (_useAsync)
+        {
+            using CancellationTokenSource cancellation = new(timeout);
+            return await _client.GetProcessInfoAsync(cancellation.Token).ConfigureAwait(false);
+        }
+        else
+        {
+            return _client.GetProcessInfo();
+        }
+    }
+
+    public async Task ResumeRuntime(TimeSpan timeout)
+    {
+        if (_useAsync)
+        {
+            using CancellationTokenSource cancellation = new(timeout);
+            await _client.ResumeRuntimeAsync(cancellation.Token).ConfigureAwait(false);
+        }
+        else
+        {
+            _client.ResumeRuntime();
+        }
+    }
+
+    public async Task<EventPipeSession> StartEventPipeSession(EventPipeSessionConfiguration config, TimeSpan timeout)
+    {
+        if (_useAsync)
+        {
+            CancellationTokenSource cancellation = new(timeout);
+            return await _client.StartEventPipeSessionAsync(config, cancellation.Token).ConfigureAwait(false);
         }
 
-        public async Task<Dictionary<string, string>> GetProcessEnvironment(TimeSpan timeout)
+        throw new NotSupportedException($"{nameof(StartEventPipeSession)} with config parameter is only supported on async path");
+    }
+
+    public async Task<EventPipeSession> StartEventPipeSession(IEnumerable<EventPipeProvider> providers, TimeSpan timeout)
+    {
+        if (_useAsync)
         {
-            if (_useAsync)
-            {
-                using CancellationTokenSource cancellation = new(timeout);
-                return await _client.GetProcessEnvironmentAsync(cancellation.Token).ConfigureAwait(false);
-            }
-            else
-            {
-                return _client.GetProcessEnvironment();
-            }
+            CancellationTokenSource cancellation = new(timeout);
+            return await _client.StartEventPipeSessionAsync(providers, true, circularBufferMB: 256, cancellation.Token).ConfigureAwait(false);
         }
-
-        public async Task<ProcessInfo> GetProcessInfo(TimeSpan timeout)
+        else
         {
-            if (_useAsync)
-            {
-                using CancellationTokenSource cancellation = new(timeout);
-                return await _client.GetProcessInfoAsync(cancellation.Token).ConfigureAwait(false);
-            }
-            else
-            {
-                return _client.GetProcessInfo();
-            }
+            return _client.StartEventPipeSession(providers);
         }
+    }
 
-        public async Task ResumeRuntime(TimeSpan timeout)
+    public async Task<EventPipeSession> StartEventPipeSession(EventPipeProvider provider, TimeSpan timeout)
+    {
+        if (_useAsync)
         {
-            if (_useAsync)
-            {
-                using CancellationTokenSource cancellation = new(timeout);
-                await _client.ResumeRuntimeAsync(cancellation.Token).ConfigureAwait(false);
-            }
-            else
-            {
-                _client.ResumeRuntime();
-            }
+            CancellationTokenSource cancellation = new(timeout);
+            return await _client.StartEventPipeSessionAsync(provider, true, circularBufferMB: 256, cancellation.Token).ConfigureAwait(false);
         }
-
-        public async Task<EventPipeSession> StartEventPipeSession(EventPipeSessionConfiguration config, TimeSpan timeout)
+        else
         {
-            if (_useAsync)
-            {
-                CancellationTokenSource cancellation = new(timeout);
-                return await _client.StartEventPipeSessionAsync(config, cancellation.Token).ConfigureAwait(false);
-            }
-
-            throw new NotSupportedException($"{nameof(StartEventPipeSession)} with config parameter is only supported on async path");
+            return _client.StartEventPipeSession(provider);
         }
+    }
 
-        public async Task<EventPipeSession> StartEventPipeSession(IEnumerable<EventPipeProvider> providers, TimeSpan timeout)
+    public async Task EnablePerfMap(PerfMapType type, TimeSpan timeout)
+    {
+        if (_useAsync)
         {
-            if (_useAsync)
-            {
-                CancellationTokenSource cancellation = new(timeout);
-                return await _client.StartEventPipeSessionAsync(providers, true, circularBufferMB: 256, cancellation.Token).ConfigureAwait(false);
-            }
-            else
-            {
-                return _client.StartEventPipeSession(providers);
-            }
+            using CancellationTokenSource cancellation = new(timeout);
+            await _client.EnablePerfMapAsync(type, cancellation.Token).ConfigureAwait(false);
         }
-
-        public async Task<EventPipeSession> StartEventPipeSession(EventPipeProvider provider, TimeSpan timeout)
+        else
         {
-            if (_useAsync)
-            {
-                CancellationTokenSource cancellation = new(timeout);
-                return await _client.StartEventPipeSessionAsync(provider, true, circularBufferMB: 256, cancellation.Token).ConfigureAwait(false);
-            }
-            else
-            {
-                return _client.StartEventPipeSession(provider);
-            }
+            _client.EnablePerfMap(type);
         }
+    }
 
-        public async Task EnablePerfMap(PerfMapType type, TimeSpan timeout)
+    public async Task DisablePerfMap(TimeSpan timeout)
+    {
+        if (_useAsync)
         {
-            if (_useAsync)
-            {
-                using CancellationTokenSource cancellation = new(timeout);
-                await _client.EnablePerfMapAsync(type, cancellation.Token).ConfigureAwait(false);
-            }
-            else
-            {
-                _client.EnablePerfMap(type);
-            }
+            using CancellationTokenSource cancellation = new(timeout);
+            await _client.DisablePerfMapAsync(cancellation.Token).ConfigureAwait(false);
         }
-
-        public async Task DisablePerfMap(TimeSpan timeout)
+        else
         {
-            if (_useAsync)
-            {
-                using CancellationTokenSource cancellation = new(timeout);
-                await _client.DisablePerfMapAsync(cancellation.Token).ConfigureAwait(false);
-            }
-            else
-            {
-                _client.DisablePerfMap();
-            }
+            _client.DisablePerfMap();
         }
     }
 }

@@ -6,136 +6,118 @@ using System.Diagnostics;
 using System.Text;
 using Microsoft.Diagnostics.Runtime;
 
-namespace ParallelStacks
+namespace ParallelStacks;
+
+public class StackFrame
 {
-    public class StackFrame
+    public string TypeName { get; private set; }
+    public string MethodName { get; private set; }
+    public string Text { get; private set; }
+    public List<string> Signature { get; } = new List<string>();
+
+    public StackFrame(ClrStackFrame frame)
     {
-        public string TypeName { get; private set; }
-        public string MethodName { get; private set; }
-        public string Text { get; private set; }
-        public List<string> Signature { get; } = new List<string>();
+        ComputeNames(frame);
+    }
 
-        public StackFrame(ClrStackFrame frame)
+    private void ComputeNames(ClrStackFrame frame)
+    {
+        // start by parsing (short)type name
+        string typeName = frame.Method?.Type.Name;
+        if (string.IsNullOrEmpty(typeName))
         {
-            ComputeNames(frame);
+            // IL generated frames
+            TypeName = string.Empty;
+        }
+        else
+        {
+            TypeName = typeName;
         }
 
-        private void ComputeNames(ClrStackFrame frame)
+        // generic methods are not well formatted by ClrMD
+        // foo<...>()  =>   foo[[...]]()
+        string signature = frame.Method?.Signature;
+        if (string.IsNullOrEmpty(signature))
         {
-            // start by parsing (short)type name
-            string typeName = frame.Method?.Type.Name;
-            if (string.IsNullOrEmpty(typeName))
-            {
-                // IL generated frames
-                TypeName = string.Empty;
-            }
-            else
-            {
-                TypeName = typeName;
-            }
-
-            // generic methods are not well formatted by ClrMD
-            // foo<...>()  =>   foo[[...]]()
-            string signature = frame.Method?.Signature;
-            if (string.IsNullOrEmpty(signature))
-            {
-                Text = "?";
-            }
-            else
-            {
-                Text = string.Intern(signature);
-                Signature.AddRange(BuildSignature(signature));
-            }
-
-            string methodName = frame.Method?.Name;
-            if (string.IsNullOrEmpty(methodName))
-            {
-                // IL generated frames
-                MethodName = "";
-            }
-            else if (methodName.EndsWith("]]"))
-            {
-                // fix ClrMD bug with method name
-                MethodName = GetGenericMethodName(signature);
-            }
-            else
-            {
-                MethodName = methodName;
-            }
+            Text = "?";
+        }
+        else
+        {
+            Text = string.Intern(signature);
+            Signature.AddRange(BuildSignature(signature));
         }
 
-        public static string GetShortTypeName(string typeName, int start, int end)
+        string methodName = frame.Method?.Name;
+        if (string.IsNullOrEmpty(methodName))
         {
-            return GetNextTypeName(typeName, ref start, ref end);
+            // IL generated frames
+            MethodName = "";
+        }
+        else if (methodName.EndsWith("]]"))
+        {
+            // fix ClrMD bug with method name
+            MethodName = GetGenericMethodName(signature);
+        }
+        else
+        {
+            MethodName = methodName;
+        }
+    }
+
+    public static string GetShortTypeName(string typeName, int start, int end)
+    {
+        return GetNextTypeName(typeName, ref start, ref end);
+    }
+
+    // this helper is called in 2 situations to analyze a method signature parameter:
+    //  - compute the next type in a generic definition
+    //  - start from a full type name
+    // in all cases:
+    //  - end   = the index of the last character (could be far beyond the end of the next type name in case of generic)
+    //  - start = first character of the type name
+    public static string GetNextTypeName(string typeName, ref int start, ref int end)
+    {
+        if (string.IsNullOrEmpty(typeName))
+        {
+            return string.Empty;
         }
 
-        // this helper is called in 2 situations to analyze a method signature parameter:
-        //  - compute the next type in a generic definition
-        //  - start from a full type name
-        // in all cases:
-        //  - end   = the index of the last character (could be far beyond the end of the next type name in case of generic)
-        //  - start = first character of the type name
-        public static string GetNextTypeName(string typeName, ref int start, ref int end)
+        StringBuilder sb = new();
+
+        // need to make the difference between generic and non generic parameters
+        //      *.Int32                                         --> Int32
+        //      *.IList`1<*.String>                             --> IList + continue on *.String>
+        //      *.IDictionary`2<*.Int32,*.IList`1<*.String>>    --> IDictionary + continue on *.Int32,*.IList`1<*.String>>
+        //      *.Int32,*.IList`1<*.String>>                    --> Int32 + continue on *.IList`1<*.String>>
+        //      *.Int32>                                        --> Int32
+        //  1. look for generic
+        //  2. if not, look for , as separator of generic parameters
+        int pos = typeName.IndexOf('`', start, end - start);
+        int next = typeName.IndexOf(',', start, end - start);
+
+        // simple case of 1 type name (with maybe no namespace)
+        if ((pos == -1) && (next == -1))
         {
-            if (string.IsNullOrEmpty(typeName))
-            {
-                return string.Empty;
-            }
+            AppendTypeNameWithoutNamespace(sb, typeName, start, end);
 
-            StringBuilder sb = new();
+            // it was the last type name
+            start = end;
 
-            // need to make the difference between generic and non generic parameters
-            //      *.Int32                                         --> Int32
-            //      *.IList`1<*.String>                             --> IList + continue on *.String>
-            //      *.IDictionary`2<*.Int32,*.IList`1<*.String>>    --> IDictionary + continue on *.Int32,*.IList`1<*.String>>
-            //      *.Int32,*.IList`1<*.String>>                    --> Int32 + continue on *.IList`1<*.String>>
-            //      *.Int32>                                        --> Int32
-            //  1. look for generic
-            //  2. if not, look for , as separator of generic parameters
-            int pos = typeName.IndexOf('`', start, end - start);
-            int next = typeName.IndexOf(',', start, end - start);
+            return sb.ToString();
+        }
 
-            // simple case of 1 type name (with maybe no namespace)
-            if ((pos == -1) && (next == -1))
-            {
-                AppendTypeNameWithoutNamespace(sb, typeName, start, end);
+        // this is the last type
+        if (next == -1)
+        {
+            // *.IList`1<...>,xxx
+            // *.IList`1<xxx,...>
+            return GetGenericTypeName(typeName, ref start, ref end);
+        }
 
-                // it was the last type name
-                start = end;
-
-                return sb.ToString();
-            }
-
-            // this is the last type
-            if (next == -1)
-            {
-                // *.IList`1<...>,xxx
-                // *.IList`1<xxx,...>
-                return GetGenericTypeName(typeName, ref start, ref end);
-            }
-
-            // at least 1 type name (even before a generic type)
-            if (pos == -1)
-            {
-                // *.Int32,xxx  with xxx could contain a generic
-                AppendTypeNameWithoutNamespace(sb, typeName, start, next - 1);
-
-                // skip this type
-                start = next + 1;
-
-                return sb.ToString();
-            }
-
-            // a generic type before another type or a generic type with more than 1 parameter
-            if (pos < next)
-            {
-                // *.IList`1<...>,xxx
-                // *.IList`1<xxx,...>
-                return GetGenericTypeName(typeName, ref start, ref end);
-            }
-
-            // a non generic type before another type parameter
-            // *.Int32,xxx
+        // at least 1 type name (even before a generic type)
+        if (pos == -1)
+        {
+            // *.Int32,xxx  with xxx could contain a generic
             AppendTypeNameWithoutNamespace(sb, typeName, start, next - 1);
 
             // skip this type
@@ -144,126 +126,143 @@ namespace ParallelStacks
             return sb.ToString();
         }
 
-        public static string GetGenericTypeName(string typeName, ref int start, ref int end)
+        // a generic type before another type or a generic type with more than 1 parameter
+        if (pos < next)
         {
-            // System.Collections.Generic.IList`1<System.Collections.Generic.IEnumerable`1<System.String>>
-            // System.Collections.Generic.IDictionary`2<Int32,System.String>
-            StringBuilder sb = new();
-
-            // look for ` to get the name and the count of generic parameters
-            int pos = typeName.IndexOf('`', start, end - start);
-
-            // build the name                                       V-- don't want ` in the name
-            AppendTypeNameWithoutNamespace(sb, typeName, start, pos - 1);
-            sb.Append('<');
-
-            // go to the first generic parameter
-            start = typeName.IndexOf('<', pos, end - pos) + 1;
-
-            // get each generic parameter
-            while (start < end)
-            {
-                string genericParameter = GetNextTypeName(typeName, ref start, ref end);
-                sb.Append(genericParameter);
-                if (start < end)
-                {
-                    sb.Append(',');
-                }
-            }
-
-            return sb.ToString();
+            // *.IList`1<...>,xxx
+            // *.IList`1<xxx,...>
+            return GetGenericTypeName(typeName, ref start, ref end);
         }
 
-        public static void AppendTypeNameWithoutNamespace(StringBuilder sb, string typeName, int start, int end)
+        // a non generic type before another type parameter
+        // *.Int32,xxx
+        AppendTypeNameWithoutNamespace(sb, typeName, start, next - 1);
+
+        // skip this type
+        start = next + 1;
+
+        return sb.ToString();
+    }
+
+    public static string GetGenericTypeName(string typeName, ref int start, ref int end)
+    {
+        // System.Collections.Generic.IList`1<System.Collections.Generic.IEnumerable`1<System.String>>
+        // System.Collections.Generic.IDictionary`2<Int32,System.String>
+        StringBuilder sb = new();
+
+        // look for ` to get the name and the count of generic parameters
+        int pos = typeName.IndexOf('`', start, end - start);
+
+        // build the name                                       V-- don't want ` in the name
+        AppendTypeNameWithoutNamespace(sb, typeName, start, pos - 1);
+        sb.Append('<');
+
+        // go to the first generic parameter
+        start = typeName.IndexOf('<', pos, end - pos) + 1;
+
+        // get each generic parameter
+        while (start < end)
         {
-            int pos = typeName.LastIndexOf('.', end, end - start);
-            if (pos == -1)
-            {   // no namespace
-                sb.Append(typeName, start, end - start + 1);
-            }
-            else
+            string genericParameter = GetNextTypeName(typeName, ref start, ref end);
+            sb.Append(genericParameter);
+            if (start < end)
             {
-                // skip the namespace
-                sb.Append(typeName, pos + 1, end - pos);
+                sb.Append(',');
             }
         }
 
-        public static IEnumerable<string> BuildSignature(string fullName)
+        return sb.ToString();
+    }
+
+    public static void AppendTypeNameWithoutNamespace(StringBuilder sb, string typeName, int start, int end)
+    {
+        int pos = typeName.LastIndexOf('.', end, end - start);
+        if (pos == -1)
+        {   // no namespace
+            sb.Append(typeName, start, end - start + 1);
+        }
+        else
         {
-            // {namespace.}type.method[[]](..., ..., ...)
-            List<string> parameters = new();
-            int pos = fullName.LastIndexOf('(');
-            if (pos == -1)
-            {
-                return parameters;
-            }
+            // skip the namespace
+            sb.Append(typeName, pos + 1, end - pos);
+        }
+    }
 
-            // look for each parameter, one after the other
-            int next = pos;
-            while (next != (fullName.Length - 1))
-            {
-                next = fullName.IndexOf(", ", pos);
-                if (next == -1)
-                {
-                    next = fullName.IndexOf(')'); // should be the last character of the string
-                    Debug.Assert(next == fullName.Length - 1);
-                }
-
-                //                             skip   .      ,
-                string parameter = GetParameter(fullName, pos + 1, next - 1);
-                if (parameter != null)
-                {
-                    parameters.Add(parameter);
-                }
-
-                pos = next + 1;
-            }
-
+    public static IEnumerable<string> BuildSignature(string fullName)
+    {
+        // {namespace.}type.method[[]](..., ..., ...)
+        List<string> parameters = new();
+        int pos = fullName.LastIndexOf('(');
+        if (pos == -1)
+        {
             return parameters;
         }
 
-        public static string GetParameter(string fullName, int start, int end)
+        // look for each parameter, one after the other
+        int next = pos;
+        while (next != (fullName.Length - 1))
         {
-            const string BYREF = " ByRef";
-            //   ()  no parameter
-            if (start >= end)
+            next = fullName.IndexOf(", ", pos);
+            if (next == -1)
             {
-                return null;
+                next = fullName.IndexOf(')'); // should be the last character of the string
+                Debug.Assert(next == fullName.Length - 1);
             }
 
-            StringBuilder sb = new();
-
-            // handle ByRef case
-            bool isByRef = false;
-            if (fullName.LastIndexOf(BYREF, end) == end - BYREF.Length)
+            //                             skip   .      ,
+            string parameter = GetParameter(fullName, pos + 1, next - 1);
+            if (parameter != null)
             {
-                isByRef = true;
-                end -= BYREF.Length;
+                parameters.Add(parameter);
             }
 
-            string typeName = GetShortTypeName(fullName, start, end);
-            sb.Append(typeName);
-
-            if (isByRef)
-            {
-                sb.Append(BYREF);
-            }
-
-            return sb.ToString();
+            pos = next + 1;
         }
 
-        public static string GetGenericMethodName(string fullName)
-        {
-            // foo[[...]] --> foo<...>
-            // namespace.type.Foo[[System.String, Int32]](System.Collections.Generic.IDictionary`2<Int32,System.String>)
-            int pos = fullName.IndexOf("[[");
-            if (pos == -1)
-            {
-                return fullName;
-            }
+        return parameters;
+    }
 
-            int start = fullName.LastIndexOf('.', pos);
-            return fullName.Substring(start + 1, pos - start - 1);
+    public static string GetParameter(string fullName, int start, int end)
+    {
+        const string BYREF = " ByRef";
+        //   ()  no parameter
+        if (start >= end)
+        {
+            return null;
         }
+
+        StringBuilder sb = new();
+
+        // handle ByRef case
+        bool isByRef = false;
+        if (fullName.LastIndexOf(BYREF, end) == end - BYREF.Length)
+        {
+            isByRef = true;
+            end -= BYREF.Length;
+        }
+
+        string typeName = GetShortTypeName(fullName, start, end);
+        sb.Append(typeName);
+
+        if (isByRef)
+        {
+            sb.Append(BYREF);
+        }
+
+        return sb.ToString();
+    }
+
+    public static string GetGenericMethodName(string fullName)
+    {
+        // foo[[...]] --> foo<...>
+        // namespace.type.Foo[[System.String, Int32]](System.Collections.Generic.IDictionary`2<Int32,System.String>)
+        int pos = fullName.IndexOf("[[");
+        if (pos == -1)
+        {
+            return fullName;
+        }
+
+        int start = fullName.LastIndexOf('.', pos);
+        return fullName.Substring(start + 1, pos - start - 1);
     }
 }

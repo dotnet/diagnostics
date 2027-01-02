@@ -5,15 +5,14 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Microsoft.Diagnostics.Monitoring
+namespace Microsoft.Diagnostics.Monitoring;
+
+internal static class PipelineExtensions
 {
-    internal static class PipelineExtensions
+    public static async Task StopAsync(this Pipeline pipeline, TimeSpan timeout)
     {
-        public static async Task StopAsync(this Pipeline pipeline, TimeSpan timeout)
-        {
-            using CancellationTokenSource cts = new();
-            cts.CancelAfter(timeout);
-            await pipeline.StopAsync(cts.Token).ConfigureAwait(false);
-        }
+        using CancellationTokenSource cts = new();
+        cts.CancelAfter(timeout);
+        await pipeline.StopAsync(cts.Token).ConfigureAwait(false);
     }
 }

@@ -5,59 +5,58 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Microsoft.Diagnostics.TestHelpers
+namespace Microsoft.Diagnostics.TestHelpers;
+
+/// <summary>
+/// An ITestOutputHelper implementation that logs to a file
+/// </summary>
+public class FileTestOutputHelper : ITestOutputHelper, IDisposable
 {
-    /// <summary>
-    /// An ITestOutputHelper implementation that logs to a file
-    /// </summary>
-    public class FileTestOutputHelper : ITestOutputHelper, IDisposable
+    private readonly StreamWriter _logWriter;
+    private readonly object _lock;
+
+    public string Output => string.Empty;
+
+    public FileTestOutputHelper(string logFilePath, FileMode fileMode = FileMode.Create)
     {
-        private readonly StreamWriter _logWriter;
-        private readonly object _lock;
+        Directory.CreateDirectory(Path.GetDirectoryName(logFilePath));
+        FileStream fs = new(logFilePath, fileMode);
+        _logWriter = new StreamWriter(fs);
+        _logWriter.AutoFlush = true;
+        _lock = new object();
+    }
 
-        public string Output => string.Empty;
-
-        public FileTestOutputHelper(string logFilePath, FileMode fileMode = FileMode.Create)
+    public void Write(string message)
+    {
+        lock (_lock)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(logFilePath));
-            FileStream fs = new(logFilePath, fileMode);
-            _logWriter = new StreamWriter(fs);
-            _logWriter.AutoFlush = true;
-            _lock = new object();
+            _logWriter.Write(message);
         }
+    }
 
-        public void Write(string message)
+    public void Write(string format, params object[] args)
+    {
+        Write(string.Format(format, args));
+    }
+
+    public void WriteLine(string message)
+    {
+        lock (_lock)
         {
-            lock (_lock)
-            {
-                _logWriter.Write(message);
-            }
+            _logWriter.WriteLine(message);
         }
+    }
 
-        public void Write(string format, params object[] args)
-        {
-            Write(string.Format(format, args));
-        }
+    public void WriteLine(string format, params object[] args)
+    {
+        WriteLine(string.Format(format, args));
+    }
 
-        public void WriteLine(string message)
+    public void Dispose()
+    {
+        lock (_lock)
         {
-            lock (_lock)
-            {
-                _logWriter.WriteLine(message);
-            }
-        }
-
-        public void WriteLine(string format, params object[] args)
-        {
-            WriteLine(string.Format(format, args));
-        }
-
-        public void Dispose()
-        {
-            lock (_lock)
-            {
-                _logWriter.Dispose();
-            }
+            _logWriter.Dispose();
         }
     }
 }

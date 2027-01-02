@@ -28,15 +28,23 @@ public sealed class DumpIlTests
         Assert.NotEmpty(il.Instructions);
         Assert.NotEqual(0ul, il.IlAddress);
 
-        // AtHeap's body is `TestHarness.Stop("heap"); return;` => ldstr / call / nop / ret. Assert the
-        // opcodes and offsets (deterministic); operands print resolved names or raw metadata tokens
-        // depending on metadata availability, so they're not asserted exactly.
+        // AtHeap's body is `TestHarness.Stop("heap"); return;` => ldstr / call / nop / ret.
         Assert.Equal(new[] { "ldstr", "call", "nop", "ret" }, il.Instructions.Select(i => i.OpCode));
         Assert.Equal(new[] { 0, 5, 10, 11 }, il.Instructions.Select(i => i.Offset));
+        Assert.Equal("\"heap\"", il.Instructions[0].Operands);
+        Assert.Contains("TestHarness::Stop(", il.Instructions[1].Operands);
 
         // -i decodes the same IL straight from the address dumpil reported.
         DumpIlResult byPointer = target.DumpIl(il.IlAddress, ilPointer: true);
         Assert.Equal(new[] { "ldstr", "call", "nop", "ret" }, byPointer.Instructions.Select(i => i.OpCode));
+        Assert.StartsWith("TOKEN 70", byPointer.Instructions[0].Operands);
+        Assert.StartsWith("TOKEN ", byPointer.Instructions[1].Operands);
+
+        EEMatch lockHolder = Method(target, config.Flavor, "LockHolder");
+        DumpIlResult withRegions = target.DumpIl(lockHolder.MethodDesc!.Value);
+        withRegions.Output.AssertContains(".try");
+        withRegions.Output.AssertContains(".finally");
+        target.DumpIl(withRegions.IlAddress, ilPointer: true).Output.AssertContains(".finally");
     }
 
     [SosTheory]

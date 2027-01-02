@@ -3,41 +3,40 @@
 
 using System.Collections.Generic;
 
-namespace Microsoft.Diagnostics.DebugServices
+namespace Microsoft.Diagnostics.DebugServices;
+
+/// <summary>
+/// Describes a managed exception
+/// </summary>
+public interface IException
 {
     /// <summary>
-    /// Describes a managed exception
+    /// Exception object address
     /// </summary>
-    public interface IException
-    {
-        /// <summary>
-        /// Exception object address
-        /// </summary>
-        ulong Address { get; }
+    ulong Address { get; }
 
-        /// <summary>
-        /// The exception type name
-        /// </summary>
-        string Type { get; }
+    /// <summary>
+    /// The exception type name
+    /// </summary>
+    string Type { get; }
 
-        /// <summary>
-        /// The exception message
-        /// </summary>
-        string Message { get; }
+    /// <summary>
+    /// The exception message
+    /// </summary>
+    string Message { get; }
 
-        /// <summary>
-        /// Exception.HResult
-        /// </summary>
-        uint HResult { get; }
+    /// <summary>
+    /// Exception.HResult
+    /// </summary>
+    uint HResult { get; }
 
-        /// <summary>
-        /// Stack trace of exception or null
-        /// </summary>
-        IStack Stack { get; }
+    /// <summary>
+    /// Stack trace of exception or null
+    /// </summary>
+    IStack Stack { get; }
 
-        /// <summary>
-        /// The inner exception or exceptions in the AggregateException case
-        /// </summary>
-        IEnumerable<IException> InnerExceptions { get; }
-    }
+    /// <summary>
+    /// The inner exception or exceptions in the AggregateException case
+    /// </summary>
+    IEnumerable<IException> InnerExceptions { get; }
 }

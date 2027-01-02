@@ -28,7 +28,8 @@ public sealed class RuntimeInfoTests
         target.GoToStopPoint(TargetCatalog.StopHeap);
 
         SosOutput ee = target.Sos("eeversion");
-        Assert.Matches(@"\d+\.\d+\.\d+", ee.Text); // the runtime version
+        Assert.Matches(@"(?m)^\d+\.\d+\.\d+\.\d+", ee.Text);
+        ee.AssertContains(config.GcType == GcType.Server ? "Server mode with" : "Workstation mode");
         ee.AssertContains("SOS Version:");
     }
 

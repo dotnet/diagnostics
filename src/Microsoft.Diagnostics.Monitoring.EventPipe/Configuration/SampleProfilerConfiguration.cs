@@ -6,21 +6,20 @@ using System.Collections.Generic;
 using System.Diagnostics.Tracing;
 using Microsoft.Diagnostics.NETCore.Client;
 
-namespace Microsoft.Diagnostics.Monitoring.EventPipe
+namespace Microsoft.Diagnostics.Monitoring.EventPipe;
+
+public sealed class SampleProfilerConfiguration : MonitoringSourceConfiguration
 {
-    public sealed class SampleProfilerConfiguration : MonitoringSourceConfiguration
+    public SampleProfilerConfiguration()
     {
-        public SampleProfilerConfiguration()
-        {
-            RundownKeyword = 0;
-        }
-
-        public override IList<EventPipeProvider> GetProviders() =>
-            new EventPipeProvider[]
-            {
-                new(SampleProfilerProviderName, EventLevel.Informational)
-            };
-
-        public override int BufferSizeInMB => 1;
+        RundownKeyword = 0;
     }
+
+    public override IList<EventPipeProvider> GetProviders() =>
+        new EventPipeProvider[]
+        {
+            new(SampleProfilerProviderName, EventLevel.Informational)
+        };
+
+    public override int BufferSizeInMB => 1;
 }

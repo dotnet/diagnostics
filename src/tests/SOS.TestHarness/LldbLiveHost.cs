@@ -31,7 +31,6 @@ public sealed class LldbLiveHost : LldbHostBase, ILiveDebuggerHost
     private readonly Flavor _flavor;
     private readonly Dac _dac;
     private readonly CoreVersion _coreVersion;
-    private readonly HostRuntime _hostRuntime;
 
     public override string Name => "lldb-live";
 
@@ -49,13 +48,11 @@ public sealed class LldbLiveHost : LldbHostBase, ILiveDebuggerHost
         Flavor flavor,
         CoreVersion coreVersion = CoreVersion.Net10,
         Dac dac = Dac.Legacy,
-        HostRuntime hostRuntime = HostRuntime.Managed,
         IReadOnlyDictionary<string, string>? environmentVariables = null)
     {
         _flavor = flavor;
         _dac = dac;
         _coreVersion = coreVersion;
-        _hostRuntime = hostRuntime;
 
         // The debuggee inherits the lldb process environment. Disable W^E so SOS's bpmd can patch JIT-ed
         // code (see dotnet/diagnostics#3126), matching what the legacy live lldb harness set. For a
@@ -65,8 +62,7 @@ public sealed class LldbLiveHost : LldbHostBase, ILiveDebuggerHost
         // Capture the host's stdout/stderr for diagnosability, but do NOT enable crash-dump collection
         // here: the env would be inherited by the launched debuggee and dump on every intentional crash a
         // "run to crash" test triggers. Only the post-mortem lldb host (no debuggee) opts into dumps.
-        StartLldb(psi =>
-        {
+        StartLldb(psi => {
             psi.Environment["DOTNET_EnableWriteXorExecute"] = "0";
             if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
             {
@@ -78,6 +74,7 @@ public sealed class LldbLiveHost : LldbHostBase, ILiveDebuggerHost
             {
                 psi.Environment["DOTNET_ROOT"] = RepoLayout.DotnetTestRoot;
                 psi.Environment["DOTNET_ROOT(x86)"] = RepoLayout.DotnetTestRoot;
+                psi.Environment[$"DOTNET_ROOT_{RepoLayout.TargetArch.ToUpperInvariant()}"] = RepoLayout.DotnetTestRoot;
                 psi.Environment["DOTNET_MULTILEVEL_LOOKUP"] = "0";
             }
             if (environmentVariables is not null)
@@ -115,9 +112,6 @@ public sealed class LldbLiveHost : LldbHostBase, ILiveDebuggerHost
     public override void LoadSos()
     {
         Run($"plugin load \"{ToolPaths.LldbPluginPath}\"");
-        Run(_hostRuntime == HostRuntime.None
-            ? "sethostruntime -none"
-            : $"sethostruntime \"{ToolPaths.HostRuntimeDirectory}\"");
 
         string? dacDir = _dac == Dac.CDac ? ToolPaths.CDacOverrideDirectory : null;
         dacDir ??= _flavor == Flavor.SingleFile ? ToolPaths.SingleFileDacDirectory(_coreVersion) : null;

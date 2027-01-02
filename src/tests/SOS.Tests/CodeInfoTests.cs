@@ -1,6 +1,9 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using SOS.TestHarness;
 using Xunit;
 
@@ -38,39 +41,82 @@ public sealed class CodeInfoTests
         // JIT additionally emits a "cloned finally" with an empty clause range, so assert on the real one
         // rather than an exact count.)
         EEMatch lockHolder = Method(target, config.Flavor, "LockHolder");
+        ulong codeStart = lockHolder.JittedCodeAddress!.Value;
         EhInfoResult eh = target.EhInfo(lockHolder.MethodDesc!.Value);
         Assert.Contains("LockHolder", eh.MethodName, StringComparison.Ordinal);
         Assert.NotEmpty(eh.Clauses);
         Assert.Contains(eh.Clauses, c =>
             c.Kind.Contains("FINALLY", StringComparison.Ordinal) &&
+            c.ClauseStart >= codeStart &&
             c.ClauseEnd > c.ClauseStart &&
+            c.HandlerStart >= codeStart &&
             c.HandlerEnd > c.HandlerStart);
 
         // ehinfo accepts an IP and resolves to the same MethodDesc.
-        EhInfoResult byIp = target.EhInfo(lockHolder.JittedCodeAddress!.Value);
+        EhInfoResult byIp = target.EhInfo(codeStart);
         Assert.Equal(lockHolder.MethodDesc.Value, byIp.MethodDesc);
+
+        target.Sos($"ehinfo /d {lockHolder.MethodDesc.Value:x}").AssertContains("MethodDesc:");
+        target.Sos("ehinfo 1").AssertContains("00000001 is not a MethodDesc");
     }
 
     [SosTheory]
     [MemberData(nameof(Matrix))]
     public async Task GcInfo_ReportsEncoding(TestConfig config)
     {
+        SOSTestSkips.SkipPreNet11WindowsHeapDumpGcInfo(config);
         using Target target = await Targets.GetTargetAsync(config);
         target.GoToStopPoint(TargetCatalog.StopHeap);
-        EEMatch atHeap = Method(target, config.Flavor, "AtHeap");
+        EEMatch main = Method(target, config.Flavor, "Main");
 
-        GcInfoResult gc = target.GcInfo(atHeap.MethodDesc!.Value);
+        GcInfoResult gc = target.GcInfo(main.MethodDesc!.Value);
         Assert.NotEqual(0ul, gc.EntryPoint);
         Assert.NotEqual(0ul, gc.GcInfoAddress);
         Assert.True(gc.CodeSize > 0, "expected a positive code size");
         Assert.NotEmpty(gc.Transitions);
-        string transitionMarker = IntPtr.Size == 4 ? "becoming live" : "interruptible";
-        Assert.Contains(gc.Transitions, t => t.Contains(transitionMarker, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(gc.Transitions, t =>
+            t.Contains("interruptible", StringComparison.OrdinalIgnoreCase) ||
+            t.Contains("safepoint", StringComparison.OrdinalIgnoreCase) ||
+            t.Contains("becoming live", StringComparison.OrdinalIgnoreCase));
+        foreach (string transition in gc.Transitions)
+        {
+            Assert.DoesNotMatch(@"[+\-]\S+[0-9a-fA-F]{8} (?:not )?interruptible", transition);
+        }
+        GcInfoResult legacy = target.GcInfo(main.MethodDesc.Value, legacy: true);
+        Assert.Equal(gc.EntryPoint, legacy.EntryPoint);
+        Assert.Equal(gc.CodeSize, legacy.CodeSize);
+        Assert.NotEmpty(legacy.Transitions);
+
+        // On .NET 11+ non-x86, ISOSDacInterface18 and -legacy share GCInfoFormatter and must match exactly.
+        // Guard CreateConcurrentDictionaries to Legacy DAC because cDAC's GetGCInfoSlotLifetimes omits the untracked flag.
+        if (IntPtr.Size == 8 && config.CoreVersion >= CoreVersion.Net11)
+        {
+            Assert.Equal(gc.Output.Text, legacy.Output.Text);
+            if (config.Dac == Dac.Legacy)
+            {
+                EEMatch dictionaries = Method(target, config.Flavor, "CreateConcurrentDictionaries");
+                Assert.Equal(
+                    target.GcInfo(dictionaries.MethodDesc!.Value).Output.Text,
+                    target.GcInfo(dictionaries.MethodDesc.Value, legacy: true).Output.Text);
+            }
+        }
 
         // gcinfo accepts an IP and reports the same entry point and GC info address.
-        GcInfoResult byIp = target.GcInfo(atHeap.JittedCodeAddress!.Value);
+        GcInfoResult byIp = target.GcInfo(main.JittedCodeAddress!.Value);
         Assert.Equal(gc.EntryPoint, byIp.EntryPoint);
         Assert.Equal(gc.GcInfoAddress, byIp.GcInfoAddress);
+
+        // On .NET 11+ x86, verify ISOSDacInterface19 supplemental X86 transitions match -legacy raw decoding.
+        // Older runtimes lack ISOSDacInterface19 (and pre-.NET 11 reduced Heap dumps omit CreateConcurrentDictionaries's code header).
+        if (RuntimeInformation.ProcessArchitecture == Architecture.X86 && config.CoreVersion >= CoreVersion.Net11 && gc.Output.Lines.Any(line => line.StartsWith("X86 epilog size:", StringComparison.Ordinal)))
+        {
+            EEMatch dictionaries = Method(target, config.Flavor, "CreateConcurrentDictionaries");
+            GcInfoResult legacyArguments = target.GcInfo(dictionaries.MethodDesc!.Value, legacy: true);
+            GcInfoResult interfaceArguments = target.GcInfo(dictionaries.MethodDesc.Value);
+            Assert.Contains(interfaceArguments.Output.Lines, line => line.Contains("push non-pointer arg", StringComparison.Ordinal));
+            Assert.Contains(interfaceArguments.Output.Lines, line => Regex.IsMatch(line, @"\bpop \d+ args\b"));
+            Assert.Equal(interfaceArguments.Output.Text, legacyArguments.Output.Text);
+        }
     }
 
     private static EEMatch Method(Target target, Flavor flavor, string name)

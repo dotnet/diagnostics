@@ -3,29 +3,28 @@
 
 using System.Collections.Generic;
 
-namespace Microsoft.Diagnostics.DebugServices
+namespace Microsoft.Diagnostics.DebugServices;
+
+/// <summary>
+/// Describes a native type in a module
+/// </summary>
+public interface IType
 {
     /// <summary>
-    /// Describes a native type in a module
+    /// Name of the type
     /// </summary>
-    public interface IType
-    {
-        /// <summary>
-        /// Name of the type
-        /// </summary>
-        string Name { get; }
+    string Name { get; }
 
-        /// <summary>
-        /// The module of the type
-        /// </summary>
-        IModule Module { get; }
+    /// <summary>
+    /// The module of the type
+    /// </summary>
+    IModule Module { get; }
 
-        /// <summary>
-        /// Get a field by name
-        /// </summary>
-        /// <param name="fieldName">name of the field to find</param>
-        /// <param name="field">the returned field if found</param>
-        /// <returns>true if found</returns>
-        bool TryGetField(string fieldName, out IField field);
-    }
+    /// <summary>
+    /// Get a field by name
+    /// </summary>
+    /// <param name="fieldName">name of the field to find</param>
+    /// <param name="field">the returned field if found</param>
+    /// <returns>true if found</returns>
+    bool TryGetField(string fieldName, out IField field);
 }
